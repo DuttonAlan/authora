@@ -119,4 +119,10 @@ internal static partial class AccountLog
 
     [LoggerMessage(EventId = 5036, Level = LogLevel.Information, Message = "User {UserId} used their invitation or setup link to continue without a password.")]
     public static partial void SetupLinkUsed(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5037, Level = LogLevel.Information, Message = "User {UserId} signed out of their Session {SessionId} from Session {CurrentSessionId}.")]
+    public static partial void OtherSessionSignedOut(this ILogger logger, Guid userId, Guid sessionId, Guid currentSessionId);
+
+    [LoggerMessage(EventId = 5038, Level = LogLevel.Information, Message = "User {UserId} signed out of {Count} other Sessions from Session {CurrentSessionId}.")]
+    public static partial void OtherSessionsSignedOut(this ILogger logger, Guid userId, int count, Guid currentSessionId);
 }

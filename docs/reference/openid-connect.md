@@ -215,6 +215,8 @@ Each of the following ends Sessions explicitly. It revokes them and the Grants a
 | Admin API: revoke sessions, deactivate, delete, set the password, reset MFA, remove a passkey of a User | All Sessions of the User |
 | Password reset with an email link | All Sessions of the User |
 | Password change, removing the authenticator app or a passkey at `/account/security` | All other Sessions of the User |
+| *Sign out* of another device at `/account/security`, or `DELETE /api/users/{id}/sessions/{sessionId}` | That Session |
+| *Sign out all other devices* at `/account/security` | All other Sessions of the User |
 
 A Session that ends because its lifetime is over (`Authora:SignIn:SessionLifetime`) or it was not used for `Authora:SignIn:SessionIdleTimeout` ends **without** a notification and keeps its Grants: Clients see the expiry of their own tokens. The Grants of the Client Credentials Grant have no Session and are never revoked by a logout.
 

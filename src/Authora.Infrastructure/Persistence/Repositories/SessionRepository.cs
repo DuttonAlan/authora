@@ -72,18 +72,65 @@ public sealed class SessionRepository(AuthoraContext context) : ISessionReposito
     /// <inheritdoc/>
     public async Task<long> CountActiveSessions(DateTime now, TimeSpan idleTimeout, CancellationToken cancellationToken = default)
     {
+        return await Active(now, idleTimeout)
+            .LongCountAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Session>> GetActiveSessionsOfUser(
+        Guid userId,
+        DateTime now,
+        TimeSpan idleTimeout,
+        CancellationToken cancellationToken = default)
+    {
+        // A Session with an outdated Security Stamp ended, it is only revoked the next time it is used.
+        return await Active(now, idleTimeout)
+            .Where(session => session.UserId == userId
+                && context.Users.Any(user => user.Id == session.UserId && user.SecurityStamp == session.SecurityStamp))
+            .OrderByDescending(session => session.LastActivityAt)
+            .ThenByDescending(session => session.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<(Guid SessionId, Guid ClientId, string ClientName)>> GetClientsOfSessions(
+        IReadOnlyCollection<Guid> sessionIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sessionIds);
+
+        if (sessionIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = sessionIds.ToList();
+
+        // The Grants the back-channel logout notifies the Clients of, see BackchannelLogoutRepository.
+        var clients = await context.Grants
+            .AsNoTracking()
+            .Where(grant => grant.SessionId != null && ids.Contains(grant.SessionId.Value))
+            .Join(context.Clients, grant => grant.ClientId, client => client.Id, (grant, client) => new { SessionId = grant.SessionId!.Value, ClientId = client.Id, ClientName = client.Name })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return [.. clients
+            .OrderBy(client => client.ClientName, StringComparer.Ordinal)
+            .Select(client => (client.SessionId, client.ClientId, client.ClientName))];
+    }
+
+    // The conditions of Session.IsActive.
+    private IQueryable<Session> Active(DateTime now, TimeSpan idleTimeout)
+    {
         var lastActivitySince = now - idleTimeout;
 
-        // The conditions of Session.IsActive.
-        return await context.Sessions
+        return context.Sessions
             .AsNoTracking()
-            .LongCountAsync(
-                session => session.RevokedAt == null
-                    && session.ExpiresAt > now
-                    && session.LastActivityAt > lastActivitySince
-                    && session.AuthenticationMethod != string.Empty
-                    && session.Sid != string.Empty,
-                cancellationToken);
+            .Where(session => session.RevokedAt == null
+                && session.ExpiresAt > now
+                && session.LastActivityAt > lastActivitySince
+                && session.AuthenticationMethod != string.Empty
+                && session.Sid != string.Empty);
     }
 
     /// <inheritdoc/>

@@ -83,6 +83,16 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Ignore(x => x.AuthenticationMethods);
 
+        // Null for Sessions from before the device was recorded.
+        builder.Property(x => x.Browser)
+            .HasMaxLength(SessionDevice.BrowserMaxLength);
+
+        builder.Property(x => x.OperatingSystem)
+            .HasMaxLength(SessionDevice.OperatingSystemMaxLength);
+
+        builder.Property(x => x.IpAddress)
+            .HasMaxLength(SessionDevice.IpAddressMaxLength);
+
         builder.HasIndex(x => x.ExpiresAt);
 
         builder.HasIndex(x => x.UserId);

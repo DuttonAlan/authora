@@ -103,10 +103,13 @@ If [self-registration](allow-self-registration.md) requires approval, new accoun
 |---|---|---|
 | Temporarily block | **Deactivate** (`users.manage-access`) | Signs the User out everywhere and blocks sign-in until **Activate**. |
 | End all sessions | **Sign out everywhere** (`users.manage-access`) | Ends all Sessions and revokes all tokens of the User, in every application. |
+| End one session | **Sign out** in the **Sessions** panel (`users.manage-access`) | Ends one Session, e.g. on a lost device, and revokes the tokens of the applications used in it; the other Sessions stay. The panel lists every active Session with its device, IP address, sign-in time, last activity and applications. |
 | Cut off one application | **Revoke** in the **Consents** panel (`users.manage-access`) | Revokes the User's Consent for the Client and its tokens for the User. The User is asked again on the next sign-in to it. |
 | Stop sign-in through a provider | **Remove** in the **Linked accounts** panel (`users.manage-access`) | The User can no longer sign in through that account; Sessions stay. Not for the last linked account at an enabled provider of a User without a password. |
 | Remove for good | **Delete** (`users.delete`) | Deletes the User and all their Sessions, tokens and Consents. Their Email can be used again. |
 | Undo a lockout | **Unlock** (`users.manage-access`) | After 5 failed sign-ins in a row, a User is locked out for 15 minutes, in the browser they normally use only if the failures happened there; this ends it early. A password reset by email ends it too. |
+
+Users can do the same themselves: under **Devices** on `/account/security` they see where they are signed in and sign out another device or all other devices. Point a User who reports a lost phone or a strange sign-in there first, then have them change their password.
 
 ## Find out what happened
 

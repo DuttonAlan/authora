@@ -141,9 +141,9 @@ A Session ends in two ways, and they are treated differently on purpose.
 
 **It runs out.** The absolute lifetime passes, or the User is idle for too long. Nothing happens at that moment: the next request with the cookie is simply refused. The Grants approved in the Session keep working until they expire, as they always have in OAuth, because the User did not ask to leave and applications may legitimately keep refreshing tokens. No one is notified; applications see their own tokens expire.
 
-**It is ended on purpose.** The User signs out at `/account/logout` or through an application (`/oauth/logout`), changes or resets the password, removes a second factor, or an administrator signs the User out, deactivates or deletes them, sets their password or resets their second factors. Then Authora, in one database transaction:
+**It is ended on purpose.** The User signs out at `/account/logout` or through an application (`/oauth/logout`), signs out another device or all other devices at `/account/security`, changes or resets the password, removes a second factor, or an administrator signs the User out of one Session or everywhere, deactivates or deletes them, sets their password or resets their second factors. Then Authora, in one database transaction:
 
-1. marks the Sessions as revoked (for a password change or a removed second factor, all except the one the User is using),
+1. marks the Sessions as revoked (for a password change, a removed second factor or *Sign out all other devices*, all except the one the User is using),
 2. revokes every Grant approved in those Sessions, so their Access and Refresh Tokens stop working at once, and
 3. writes a notification for every application that received tokens in those Sessions and registered a Back-Channel Logout URI.
 
@@ -152,6 +152,12 @@ A background service on each instance then sends each notification as a signed L
 The Logout Token names the User (`sub`) and the Session (`sid`). Every ID Token carries the same `sid`, a random value that is not the Session's database Id (whose time-ordered Guid would reveal when the User signed in). An application that stored the `sid` from the ID Token can end exactly the local session that belongs to it; see [Receive back-channel logout](../how-to/receive-back-channel-logout.md).
 
 Revoking the Grants also covers applications without a Back-Channel Logout URI: they are not told, but their Refresh Token stops working, and introspection reports their Access Token as inactive.
+
+### Devices
+
+Each Session also records **where** the User signed in: the browser and operating system, parsed from the `User-Agent` header into a coarse description such as *Firefox on Windows*, and the IP address of the sign-in request (behind a reverse proxy only the client's address if the [forwarded headers](../how-to/configure-a-reverse-proxy.md) are configured). The raw header is not stored. Sessions from before this was recorded show *Unknown device*. The browser chooses all of it, so it is only shown, never used for a decision.
+
+Users see their active Sessions on `/account/security` under *Devices*: device, sign-in time, last activity, sign-in methods and the applications that received tokens in each, with the current one marked. *Sign out* ends another Session, *Sign out all other devices* all but the current one; both work like a sign-out on that device (see above) and are recorded as `session.revoked`. Unlike a password change, they do not change the security stamp, so Grants approved in the current Session keep working. Administrators see the same list and end single Sessions through `GET` and `DELETE /api/users/{id}/sessions` and on the User page of the admin interface.
 
 ### How a User signs in
 

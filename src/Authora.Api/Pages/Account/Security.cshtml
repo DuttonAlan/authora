@@ -8,10 +8,28 @@
         && factor.Method != Authora.Core.Domain.AuthenticationMethods.HardwareKey).ToList();
     var twoStepOn = Model.Mfa.AuthenticatorApp is not null || Model.Mfa.Passkeys.Count > 0 || otherFactors.Any(factor => factor.IsEnrolled);
     var showLinked = Model.ExternalAccounts.Linked.Count > 0 || Model.ExternalAccounts.Available.Count > 0;
-    var methods = Model.AuthenticationMethods.Select(method => T[method].Value).ToList();
-    var methodList = methods.Count > 1
-        ? T["{0} and {1}", string.Join(", ", methods.Take(methods.Count - 1)), methods[^1]].Value
-        : string.Join(string.Empty, methods);
+    var otherSessions = Model.Sessions.Count(session => session.Id != Model.CurrentSessionId);
+
+    // E.g. "Password and Authenticator app".
+    Func<Authora.Core.Application.Users.GetSessions.UserSessionResponse, string> methodList = session =>
+    {
+        var methods = Model.MethodNames(session).Select(method => T[method].Value).ToList();
+
+        return methods.Count > 1
+            ? T["{0} and {1}", string.Join(", ", methods.Take(methods.Count - 1)), methods[^1]].Value
+            : string.Join(string.Empty, methods);
+    };
+
+    // E.g. "Firefox on Windows"; Sessions from before devices were recorded have neither.
+    Func<Authora.Core.Application.Users.GetSessions.UserSessionResponse, string> deviceName = session => (session.Browser, session.OperatingSystem) switch
+    {
+        ({ } browser, { } system) => T["{0} on {1}", browser, system].Value,
+        ({ } browser, null) => browser,
+        (null, { } system) => system,
+        _ => T["Unknown device"].Value
+    };
+
+    Func<DateTime, string> time = at => at.ToString(T["yyyy-MM-dd HH:mm 'UTC'"], System.Globalization.CultureInfo.InvariantCulture);
 }
 
 @* How the User signs in and keeps the account safe, one card per area with a row per setting and its actions. The
@@ -21,18 +39,72 @@
     <p class="lede">@H["How you sign in and keep your account safe. Signed in as <strong>{0}</strong>.", Model.SignedInEmail ?? string.Empty]</p>
 </div>
 
-<section class="card" aria-labelledby="session">
-    <ul class="rows">
-        <li class="row">
-            <span class="row-icon"><partial name="_Icon" model="@("monitor")" /></span>
-            <div class="row-text">
-                <strong id="session">@T["This session"]</strong>
-                <span class="description session-text">@T["Signed in on {0} with {1}.", Model.AuthenticatedAt.ToString(T["yyyy-MM-dd HH:mm 'UTC'"], System.Globalization.CultureInfo.InvariantCulture), methodList]</span>
-            </div>
-            <div class="row-aside">
-                <span class="state on">@T["Active"]</span>
-            </div>
-        </li>
+@if (Model.StatusMessage is not null)
+{
+    <p class="success" role="status">@T[Model.StatusMessage]</p>
+}
+
+@* Every Session that can still be used, this one first. Signing out of another one ends the tokens of the
+   applications used there, like signing out on that device. *@
+<section class="card" aria-labelledby="devices">
+    <div class="card-head">
+        <div>
+            <h2 id="devices">@T["Devices"]</h2>
+            <p>@T["Where you are signed in. If you do not recognize a device, sign it out and change your password."]</p>
+        </div>
+        @if (otherSessions > 0)
+        {
+            <form method="post" asp-page-handler="SignOutOthers">
+                <button type="submit" class="small subtle">@T["Sign out all other devices"]</button>
+            </form>
+        }
+    </div>
+
+    <ul class="rows devices">
+        @foreach (var session in Model.Sessions)
+        {
+            var isCurrent = session.Id == Model.CurrentSessionId;
+            var device = deviceName(session);
+            var mobile = session.OperatingSystem is "iOS" or "iPadOS" or "Android";
+
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@(mobile ? "phone" : "monitor")" /></span>
+                <div class="row-text">
+                    <strong>@device</strong>
+                    <span class="description session-text">@T["Signed in on {0} with {1}.", time(session.CreatedAt), methodList(session)]</span>
+                    @if (!isCurrent)
+                    {
+                        <span class="description">@T["Last active {0}.", time(session.LastActivityAt)]</span>
+                    }
+                    @if (session.IpAddress is not null)
+                    {
+                        <span class="description">@T["IP address {0}", session.IpAddress]</span>
+                    }
+                    @if (session.Clients.Count > 0)
+                    {
+                        <ul class="chips" aria-label="@T["Applications used on {0}", device]">
+                            @foreach (var client in session.Clients)
+                            {
+                                <li>@client.ClientName</li>
+                            }
+                        </ul>
+                    }
+                </div>
+                @if (isCurrent)
+                {
+                    <div class="row-aside">
+                        <span class="state on">@T["This device"]</span>
+                    </div>
+                }
+                else
+                {
+                    <form class="row-aside" method="post" asp-page-handler="SignOut">
+                        <input type="hidden" name="sessionId" value="@session.Id" />
+                        <button type="submit" class="small subtle" aria-label="@T["Sign out of {0}", device]">@T["Sign out"]</button>
+                    </form>
+                }
+            </li>
+        }
     </ul>
 </section>
 

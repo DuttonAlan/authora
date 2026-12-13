@@ -15,7 +15,8 @@ namespace Authora.Core.Application.Account.Sessions;
 ///     Back-Channel Logout URI (OpenID Connect Back-Channel Logout 1.0).
 /// </summary>
 /// <remarks>
-///     Used by every path that ends Sessions: signing out, signing a User out everywhere, password changes and resets,
+///     Used by every path that ends Sessions: signing out, ending a single Session or all other Sessions on the account
+///     page or through the admin API, signing a User out everywhere, password changes and resets,
 ///     removing a second factor, deactivating and deleting a User. Call <see cref="BeginAsync"/> before the change and
 ///     commit the transaction after saving it, so the revocation, the notifications, the change and its audit event
 ///     are stored together or not at all. Sessions that expire or stay unused end without a notification.
@@ -65,8 +66,8 @@ public sealed class SessionRevoker(
     /// <param name="exceptSessionId">Id of a Session that stays valid, e.g. the one the User changes the password in, or null.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The number of Sessions this call revoked.</returns>
-    public async Task<int> RevokeSessionsOfUserAsync(
+    /// <returns>The Ids of the Sessions this call revoked.</returns>
+    public async Task<IReadOnlyList<Guid>> RevokeSessionsOfUserAsync(
         Guid userId,
         Guid? exceptSessionId,
         DateTime now,
@@ -79,7 +80,7 @@ public sealed class SessionRevoker(
             await EndAsync(userId, sessionIds, now, cancellationToken);
         }
 
-        return sessionIds.Count;
+        return sessionIds;
     }
 
     private async Task EndAsync(Guid userId, IReadOnlyCollection<Guid> sessionIds, DateTime now, CancellationToken cancellationToken)
