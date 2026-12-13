@@ -43,9 +43,6 @@
   <data name="Account not linked" xml:space="preserve">
     <value>Konto nicht verknüpft</value>
   </data>
-  <data name="Active" xml:space="preserve">
-    <value>Aktiv</value>
-  </data>
   <data name="Add a passkey" xml:space="preserve">
     <value>Passkey hinzufügen</value>
   </data>
@@ -892,9 +889,6 @@
   <data name="This password is too common and easy to guess. Choose another one, e.g. a few unrelated words." xml:space="preserve">
     <value>Dieses Passwort ist zu häufig und leicht zu erraten. Wählen Sie ein anderes, z. B. mehrere zufällige Wörter.</value>
   </data>
-  <data name="This session" xml:space="preserve">
-    <value>Aktuelle Sitzung</value>
-  </data>
   <data name="This sign-in option is not available." xml:space="preserve">
     <value>Diese Anmeldemethode ist nicht verfügbar.</value>
   </data>
@@ -1128,5 +1122,41 @@
   </data>
   <data name="{0} to {1} characters. A few unrelated words make a strong password." xml:space="preserve">
     <value>{0} bis {1} Zeichen. Mehrere zufällige Wörter ergeben ein sicheres Passwort.</value>
+  </data>
+  <data name="Devices" xml:space="preserve">
+    <value>Geräte</value>
+  </data>
+  <data name="Where you are signed in. If you do not recognize a device, sign it out and change your password." xml:space="preserve">
+    <value>Hier sind Sie angemeldet. Wenn Sie ein Gerät nicht kennen, melden Sie es ab und ändern Sie Ihr Passwort.</value>
+  </data>
+  <data name="Sign out all other devices" xml:space="preserve">
+    <value>Alle anderen Geräte abmelden</value>
+  </data>
+  <data name="Last active {0}." xml:space="preserve">
+    <value>Zuletzt aktiv am {0}.</value>
+  </data>
+  <data name="IP address {0}" xml:space="preserve">
+    <value>IP-Adresse {0}</value>
+  </data>
+  <data name="Applications used on {0}" xml:space="preserve">
+    <value>Auf {0} verwendete Anwendungen</value>
+  </data>
+  <data name="This device" xml:space="preserve">
+    <value>Dieses Gerät</value>
+  </data>
+  <data name="Sign out of {0}" xml:space="preserve">
+    <value>{0} abmelden</value>
+  </data>
+  <data name="{0} on {1}" xml:space="preserve">
+    <value>{0} unter {1}</value>
+  </data>
+  <data name="Unknown device" xml:space="preserve">
+    <value>Unbekanntes Gerät</value>
+  </data>
+  <data name="The device was signed out. Applications you used on it must sign you in again." xml:space="preserve">
+    <value>Das Gerät wurde abgemeldet. Anwendungen, die Sie darauf verwendet haben, müssen Sie erneut anmelden.</value>
+  </data>
+  <data name="All other devices were signed out. This device stays signed in." xml:space="preserve">
+    <value>Alle anderen Geräte wurden abgemeldet. Dieses Gerät bleibt angemeldet.</value>
   </data>
 </root>

@@ -125,4 +125,30 @@ public interface ISessionRepository
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The number of active Sessions.</returns>
     public Task<long> CountActiveSessions(DateTime now, TimeSpan idleTimeout, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets the Sessions of a User that can still be used: active (see <see cref="CountActiveSessions"/>) and with
+    ///     the current Security Stamp of the User.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="idleTimeout">How long a Session may be unused.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The untracked Sessions, the most recently used first, or an empty list.</returns>
+    public Task<IReadOnlyList<Session>> GetActiveSessionsOfUser(
+        Guid userId,
+        DateTime now,
+        TimeSpan idleTimeout,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets the Clients that received tokens in the given Sessions: those with a Grant approved in them, revoked or
+    ///     not.
+    /// </summary>
+    /// <param name="sessionIds">Ids of the Sessions.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>Each Session and Client once, with the Name of the Client.</returns>
+    public Task<IReadOnlyList<(Guid SessionId, Guid ClientId, string ClientName)>> GetClientsOfSessions(
+        IReadOnlyCollection<Guid> sessionIds,
+        CancellationToken cancellationToken = default);
 }

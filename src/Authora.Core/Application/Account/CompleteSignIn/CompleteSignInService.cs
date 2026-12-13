@@ -40,6 +40,7 @@ namespace Authora.Core.Application.Account.CompleteSignIn;
 /// <param name="secretHasher">The hasher for the stored Session token.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="deviceAccessor">Describes the browser of the request, recorded with the new Session.</param>
 /// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, step-ups and failures.</param>
 /// <param name="metrics">Counts sign-ins and lockouts.</param>
@@ -53,6 +54,7 @@ public sealed class CompleteSignInService(
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     SignInLockout lockout,
+    ISignInDeviceAccessor deviceAccessor,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
@@ -199,7 +201,8 @@ public sealed class CompleteSignInService(
             secretHasher.Hash(sessionToken),
             [.. challenge.AuthenticationMethods, method],
             now,
-            options.Value.SessionLifetime);
+            options.Value.SessionLifetime,
+            deviceAccessor.Device);
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Account.SignIn,

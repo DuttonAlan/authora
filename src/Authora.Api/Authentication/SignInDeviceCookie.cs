@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Domain.ValueObjects;
 
 namespace Authora.Api.Authentication;
 
@@ -19,6 +20,23 @@ internal sealed class SignInDeviceCookie(IHttpContextAccessor httpContextAccesso
 
     /// <inheritdoc/>
     public string? Token => httpContextAccessor.HttpContext?.Request.Cookies[Name];
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///     Behind a reverse proxy, the IP address is only the address of the client if the forwarded headers are
+    ///     configured (<c>Authora:ForwardedHeaders</c>), like for the audit log.
+    /// </remarks>
+    public SessionDevice Device
+    {
+        get
+        {
+            var httpContext = httpContextAccessor.HttpContext;
+
+            return httpContext is null
+                ? SessionDevice.Unknown
+                : SessionDevice.FromRequest(httpContext.Request.Headers.UserAgent.ToString(), httpContext.Connection.RemoteIpAddress?.ToString());
+        }
+    }
 
     /// <inheritdoc/>
     public void Remember(string token, TimeSpan lifetime)

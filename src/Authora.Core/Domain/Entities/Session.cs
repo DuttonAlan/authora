@@ -96,6 +96,24 @@ public sealed class Session
     public DateTime? RevokedAt { get; private set; }
 
     /// <summary>
+    ///     The browser the User signed in with, parsed from the <c>User-Agent</c>, e.g. <c>Firefox</c>, or
+    ///     <see langword="null"/> if it is not known. Only for display, see <see cref="SessionDevice"/>.
+    /// </summary>
+    public string? Browser { get; private set; }
+
+    /// <summary>
+    ///     The operating system of the browser, parsed from the <c>User-Agent</c>, e.g. <c>Windows</c>, or
+    ///     <see langword="null"/> if it is not known. Only for display, see <see cref="SessionDevice"/>.
+    /// </summary>
+    public string? OperatingSystem { get; private set; }
+
+    /// <summary>
+    ///     The IP address of the sign-in request, or <see langword="null"/>. Behind a reverse proxy, only the address of
+    ///     the client if the forwarded headers are configured.
+    /// </summary>
+    public string? IpAddress { get; private set; }
+
+    /// <summary>
     ///     The authentication methods the User completed in the Session.
     /// </summary>
     public IReadOnlyList<string> AuthenticationMethods => Domain.AuthenticationMethods.Split(AuthenticationMethod);
@@ -108,6 +126,7 @@ public sealed class Session
     /// <param name="authenticationMethods">The methods the User signed in with, e.g. <c>pwd</c>.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="lifetime">The absolute lifetime of the Session.</param>
+    /// <param name="device">The device the User signed in with, or null if it is not known.</param>
     /// <returns>The created Session.</returns>
     /// <exception cref="ArgumentException">
     ///     Thrown when <paramref name="now"/> is not in UTC, the lifetime is not positive or the methods are invalid.
@@ -117,12 +136,15 @@ public sealed class Session
         SecretHash tokenHash,
         IEnumerable<string> authenticationMethods,
         DateTime now,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        SessionDevice? device = null)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(tokenHash);
         UtcGuard.EnsureUtc(now);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lifetime, TimeSpan.Zero);
+
+        device ??= SessionDevice.Unknown;
 
         return new Session
         {
@@ -134,7 +156,12 @@ public sealed class Session
             CreatedAt = now,
             AuthenticatedAt = now,
             LastActivityAt = now,
-            ExpiresAt = now + lifetime
+            ExpiresAt = now + lifetime,
+
+            // Cut off, so a long header never fails the sign-in.
+            Browser = SessionDevice.Truncate(device.Browser, SessionDevice.BrowserMaxLength),
+            OperatingSystem = SessionDevice.Truncate(device.OperatingSystem, SessionDevice.OperatingSystemMaxLength),
+            IpAddress = SessionDevice.Truncate(device.IpAddress, SessionDevice.IpAddressMaxLength)
         };
     }
 

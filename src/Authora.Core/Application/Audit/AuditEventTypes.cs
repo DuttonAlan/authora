@@ -235,6 +235,21 @@ public static class AuditEventTypes
     }
 
     /// <summary>
+    ///     Sessions of Users ended one by one. The Target is the User; the Details name the Session. Signing out
+    ///     everywhere is <see cref="Users.SessionsRevoked"/>, signing out of the current Session
+    ///     <see cref="Account.SignedOut"/>.
+    /// </summary>
+    public static class Sessions
+    {
+        /// <summary>
+        ///     A Session of a User was ended from elsewhere, and the Grants approved in it were revoked with it: by the
+        ///     User on the account page (<i>Sign out</i> of one device, or <i>Sign out all other devices</i>, one event
+        ///     per Session), or by an administrator. The actor tells which.
+        /// </summary>
+        public const string Revoked = "session.revoked";
+    }
+
+    /// <summary>
     ///     Events of the OAuth endpoints that indicate an attack.
     /// </summary>
     public static class OAuth

@@ -25,6 +25,7 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="secondFactors">The second factors.</param>
 /// <param name="secondStepPolicy">Whether the User must set up a second factor.</param>
 /// <param name="lockout">Remembers the browser.</param>
+/// <param name="deviceAccessor">Describes the browser of the request, recorded with the new Session.</param>
 /// <param name="secretGenerator">Generates the tokens.</param>
 /// <param name="secretHasher">Hashes the tokens.</param>
 /// <param name="timeProvider">The current time.</param>
@@ -38,6 +39,7 @@ public sealed class FirstStepCompleter(
     SecondFactorRegistry secondFactors,
     SecondStepPolicy secondStepPolicy,
     SignInLockout lockout,
+    ISignInDeviceAccessor deviceAccessor,
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -74,7 +76,7 @@ public sealed class FirstStepCompleter(
         await userRepository.SaveChangesAsync(cancellationToken);
 
         var sessionToken = secretGenerator.Generate();
-        var session = Session.Create(user, secretHasher.Hash(sessionToken), methods, now, options.Value.SessionLifetime);
+        var session = Session.Create(user, secretHasher.Hash(sessionToken), methods, now, options.Value.SessionLifetime, deviceAccessor.Device);
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Account.SignIn,

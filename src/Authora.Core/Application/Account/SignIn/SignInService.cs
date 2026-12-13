@@ -45,6 +45,7 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="secretHasher">The hasher for the stored tokens.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="deviceAccessor">Describes the browser of the request, recorded with the new Session.</param>
 /// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins and lockouts.</param>
 /// <param name="metrics">Counts sign-ins and lockouts.</param>
@@ -62,6 +63,7 @@ public sealed class SignInService(
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     SignInLockout lockout,
+    ISignInDeviceAccessor deviceAccessor,
     IOptions<SignInOptions> options,
     SecondStepPolicy secondStepPolicy,
     ISignInPolicyRepository policyRepository,
@@ -221,7 +223,7 @@ public sealed class SignInService(
         await userRepository.SaveChangesAsync(cancellationToken);
 
         var sessionToken = secretGenerator.Generate();
-        var session = Session.Create(user, secretHasher.Hash(sessionToken), [AuthenticationMethods.Password], now, options.Value.SessionLifetime);
+        var session = Session.Create(user, secretHasher.Hash(sessionToken), [AuthenticationMethods.Password], now, options.Value.SessionLifetime, deviceAccessor.Device);
 
         // Recorded after the User was saved: a retry after a conflict must not record the sign-in twice.
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.SignIn, user.Id, $"Session {session.Id} ({session.AuthenticationMethod})"));

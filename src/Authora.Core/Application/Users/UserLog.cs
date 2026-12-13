@@ -58,4 +58,7 @@ internal static partial class UserLog
 
     [LoggerMessage(EventId = 1016, Level = LogLevel.Information, Message = "An invitation was sent to User {UserId}.")]
     public static partial void InvitationSent(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 1017, Level = LogLevel.Information, Message = "Session {SessionId} of User {UserId} was revoked by an administrator.")]
+    public static partial void UserSessionRevoked(this ILogger logger, Guid userId, Guid sessionId);
 }

@@ -26,12 +26,14 @@ using Authora.Core.Application.Users.GetExternalIdentities;
 using Authora.Core.Application.Users.GetGroups;
 using Authora.Core.Application.Users.GetPermissions;
 using Authora.Core.Application.Users.GetRoles;
+using Authora.Core.Application.Users.GetSessions;
 using Authora.Core.Application.Users.MarkEmailVerified;
 using Authora.Core.Application.Users.RemoveApiRole;
 using Authora.Core.Application.Users.RemoveExternalIdentity;
 using Authora.Core.Application.Users.RemovePasskey;
 using Authora.Core.Application.Users.RemoveRole;
 using Authora.Core.Application.Users.ResetMfa;
+using Authora.Core.Application.Users.RevokeSession;
 using Authora.Core.Application.Users.RevokeSessions;
 using Authora.Core.Application.Users.SendEmailVerification;
 using Authora.Core.Application.Users.SendInvitation;
@@ -64,6 +66,7 @@ namespace Authora.Api.Controllers;
 /// <param name="getUserGroupsService">The Service to get the Groups of the User.</param>
 /// <param name="getUserApiRolesService">The Service to get the API Roles of the User.</param>
 /// <param name="getUserRolesService">The Service to get the Roles of the User.</param>
+/// <param name="getUserSessionsService">The Service to get the active Sessions of the User.</param>
 /// <param name="getUserService">The Service to get the User.</param>
 /// <param name="markEmailVerifiedService">The Service to mark the Email of the User as verified.</param>
 /// <param name="removeRoleService">The Service to remove a Role from the User.</param>
@@ -72,6 +75,7 @@ namespace Authora.Api.Controllers;
 /// <param name="removeUserPasskeyService">The Service to remove a passkey of the User.</param>
 /// <param name="revokeConsentService">The Service to revoke a Consent of the User.</param>
 /// <param name="resetMfaService">The Service to reset the multi-factor authentication of the User.</param>
+/// <param name="revokeUserSessionService">The Service to revoke a single Session of the User.</param>
 /// <param name="revokeUserSessionsService">The Service to revoke all Sessions of the User.</param>
 /// <param name="sendEmailVerificationService">The Service to send the User an email verification link.</param>
 /// <param name="sendInvitationService">The Service to send the invitation of a User again.</param>
@@ -99,6 +103,7 @@ public sealed class UsersController(
     GetUserGroupsService getUserGroupsService,
     GetUserApiRolesService getUserApiRolesService,
     GetUserRolesService getUserRolesService,
+    GetUserSessionsService getUserSessionsService,
     GetUserService getUserService,
     MarkEmailVerifiedService markEmailVerifiedService,
     RemoveRoleService removeRoleService,
@@ -107,6 +112,7 @@ public sealed class UsersController(
     RemoveUserPasskeyService removeUserPasskeyService,
     RevokeConsentService revokeConsentService,
     ResetMfaService resetMfaService,
+    RevokeUserSessionService revokeUserSessionService,
     RevokeUserSessionsService revokeUserSessionsService,
     SendEmailVerificationService sendEmailVerificationService,
     SendInvitationService sendInvitationService,
@@ -438,6 +444,69 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         await revokeUserSessionsService.ExecuteAsync(id, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Gets the active Sessions of the User: where the User is signed in.
+    /// </summary>
+    /// <remarks>
+    ///     Only Sessions that can still be used are listed, the most recently used first; signed-out, revoked and expired
+    ///     Sessions and those unused for longer than <c>Authora:SignIn:SessionIdleTimeout</c> are not. The browser and
+    ///     operating system are parsed from the <c>User-Agent</c> at sign-in and only describe the device; they are
+    ///     <c>null</c> if unknown, e.g. for Sessions from before they were recorded. <c>clients</c> lists the Clients that
+    ///     received tokens in the Session; they are notified by back-channel logout when it ends.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>200 OK with the active Sessions of the User.</returns>
+    /// <response code="200">Responds with the active Sessions of the User, or an empty list if the User is signed in nowhere.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpGet("{id:guid}/sessions")]
+    [ProducesResponseType<IReadOnlyList<UserSessionResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.ManageAccess)]
+    public async Task<IActionResult> GetSessions(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var sessions = await getUserSessionsService.ExecuteAsync(id, cancellationToken);
+
+        return Ok(sessions);
+    }
+
+    /// <summary>
+    ///     Ends a single Session of the User, e.g. on a lost device.
+    /// </summary>
+    /// <remarks>
+    ///     Like signing out on that device: the Grants approved in the Session are revoked, so the Access and Refresh
+    ///     Tokens issued in it stop working, and its Clients with a Back-Channel Logout URI are notified. The other
+    ///     Sessions of the User stay; <c>POST /api/users/{id}/revoke-sessions</c> ends all of them.
+    ///     This operation is idempotent: ending a Session that already ended also succeeds.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="sessionId" example="0199d1a2-7c3e-7b4a-9f10-1c963f66afa6">Id of the Session, from <c>GET /api/users/{id}/sessions</c>.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the Session is revoked.</returns>
+    /// <response code="204">Responds with no content once the Session was revoked, or if it had already ended.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists, or the User has no Session with the given Id.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpDelete("{id:guid}/sessions/{sessionId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.ManageAccess)]
+    public async Task<IActionResult> RevokeSession(
+        Guid id,
+        Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        await revokeUserSessionService.ExecuteAsync(id, sessionId, cancellationToken);
 
         return NoContent();
     }

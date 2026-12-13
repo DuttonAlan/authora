@@ -61,6 +61,7 @@ namespace Authora.Core.Application.ExternalSignIn.Complete;
 /// <param name="timeProvider">The TimeProvider for the lockout, the Session and the link.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer of Authora, for the Redirect URI.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="deviceAccessor">Describes the browser of the request, recorded with the new Session.</param>
 /// <param name="signInOptions">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, links and failures.</param>
 /// <param name="metrics">Counts sign-ins.</param>
@@ -82,6 +83,7 @@ public sealed class CompleteExternalSignInService(
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
     SignInLockout lockout,
+    ISignInDeviceAccessor deviceAccessor,
     IOptions<SignInOptions> signInOptions,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
@@ -436,7 +438,8 @@ public sealed class CompleteExternalSignInService(
             secretHasher.Hash(sessionToken),
             [AuthenticationMethods.Federated],
             now,
-            signInOptions.Value.SessionLifetime);
+            signInOptions.Value.SessionLifetime,
+            deviceAccessor.Device);
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Account.SignIn,

@@ -59,9 +59,15 @@ A code or Refresh Token used twice revokes the whole Grant, because Authora cann
 
 ### Signing out ends what the sign-in gave
 
-When a Session is ended on purpose (signing out, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction, and applications with a Back-Channel Logout URI are told. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
+When a Session is ended on purpose (signing out, signing out another device at `/account/security`, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction, and applications with a Back-Channel Logout URI are told. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
 
 The notifications carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators with `clients.update` can set the URI.
+
+### Users see where they are signed in
+
+The *Devices* section of `/account/security` lists every active Session of the User with its browser, operating system, IP address and the applications used in it, so a User notices a sign-in that was not theirs and ends it from the device they trust, without waiting for an administrator. The device description comes from the `User-Agent` header and can be faked; it helps a User recognize their own devices and is never used to decide anything.
+
+**Privacy:** the IP address of each sign-in is personal data under laws such as the GDPR. Authora stores it with the Session, together with the browser and operating system (never the full `User-Agent`), shows it only to the User and to administrators with `users.manage-access`, and deletes it with the Session row: the cleanup removes Sessions `Authora:Cleanup:Retention` (7 days by default) after they expired or were revoked. Behind a reverse proxy without [forwarded headers](../how-to/configure-a-reverse-proxy.md) it is the proxy's address. Mention it in your privacy notice. The IP addresses in the audit log are kept for `Authora:Cleanup:AuditRetention` instead.
 
 ### Outgoing requests stay out of your network
 

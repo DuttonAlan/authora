@@ -172,7 +172,8 @@ function createForm(context, canInvite, close) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis] = await Promise.all([
+    const canManageAccess = context.can('users.manage-access');
+    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis, sessions] = await Promise.all([
         api('GET', `/users/${id}`),
         api('GET', `/users/${id}/roles`),
         api('GET', `/users/${id}/groups`),
@@ -182,7 +183,8 @@ export async function detail(context, id) {
         api('GET', `/users/${id}/external-identities`),
         context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
         api('GET', `/users/${id}/api-roles`),
-        loadApis(context, context.can('users.assign-api-roles'))
+        loadApis(context, context.can('users.assign-api-roles')),
+        canManageAccess ? api('GET', `/users/${id}/sessions`) : Promise.resolve(null)
     ]);
 
     const deleted = user.state === 'Deleted';
@@ -223,6 +225,7 @@ export async function detail(context, id) {
                 { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 50 }
             ], 'Save', values => saveProfile(context, id, values)),
             emailVerificationActions(context, user)) : null),
+        sessions ? sessionsPanel(context, user, sessions) : null,
         rolesPanel(context, user, roles, allRoles, deleted),
         apiRolesPanel(context, user, apiRoles, apis, deleted),
         panel('Groups',
@@ -496,6 +499,39 @@ function apiRolesPanel(context, user, apiRoles, apis, deleted) {
             }
         ], apiRoles, { empty: 'The User has no Roles of APIs.' }),
         canAssign ? apiRolePicker(context, apis, assigned, `/users/${user.id}/api-roles`) : null);
+}
+
+/**
+ * The device of a Session, e.g. "Firefox on Windows".
+ * @param {object} session The Session.
+ * @returns {string} The description, or "Unknown device" for Sessions from before devices were recorded.
+ */
+function deviceName(session) {
+    if (session.browser && session.operatingSystem) {
+        return `${session.browser} on ${session.operatingSystem}`;
+    }
+
+    return session.browser ?? session.operatingSystem ?? 'Unknown device';
+}
+
+function sessionsPanel(context, user, sessions) {
+    return panel('Sessions',
+        hint('Where the User is signed in. Signing a Session out also revokes the tokens of the applications used in it; the other Sessions stay.'),
+        table([
+            { label: 'Device', render: session => deviceName(session) },
+            { label: 'IP address', class: 'secondary', render: session => session.ipAddress ?? '–' },
+            { label: 'Signed in', render: session => formatDate(session.createdAt) },
+            { label: 'Last activity', render: session => relativeTime(session.lastActivityAt) },
+            { label: 'Methods', render: session => h('span', { class: 'badge-row' }, session.authenticationMethods.map(method => h('code', { class: 'token', text: method }))) },
+            { label: 'Applications', render: session => session.clients.length > 0 ? h('span', { class: 'badge-row' }, session.clients.map(client => badge(client.clientName))) : '–' },
+            {
+                label: '', class: 'actions-cell', render: session => button('Sign out', async () => {
+                    if (await confirmed('Sign out Session', `Sign ${user.email} out of ${deviceName(session)}? The tokens of the applications used in this Session stop working.`)) {
+                        run(() => api('DELETE', `/users/${user.id}/sessions/${session.id}`), 'The Session was signed out.', context);
+                    }
+                }, 'small destructive')
+            }
+        ], sessions, { empty: 'The User is not signed in anywhere.' }));
 }
 
 function consentsPanel(context, user, consents) {
