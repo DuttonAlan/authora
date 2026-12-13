@@ -335,6 +335,7 @@ const values = [
   .wire.short {
     flex: none;
     width: 56px;
+    min-width: 0;
     padding: 0;
   }
 
