@@ -48,7 +48,7 @@ Use the `https` profile: sign-in needs HTTPS. Trust the .NET development certifi
 | <https://localhost:7178/swagger> | Swagger UI of the admin API (only in `Development`) |
 | <https://localhost:7178/.well-known/openid-configuration> | Discovery document |
 
-`appsettings.Development.json` creates a first administrator, `admin@authora.de` with the password `AuthoraAdmin123!`. These credentials are for local development only; never use that file outside your computer.
+`appsettings.Development.json` creates a first administrator, `admin@example.com` with the password `AuthoraAdmin123!`. These credentials are for local development only; never use that file outside your computer.
 
 ## 5. Build and test
 

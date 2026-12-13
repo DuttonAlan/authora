@@ -11,6 +11,9 @@ export default defineConfig({
   base: '/',
   cleanUrls: true,
 
+  // A product site: dark by default. Visitors can switch.
+  appearance: 'dark',
+
   // The guides link to a local Authora at https://localhost:….
   ignoreDeadLinks: 'localhostLinks',
 
@@ -22,7 +25,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
     ['meta', { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#ffffff' }],
-    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#1b1b1f' }],
+    ['meta', { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0f1217' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Authora' }],
     ['meta', { property: 'og:title', content: 'Authora: self-hosted OAuth 2.1 and OpenID Connect' }],
@@ -61,9 +64,16 @@ export default defineConfig({
   themeConfig: {
     logo: '/logo.svg',
 
+    // Shown left, right after the wordmark (custom.css). Layout.vue adds GitHub at the right end.
+    // Documentation is not marked active on the two pages that have their own link.
     nav: [
-      { text: 'Documentation', link: '/overview', activeMatch: '^/(overview|tutorials|how-to|reference|explanation)/?' },
-      { text: 'Getting started', link: '/tutorials/getting-started' },
+      { text: 'Get started', link: '/tutorials/getting-started' },
+      {
+        text: 'Documentation',
+        link: '/overview',
+        activeMatch: '^/(?!tutorials/getting-started|reference/admin-api)(overview|tutorials|how-to|reference|explanation)',
+      },
+      { text: 'Admin API', link: '/reference/admin-api' },
       { text: 'Changelog', link: `${repository}/blob/main/CHANGELOG.md` },
     ],
 

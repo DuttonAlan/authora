@@ -1,37 +1,35 @@
 /*
- * Homepage layout, shared by the components in this folder and the quickstart in index.md.
- * Minimal on purpose: greyscale, no motion, no boxes. Whitespace separates the sections, and one left edge
- * runs from the hero to the last section. The documentation pages keep VitePress's indigo brand colour.
- * Type is Inter, which VitePress bundles, so the site loads no fonts from third parties.
- */
-
-/*
- * One spacing scale for the whole page:
- * --home-section above and below every section, --home-block between a heading block and what follows it
- * and between items of a grid, --home-column between side-by-side columns on wide screens.
+ * Homepage layout, shared by the components in this folder and the "Run it yourself" section in index.md.
+ * A product page: everything left-aligned to one 1120px column that also holds the navigation bar, large
+ * semibold headings, muted body text, and cards in the surface colours of the admin interface. Colours and font
+ * are Authora's own (custom.css); the gradient is the one of the logo.
  */
 .VPContent.is-home {
-  --home-section: 64px;
-  --home-block: 32px;
-  --home-column: 64px;
+  --home-section: 96px;
 
-  /* Greyscale: links and the primary button use the text colour. */
-  --vp-c-brand-1: var(--vp-c-text-1);
-  --vp-c-brand-2: var(--vp-c-text-2);
-  --vp-button-brand-bg: var(--vp-c-text-1);
-  --vp-button-brand-border: var(--vp-c-text-1);
-  --vp-button-brand-text: var(--vp-c-bg);
-  --vp-button-brand-hover-bg: var(--vp-c-text-2);
-  --vp-button-brand-hover-border: var(--vp-c-text-2);
-  --vp-button-brand-hover-text: var(--vp-c-bg);
-  --vp-button-brand-active-bg: var(--vp-c-text-2);
-  --vp-button-brand-active-border: var(--vp-c-text-2);
-  --vp-button-brand-active-text: var(--vp-c-bg);
+  --home-card: #f5f7fa;
+  --home-card-2: #eef1f5;
+  --home-ring: inset 0 0 0 1px #dfe3ea;
+  --home-divider: #dfe3ea;
+  --home-shadow: 0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --home-gradient: linear-gradient(135deg, #5b3fd0 0%, #3451b2 50%, #2bb5a0 100%);
+  --home-gradient-text: linear-gradient(135deg, #5b3fd0 0%, #3451b2 55%, #0d6b63 100%);
+  --home-glow: rgba(52, 81, 178, 0.18);
+}
+
+.dark .VPContent.is-home {
+  --home-card: #171b22;
+  --home-card-2: #1d222a;
+  --home-ring: inset 0 0 0 1px #29303b;
+  --home-divider: #29303b;
+  --home-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --home-gradient-text: linear-gradient(135deg, #b7a9ff 0%, #93a5ff 50%, #6ee0cf 100%);
+  --home-glow: rgba(147, 165, 255, 0.16);
 }
 
 @media (min-width: 960px) {
   .VPContent.is-home {
-    --home-section: 80px;
+    --home-section: 144px;
   }
 }
 
@@ -43,99 +41,285 @@
   display: none;
 }
 
-.VPContent.is-home .VPButton {
-  border-radius: 8px;
-}
-
+/* The same column as the navigation bar: 1120px of content inside 32px of padding. */
 .home-container {
   width: 100%;
-  max-width: 1152px;
+  max-width: 1184px;
   margin: 0 auto;
   padding: 0 24px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .home-container {
-    padding: 0 48px;
-  }
-}
-
-@media (min-width: 960px) {
-  .home-container {
-    padding: 0 64px;
+    padding: 0 32px;
   }
 }
 
 .home-section {
-  padding: var(--home-section) 0;
+  padding: var(--home-section) 0 0;
 }
 
-.home-heading {
+.home-eyebrow {
+  margin: 0 0 16px;
+  color: var(--vp-c-brand-1);
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Wrapped lines keep room for descenders, so a heading never touches the line below or the text after it. */
+.home-title {
   margin: 0;
   color: var(--vp-c-text-1);
-  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  font-size: clamp(2.25rem, 1.6rem + 2.4vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 
-.home-subheading {
+.home-lead {
   max-width: 40rem;
-  margin: 12px 0 0;
+  margin: 20px 0 0;
   color: var(--vp-c-text-2);
-  font-size: 17px;
-  line-height: 27px;
+  font-size: clamp(1.125rem, 1rem + 0.4vw, 1.375rem);
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
-.home-link {
-  align-self: flex-start;
-  color: var(--vp-c-text-1);
-  font-size: 15px;
+/* An inline link in the accent colour: "Learn more." */
+.home-more {
+  color: var(--vp-c-brand-1);
   font-weight: 500;
-  line-height: 22px;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.home-more:hover {
+  color: var(--vp-c-brand-2);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.home-link::after {
-  content: ' →';
-}
-
-.home-link:hover {
-  color: var(--vp-c-text-2);
-}
-
-/* Quickstart: intro, commands and next steps stacked, so the commands get the full width and show whole. */
-.quickstart-grid {
-  display: grid;
-  gap: var(--home-block);
-}
-
-.quickstart-grid > * {
-  min-width: 0;
-}
-
-/* VitePress pulls code blocks to the screen edge on phones; here the block stays inside the gutter. */
-.home-quickstart .vp-doc div[class*='language-'] {
-  margin: 0;
+/* Buttons: the primary one filled with the accent, the secondary one a surface with a ring. */
+.home-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
   border-radius: 8px;
+  background-color: var(--vp-button-brand-bg);
+  color: var(--vp-button-brand-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  transition: background-color 0.2s;
 }
 
-.home-quickstart .vp-doc .shiki span {
-  color: var(--vp-c-text-1) !important;
+.home-button:hover {
+  background-color: var(--vp-button-brand-hover-bg);
+  color: var(--vp-button-brand-hover-text);
 }
 
-.home-quickstart .vp-doc :not(pre) > code {
+.home-button-large {
+  padding: 16px 24px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.home-button-quiet {
+  background-color: var(--home-card);
+  box-shadow: var(--home-ring);
   color: var(--vp-c-text-1);
 }
 
-.quickstart-next {
-  max-width: 40rem;
+.home-button-quiet:hover {
+  background-color: var(--home-card-2);
+  color: var(--vp-c-text-1);
 }
 
-.quickstart-next p {
-  margin: 0 0 12px;
+.home-button:focus-visible,
+.home-more:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 3px;
+}
+
+/* A card in the surface colour with a faint ring. */
+.home-card {
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--home-card);
+  box-shadow: var(--home-ring);
+}
+
+/* Screenshots (Screenshot.vue): the light version, or the dark one while the site is dark. */
+.screenshot .screenshot-dark,
+.dark .screenshot .screenshot-light {
+  display: none;
+}
+
+.dark .screenshot .screenshot-dark {
+  display: block;
+}
+
+/* An icon in a small square of the accent's soft colour. */
+.home-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+.home-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+/*
+ * Run it yourself (index.md): the operator's guarantees on the left, the four steps of the Docker Compose
+ * quickstart on the right, joined by a line through their numbers.
+ */
+.run-grid {
+  display: grid;
+  gap: 56px;
+}
+
+.run-grid > * {
+  min-width: 0;
+}
+
+.run-promises {
+  display: grid;
+  gap: 12px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.run-promises li {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 12px;
+  background-color: var(--home-card);
+  box-shadow: var(--home-ring);
+  color: var(--vp-c-text-2);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.run-promises strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--vp-c-text-1);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.run-steps {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.run-steps > li {
+  position: relative;
+  padding: 0 0 32px 52px;
+  counter-increment: step;
+}
+
+.run-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.run-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 40px;
+  bottom: 8px;
+  left: 15px;
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--home-divider);
+}
+
+.run-steps > li:last-child {
+  padding-bottom: 0;
+}
+
+.run-step-title {
+  margin: 4px 0 12px;
+  color: var(--vp-c-text-1);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.run-steps p {
+  margin: 0;
+  color: var(--vp-c-text-2);
   font-size: 15px;
   line-height: 24px;
+}
+
+.run-steps a {
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+}
+
+.run-steps .vp-doc div[class*='language-'] {
+  margin: 0;
+  border-radius: 12px;
+  background-color: var(--home-card);
+  box-shadow: var(--home-ring);
+}
+
+.run-steps .vp-doc div[class*='language-'] pre {
+  padding: 16px 0;
+}
+
+@media (min-width: 960px) {
+  .run-grid {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 80px;
+  }
+
+  .run-promises {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .run-promises li {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .VPContent.is-home *,
+  .home-footer * {
+    transition: none !important;
+  }
 }

@@ -116,7 +116,7 @@ If an administrator lost their second factor or password and no other administra
 docker exec authora dotnet Authora.Api.dll recover-admin admin@example.com
 ```
 
-With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll recover-admin admin@example.com`; from source, `dotnet run --project src/Authora.Api --launch-profile https -- recover-admin admin@authora.de`.
+With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll recover-admin admin@example.com`; from source, `dotnet run --project src/Authora.Api --launch-profile https -- recover-admin admin@example.com`.
 
 The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes (`Authora:PasswordReset:LinkLifetime`), and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
 
