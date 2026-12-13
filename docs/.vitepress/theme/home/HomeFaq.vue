@@ -31,7 +31,7 @@ const questions = [
   {
     q: 'Is it ready for production?',
     important: true,
-    a: 'Authora is an early project and has not had an independent security audit. It passes the OpenID Foundation conformance tests it runs, but that is not a certification. Weigh that before you protect production data with it.',
+    a: 'Authora is an early project. It passes the OpenID Foundation conformance tests it runs, but that is not a certification. Weigh that before you protect production data with it.',
     link: { text: 'Security model', href: '/explanation/security-model' },
   },
   {

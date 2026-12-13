@@ -2,7 +2,7 @@
 
 This page explains what Authora protects, against whom, and the reasoning behind its main security decisions. It is meant for operators deciding whether Authora fits their needs, and for contributors changing security-relevant code.
 
-> Authora has not had an independent security audit. Report vulnerabilities as described in [SECURITY.md](../../SECURITY.md).
+> Report vulnerabilities as described in [SECURITY.md](../../SECURITY.md).
 
 ## What Authora protects
 

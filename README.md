@@ -137,7 +137,7 @@ Every pull request runs the OpenID Foundation's conformance suite against the co
 Authora covers sign-in for the applications you run, and leaves out what a small project rarely needs: no SMS codes, no front-channel logout, no SAML, no dynamic Client registration, no device flow. The [full list](docs/reference/standards.md#not-supported) is honest about what is missing.
 
 > [!WARNING]
-> **Authora is young** and has **not had an independent security audit**. Try it, build on it, and report what you find, but weigh that before you protect production data with it. Read the [security model](docs/explanation/security-model.md) first.
+> **Authora is young.** Try it, build on it, and report what you find, but weigh that before you protect production data with it. Read the [security model](docs/explanation/security-model.md) first.
 
 ## Documentation
 

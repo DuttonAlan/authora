@@ -2,7 +2,7 @@
 
 This guide shows how to run Authora for real users: with its own database users, keys stored as secrets, TLS, and the settings Authora checks before it starts. It assumes you run containers. Without containers the steps are the same; see [Run Authora from source](run-from-source.md) for building it.
 
-> **Status:** Authora has not had an independent security audit yet. Read the [security model](../explanation/security-model.md) and the [limitations](../reference/standards.md#not-supported) before you put it in front of users.
+> **Status:** Authora is a young project. Read the [security model](../explanation/security-model.md) and the [limitations](../reference/standards.md#not-supported) before you put it in front of users.
 
 ## Checklist
 
