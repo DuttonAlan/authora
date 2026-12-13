@@ -36,11 +36,11 @@ docker compose up --build   # local stack on https://localhost:8443; needs .env 
 # Upgrade from the previous release (published images) to the working tree, and restored backups (bash; Git, Docker, OpenSSL). Same as .github/workflows/upgrade.yml
 bash tests/upgrade/run.sh
 
-# OpenID conformance suite, Basic OP and RP-Initiated Logout OP plans, against the container (bash; Docker, curl, OpenSSL). Same as .github/workflows/conformance.yml
+# OpenID conformance suite, Basic OP, RP-Initiated Logout OP and Back-Channel Logout OP plans, against the container (bash; Docker, curl, OpenSSL). Same as .github/workflows/conformance.yml
 bash tests/conformance/run.sh                  # KEEP_RUNNING=1 keeps the suite's UI at https://localhost.emobix.co.uk:8443
 ```
 
-There is no separate lint step: analyzers and `.editorconfig` style rules run on build and fail it. CI (`.github/workflows/build.yml`) runs restore, Release build, tests and `has-pending-model-changes`, so every model change needs a migration. `conformance.yml` runs the OpenID conformance suite's Basic OP and RP-Initiated Logout OP plans (`tests/conformance/`) and fails on any result not recorded in `tests/conformance/expected-*.json`, so a change to OIDC behaviour may need an update there.
+There is no separate lint step: analyzers and `.editorconfig` style rules run on build and fail it. CI (`.github/workflows/build.yml`) runs restore, Release build, tests and `has-pending-model-changes`, so every model change needs a migration. `conformance.yml` runs the OpenID conformance suite's Basic OP, RP-Initiated Logout OP and Back-Channel Logout OP plans (`tests/conformance/`) and fails on any result not recorded in `tests/conformance/expected-*.json`, so a change to OIDC behaviour may need an update there.
 
 Local setup: the API does **not** apply migrations at startup (run `database update` first), and it needs an RSA signing key for ID Tokens at `Authora:Oidc:SigningKeyPath` (`signing-key.pem` in Development; `*.pem` is git-ignored):
 

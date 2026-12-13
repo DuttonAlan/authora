@@ -36,7 +36,7 @@ const questions = [
   },
   {
     q: 'What is not supported?',
-    a: 'Among others: self-registration with a password, passwordless sign-in with a passkey, front-channel logout and dynamic Client registration.',
+    a: 'Among others: SMS codes, front-channel logout, SAML and dynamic Client registration.',
     link: { text: 'Standards and limitations', href: '/reference/standards#not-supported' },
   },
 ]
