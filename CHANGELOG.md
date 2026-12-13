@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The website (https://authora.alandutton.de/) is redesigned as a product site with the documentation: dark by default, in the colours and font of the admin interface, navigation links next to the wordmark, and a homepage with screenshots of the admin interface and the sign-in page, a drawing of how Authora runs on your own server, a grid of features (connecting an app, the audit chain, two-step verification, Refresh Token reuse detection), the quickstart as steps, the conformance results, answers to common questions and a footer with links. The documentation pages keep their structure.
 - Audit details of `email-template.updated` and `email-template.reset` start with the language, e.g. `Language en, subject …`.
 - Error messages on the account pages no longer end with the name of the invalid parameter, e.g. `(Parameter 'firstName')`.
 - `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.

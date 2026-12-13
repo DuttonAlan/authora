@@ -12,7 +12,7 @@ const failed = ref(false)
 const id = `mermaid-${useId()}`
 const source = decodeURIComponent(props.code)
 
-const fontFamily = 'Inter, ui-sans-serif, system-ui, sans-serif'
+const fontFamily = 'system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Roboto, sans-serif'
 const minimumTextSize = 11
 
 const lightColors = {
@@ -31,14 +31,14 @@ const lightColors = {
 
 const darkColors = {
   darkMode: true,
-  background: '#1b1b1f',
+  background: '#0f1217',
   primaryColor: '#262b3d',
-  primaryBorderColor: '#a8b1ff',
+  primaryBorderColor: '#93a5ff',
   primaryTextColor: '#dfdfd6',
   secondaryColor: '#202127',
   tertiaryColor: '#202127',
   lineColor: '#98989f',
-  edgeLabelBackground: '#1b1b1f',
+  edgeLabelBackground: '#0f1217',
   noteBkgColor: '#17302d',
   noteBorderColor: '#5eead4',
   noteTextColor: '#dfdfd6',

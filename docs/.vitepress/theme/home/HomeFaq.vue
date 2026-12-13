@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Short answers to the questions people ask before trying Authora. Native <details>, so no script is needed.
+// Short answers to the questions people ask before trying Authora, all open, as cards in two columns.
+// The one about production is set apart, because it is the one to read before trusting Authora with real data.
 // Keep the answers in sync with the pages they link to.
 import { withBase } from 'vitepress'
 
@@ -29,6 +30,7 @@ const questions = [
   },
   {
     q: 'Is it ready for production?',
+    important: true,
     a: 'Authora is an early project and has not had an independent security audit. It passes the OpenID Foundation conformance tests it runs, but that is not a certification. Weigh that before you protect production data with it.',
     link: { text: 'Security model', href: '/explanation/security-model' },
   },
@@ -42,89 +44,64 @@ const questions = [
 
 <template>
   <section class="home-section" aria-labelledby="faq-heading">
-    <div class="home-container faq-grid">
-      <h2 id="faq-heading" class="home-heading">Questions</h2>
+    <div class="home-container">
+      <p class="home-eyebrow">Questions</p>
+      <h2 id="faq-heading" class="home-title">Before you try it.</h2>
+
       <div class="faq">
-        <details v-for="item in questions" :key="item.q">
-          <summary>{{ item.q }}</summary>
+        <article v-for="item in questions" :key="item.q" class="home-card question" :class="{ important: item.important }">
+          <h3>{{ item.q }}</h3>
           <p>
             {{ item.a }}
-            <a v-if="item.link" class="home-link" :href="withBase(item.link.href)">{{ item.link.text }}</a>
+            <a v-if="item.link" class="home-more" :href="withBase(item.link.href)">{{ item.link.text }}</a>
           </p>
-        </details>
+        </article>
       </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-.faq-grid {
-  display: grid;
-  gap: var(--home-block);
-}
-
 .faq {
-  min-width: 0;
-  border-top: 1px solid var(--vp-c-divider);
+  margin-top: 56px;
+  columns: 1;
+  column-gap: 16px;
 }
 
-details {
-  border-bottom: 1px solid var(--vp-c-divider);
+.question {
+  margin-bottom: 16px;
+  padding: 24px;
+  break-inside: avoid;
 }
 
-summary {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px 0;
+.question.important {
+  box-shadow: inset 0 0 0 1px var(--vp-c-brand-1);
+}
+
+h3 {
+  margin: 0 0 8px;
   color: var(--vp-c-text-1);
-  font-size: 17px;
-  font-weight: 500;
-  line-height: 26px;
-  cursor: pointer;
-  list-style: none;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
-summary::-webkit-details-marker {
-  display: none;
-}
-
-summary::after {
-  content: '+';
-  flex: none;
-  color: var(--vp-c-text-2);
-  font-size: 22px;
-  font-weight: 300;
-}
-
-details[open] summary::after {
-  content: '−';
-}
-
-summary:focus-visible {
-  outline: 2px solid var(--vp-c-text-1);
-  outline-offset: 2px;
-}
-
-p {
-  max-width: 40rem;
+.question p {
   margin: 0;
-  padding: 0 0 24px;
   color: var(--vp-c-text-2);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 
-.home-link {
-  display: inline;
+.home-more {
+  display: inline-block;
   margin-left: 4px;
-  font-size: 15px;
 }
 
-@media (min-width: 960px) {
-  .faq-grid {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    column-gap: var(--home-column);
+@media (min-width: 768px) {
+  .faq {
+    columns: 2;
   }
 }
 </style>
