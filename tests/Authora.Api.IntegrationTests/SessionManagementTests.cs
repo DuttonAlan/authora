@@ -180,6 +180,13 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         var current = await factory.CreateSessionAsync(userId, device: Laptop);
         var phone = await factory.CreateSessionAsync(userId, device: Phone);
         var unknown = await factory.CreateSessionAsync(userId);
+        var (currentClientId, currentRedirectUri, currentLogoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var (phoneClientId, phoneRedirectUri, phoneLogoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var currentAccessToken = await GetAccessTokenAsync(currentClientId, currentRedirectUri, current);
+        var phoneAccessToken = await GetAccessTokenAsync(phoneClientId, phoneRedirectUri, phone);
+
+        Assert.Equal(HttpStatusCode.OK, await GetUserInfoAsync(currentAccessToken));
+        Assert.Equal(HttpStatusCode.OK, await GetUserInfoAsync(phoneAccessToken));
 
         using (var page = await GetPageAsync(current))
         {
@@ -201,9 +208,22 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         Assert.Equal(HttpStatusCode.Redirect, await GetPageStatusAsync(phone));
         Assert.Equal(HttpStatusCode.Redirect, await GetPageStatusAsync(unknown));
 
+        // Only the Grants of the other Sessions are revoked; the tokens of the current Session keep working.
+        Assert.Equal(HttpStatusCode.OK, await GetUserInfoAsync(currentAccessToken));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetUserInfoAsync(phoneAccessToken));
+
         var currentId = await GetSessionIdAsync(current);
-        Assert.All(await GetSessionsAsync(userId), session => Assert.Equal(session.Id == currentId, session.RevokedAt is null));
+        var sessions = await GetSessionsAsync(userId);
+        Assert.All(sessions, session => Assert.Equal(session.Id == currentId, session.RevokedAt is null));
         Assert.Equal(2, (await GetAuditEventsAsync(userId)).Count);
+
+        await factory.DeliverBackchannelLogoutsAsync();
+
+        Assert.Empty(factory.BackchannelLogoutHandler.ReceivedFor(currentLogoutUri));
+        var received = Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(phoneLogoutUri));
+        var (_, claims) = await AuthorizationCodeFlow.VerifyIdTokenAsync(_client, received.LogoutToken!);
+        var phoneId = await GetSessionIdAsync(phone);
+        Assert.Equal(sessions.Single(session => session.Id == phoneId).Sid, claims.GetProperty("sid").GetString());
 
         var html = await GetPageHtmlAsync(current, $"?{SecurityModel.SignedOutOthersParameter}");
         Assert.Contains("All other devices were signed out.", html, StringComparison.Ordinal);
@@ -443,6 +463,14 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         request.Headers.Add("Cookie", $"{SessionCookie.Name}={sessionToken}; {antiforgeryCookie}");
 
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<string> GetAccessTokenAsync(Guid clientId, string redirectUri, string sessionToken)
+    {
+        var code = await AuthorizationCodeFlow.GetCodeAsync(_client, AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid"), sessionToken);
+        var tokens = await AuthorizationCodeFlow.ExchangeAsync(_client, clientId, redirectUri, code);
+
+        return tokens.GetProperty("access_token").GetString()!;
     }
 
     private async Task<HttpStatusCode> GetUserInfoAsync(string accessToken)
