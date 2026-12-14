@@ -46,7 +46,7 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
         Assert.Equal(
             EmailCatalog.All.Select(definition => definition.Slug),
             emails.EnumerateArray().Select(email => email.GetProperty("type").GetString()));
-        Assert.Equal(11, emails.GetArrayLength());
+        Assert.Equal(12, emails.GetArrayLength());
     }
 
     [Fact]

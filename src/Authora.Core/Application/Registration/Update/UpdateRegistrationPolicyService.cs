@@ -25,7 +25,8 @@ public sealed class UpdateRegistrationPolicyService(
     ILogger<UpdateRegistrationPolicyService> logger)
 {
     /// <summary>
-    ///     Replaces the policy. It applies at once; links sent earlier stop working while registration is off.
+    ///     Replaces the policy. It applies at once; links sent earlier stop working while registration is off. Whether
+    ///     Users can delete their account stays as it is if the request leaves it out.
     /// </summary>
     /// <param name="request">The new policy.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -48,7 +49,7 @@ public sealed class UpdateRegistrationPolicyService(
         var policy = await policyRepository.GetForUpdate(cancellationToken);
         var before = policy.Describe();
 
-        policy.Update(enabled, request.RequireApproval == true);
+        policy.Update(enabled, request.RequireApproval == true, request.AllowAccountDeletion ?? policy.AllowAccountDeletion);
 
         var after = policy.Describe();
 

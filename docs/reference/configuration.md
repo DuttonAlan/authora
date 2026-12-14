@@ -84,7 +84,7 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. Counted separately for each browser in which the User signed in before, and together for all others, see [Sign-in](oauth-endpoints.md#sign-in). |
 | `Authora:SignIn:LockoutDuration` | `00:15:00` | at most 1 hour | How long a User stays locked out. Kept short, because anyone who knows an Email can trigger a lockout. |
 | `Authora:SignIn:PendingSignInLifetime` | `00:05:00` | greater than 0, at most 15 minutes | How long a User with a second factor has after the password to complete it, before signing in starts over. |
-| `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app or generating recovery codes, before being asked to sign in again. |
+| `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app, generating recovery codes or deleting their account, before being asked to sign in again. |
 | `Authora:SignIn:EmailCodeLifetime` | `00:10:00` | 1 to 15 minutes | How long a code sent by email to sign in works. It can be tried 5 times. |
 | `Authora:SignIn:MaxEmailCodesPerHour` | `5` | 1 to 100 | Codes to sign in that a User gets by email per hour, counted separately for browsers in which they signed in before and for all others. |
 
@@ -101,7 +101,7 @@ The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-
 
 ## Rate limits
 
-Per client IP address (for IPv6 per /64 network, because one connection usually has a whole one) and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
+Per client IP address (for IPv6 per /64 network, because one connection usually has a whole one; the data download per User) and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
@@ -112,6 +112,7 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:RegistrationPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/register` and `/account/register/confirm` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:Registration:MaxEmailsPerHour` registration emails. |
 | `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
+| `Authora:RateLimiting:DataExportPermitsPerMinute` | `3` | 1 to 100000 | Downloads of a User's own data at `/account/data` per minute, counted **per User** (per IP address for a request without a Session), so Users behind one address do not share it. Opening the page is not limited. |
 
 Requests over the limit get `429 Too Many Requests`.
 

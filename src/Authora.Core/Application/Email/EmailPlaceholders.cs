@@ -34,6 +34,9 @@ public static class EmailPlaceholders
     /// <summary>When the password was reset, e.g. <c>2026-11-20 14:05 UTC</c>.</summary>
     public const string ResetAt = "resetAt";
 
+    /// <summary>When the account was deleted, e.g. <c>2026-11-20 14:05 UTC</c>.</summary>
+    public const string DeletedAt = "deletedAt";
+
     /// <summary>The previous email address of the account.</summary>
     public const string OldEmail = "oldEmail";
 

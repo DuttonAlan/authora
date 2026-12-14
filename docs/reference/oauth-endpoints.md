@@ -15,6 +15,8 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET /account/step-up` | Browser | A signed-in User completes an additional factor for the current Session. See [Sign-in](#sign-in). |
 | `GET/POST /account` | Browser | *Account*: a signed-in User sees their name and Email, changes their First and Last Name and their language, and gets a notice while the Email is not verified. See [Profile and email change](#profile-and-email-change). |
 | `GET/POST /account/email` | Browser | A signed-in User changes their own Email after entering their password. See [Profile and email change](#profile-and-email-change). |
+| `GET/POST /account/data` | Browser | *Your data*: a signed-in User downloads the data Authora keeps about them as a JSON file (`POST`). Rate limited per User. See [Data export and account deletion](#data-export-and-account-deletion). |
+| `GET/POST /account/delete` | Browser | A signed-in User deletes their own account after typing their Email. Needs a recent authentication and, if the User has one, a second factor in the Session. `404` while the registration policy does not allow it. See [Data export and account deletion](#data-export-and-account-deletion). |
 | `GET /account/security` | Browser | *Security*: overview of a signed-in User, with the devices they are signed in on (each active Session with browser, operating system, IP address, sign-in time, last activity and the applications used in it), whether an authenticator app is set up, how many recovery codes are left and how many passkeys are registered, and links to the password change, the linked accounts and two-step verification. |
 | `POST /account/security?handler=SignOut` | Browser | A signed-in User signs out of another device: the form field `sessionId` names one of their Sessions, which ends like a sign-out there. `404` for a Session that is not theirs, `400` for the current one (use `/account/logout`). Redirects to `/account/security?signed-out`. |
 | `POST /account/security?handler=SignOutOthers` | Browser | A signed-in User signs out of all other devices; the current Session stays. Redirects to `/account/security?signed-out-others`. |
@@ -398,6 +400,27 @@ A signed-in User manages their own name and Email at `/account`.
 - The User signs in with the new address right away. Sessions and tokens stay valid; open password reset and verification links stop working, because they are bound to the address.
 - Recorded as audit event `account.email-changed` (failed: wrong password, locked out, address used by another User). The addresses are not recorded.
 
+## Data export and account deletion
+
+A signed-in User downloads the data Authora keeps about them and deletes their own account (GDPR Art. 15, 17 and 20). `/account` links to both in the section *Your data*. See also [Answer data protection requests](../how-to/manage-users-and-access.md#answer-data-protection-requests).
+
+- **Download** at `/account/data`: the button sends a `POST` that returns `account-data-<date>.json` (`application/json`, `Cache-Control: no-store`) with `exportedAt`, `issuer` and:
+  - `profile`: Id (the `sub`), Email and when it was verified, First and Last Name, language, state, whether the User has a password (`hasPassword`), whether they registered themselves, and when the account was created, last changed and last signed in to.
+  - `emailHistory`: the addresses Authora sent links to (password reset, email verification, invitation), with purpose, sending, expiry and use. Links are kept until the cleanup deletes them (`Authora:Cleanup:Retention` after they expired), so older ones are not listed. The address changes themselves are not recorded, see `account.email-changed`.
+  - `roles`, `groups` and `apiRoles` as `GET /api/users/{id}/roles`, `/groups` and `/api-roles` return them; `consents` as `GET /api/users/{id}/consents`.
+  - `externalAccounts`: provider name, subject (`sub` at the provider), the Email it reported, when it was linked and last used.
+  - `passkeys` (name, whether synced, added, last used), `authenticator` (setup started, completed, last used, or `null`) and `recoveryCodes` (`total`, `unused`, issued, or `null`).
+  - `sessions`: the active Sessions as on `/account/security`, with IP address, device and applications.
+  - `auditEvents`: the events with the User as target or actor up to `exportedAt` (so not the `user.data-exported` event of this download), oldest first, with `actor` (`you`, `another-user`, `client` or `authora`). Of an event where another User acted, e.g. an administrator, neither their Id nor their IP address is included.
+- The file never contains a password, code, token, key, the secret of the authenticator app, or any hash of them.
+- Downloads are limited per User (`Authora:RateLimiting:DataExportPermitsPerMinute`, 3; per IP address without a Session); opening the page is not. Recorded as audit event `user.data-exported` with the Session.
+- **Delete** at `/account/delete`: offered while the registration policy allows it (`allowAccountDeletion`, on by default, see [Admin API](admin-api.md#registration)); otherwise the link is hidden and the page returns `404`. The User types their Email (case ignored) to confirm.
+- The deletion needs a fresh authentication: a sign-in within `Authora:SignIn:RecentAuthenticationWindow` (10 minutes), otherwise the User signs in again first; and a User with a second factor must have completed it in the Session, otherwise the page offers a step-up at `/account/step-up`.
+- The last administrator who can sign in cannot delete their account: the page says so, and a submission returns `409`, like `DELETE /api/users/{id}`.
+- The deletion is the one of `DELETE /api/users/{id}`: the User is kept in the state `Deleted` with Email and name anonymized, so the address can be used again; all Sessions, Grants and tokens are revoked, with back-channel logout to the Clients; Consents, linked accounts, passkeys, the authenticator app and the recovery codes are deleted. The browser's Session cookie is removed. Audit events keep the User Id; there is no grace period to undo it.
+- With email delivery configured, a notice (*Account deleted*) goes to the address the account had, in the User's language.
+- Recorded as audit event `user.self-deleted` with the Session.
+
 ## Email verification
 
 A User confirms that they receive email at their address with a link to `/account/verify-email?token=…`. Once confirmed, `email_verified` is `true` in ID Tokens and at UserInfo, see [OpenID Connect](openid-connect.md#scopes-and-claims). Settings: [Email verification](configuration.md#email-verification).
@@ -421,4 +444,4 @@ A User confirms that they receive email at their address with a link to `/accoun
 | A Client is disabled | All Grants of the Client. Enabling it again does not restore them. |
 | The User or an administrator revokes the User's Consent for a Client | All Grants of the User for that Client, and codes issued for it before |
 | A Client is deleted | All codes and Grants of the Client |
-| A User is deactivated or deleted, gets a new password, or is signed out everywhere | All Sessions and tokens of the User |
+| A User is deactivated or deleted (also by themselves at `/account/delete`), gets a new password, or is signed out everywhere | All Sessions and tokens of the User |

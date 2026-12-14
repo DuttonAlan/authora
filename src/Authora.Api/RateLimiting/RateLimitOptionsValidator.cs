@@ -54,6 +54,11 @@ public sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOption
             failures.Add($"'{section}:{nameof(RateLimitOptions.AuditExportPermitsPerMinute)}' must be between 1 and {RateLimitOptions.MaxPermitsPerMinute}.");
         }
 
+        if (options.DataExportPermitsPerMinute is < 1 or > RateLimitOptions.MaxPermitsPerMinute)
+        {
+            failures.Add($"'{section}:{nameof(RateLimitOptions.DataExportPermitsPerMinute)}' must be between 1 and {RateLimitOptions.MaxPermitsPerMinute}.");
+        }
+
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;
     }
 }

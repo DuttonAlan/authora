@@ -21,6 +21,7 @@ In the admin interface, open **Settings › Emails**. The list shows every email
 | Registration | A link to confirm a self-registration and create the account. |
 | Already registered | Instead of the registration link, when the address has an account already. |
 | Account approved | An administrator approved a self-registered account. |
+| Account deleted | To the address the account had, after a User deleted their own account. |
 
 <!-- Placeholders are written like Vue interpolations, so this part is not compiled. -->
 ::: v-pre
@@ -42,6 +43,7 @@ Placeholders insert the values of each email. Select one in the **Placeholders**
 | `{{validFor}}` | How long the link or code works, e.g. `30 minutes`. | Links and codes, except *Already registered* and *Account approved* |
 | `{{changedAt}}` | When the password or address was changed, e.g. `2026-11-20 14:05 UTC`. | *Password changed*, *Email changed* |
 | `{{resetAt}}` | When the password was reset. | *Password was reset* |
+| `{{deletedAt}}` | When the account was deleted. | *Account deleted* |
 | `{{oldEmail}}` | The previous address, which the email goes to. | *Email changed* |
 | `{{passwordResetLink}}` | The link to the "Forgot password?" page. | *Already registered* |
 

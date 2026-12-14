@@ -7,7 +7,8 @@ import { form, h, hint, pageHeader, panel } from '../dom.js';
 import { auditLink, confirmed, run } from './common.js';
 
 /**
- * Whether people can create their own account on the sign-in pages, and whether new accounts wait for approval.
+ * Whether people can create their own account on the sign-in pages, whether new accounts wait for approval, and
+ * whether Users can delete their account.
  * @param {object} context The context of the view.
  * @returns {Promise<HTMLElement>} The page.
  */
@@ -25,6 +26,10 @@ export async function show(context) {
         {
             name: 'requireApproval', label: 'Require approval by an administrator', type: 'checkbox', value: policy.requireApproval, disabled,
             help: 'New accounts cannot sign in until an administrator approves them on the page of the User. Users awaiting approval are listed under Users.'
+        },
+        {
+            name: 'allowAccountDeletion', label: 'Let Users delete their account', type: 'checkbox', value: policy.allowAccountDeletion, disabled,
+            help: 'Signed-in Users can delete their own account on their account page, after confirming it is them. Applies to every User, also those created by an administrator. The last administrator cannot delete themselves.'
         }
     ], 'Save', values => save(context, policy, values));
 
@@ -33,7 +38,7 @@ export async function show(context) {
     }
 
     return h('div', { class: 'stack' },
-        pageHeader('Registration', 'Whether people can create their own account.',
+        pageHeader('Registration', 'Whether people can create their own account, and delete it.',
             auditLink(context, 'registration-policy', '00000000-0000-0000-0000-000000000002')),
         panel('Self-registration',
             hint('Changes apply at once. While registration is off, links sent earlier stop working. Registrations use the ways to sign in set under Sign-in: with passwords on, people choose one.'),

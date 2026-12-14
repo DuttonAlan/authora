@@ -10,6 +10,7 @@ using Authora.Core.Application.Account.Profile;
 using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Localization;
+using Authora.Core.Application.Registration.Get;
 using DomainUser = Authora.Core.Domain.Entities.User;
 using Authora.Core.Domain.Exceptions;
 
@@ -28,13 +29,15 @@ namespace Authora.Api.Pages.Account;
 /// <param name="requestEmailVerificationService">Tells whether the page offers a new email verification link.</param>
 /// <param name="updateLanguageService">The Service to change the language of the User.</param>
 /// <param name="languages">The offered languages.</param>
+/// <param name="getRegistrationPolicyService">Tells whether the page offers to delete the account.</param>
 [Authorize]
 public sealed class AccountModel(
     GetProfileService getProfileService,
     UpdateProfileService updateProfileService,
     RequestEmailVerificationService requestEmailVerificationService,
     UpdateLanguageService updateLanguageService,
-    SupportedLanguages languages) : PageModel
+    SupportedLanguages languages,
+    GetRegistrationPolicyService getRegistrationPolicyService) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -94,6 +97,11 @@ public sealed class AccountModel(
     ///     Whether the User may ask for a new link to confirm their Email.
     /// </summary>
     public bool CanRequestEmailVerification { get; private set; }
+
+    /// <summary>
+    ///     Whether the User may delete their account, see <see cref="DeleteAccountModel"/>.
+    /// </summary>
+    public bool CanDeleteAccount { get; private set; }
 
     /// <summary>
     ///     The confirmation to show, or null.
@@ -205,5 +213,6 @@ public sealed class AccountModel(
 
         Profile = await getProfileService.ExecuteAsync(userId, cancellationToken);
         CanRequestEmailVerification = await requestEmailVerificationService.CanRequestAsync(userId, cancellationToken);
+        CanDeleteAccount = (await getRegistrationPolicyService.ExecuteAsync(cancellationToken)).AllowAccountDeletion;
     }
 }

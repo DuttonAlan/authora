@@ -641,7 +641,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
 
         var registration = await context.RegistrationPolicies.SingleOrDefaultAsync(Cancellation)
             ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
-        registration.Update(enabled: true, requireApproval: false);
+        registration.Update(enabled: true, requireApproval: false, registration.AllowAccountDeletion);
 
         await context.SaveChangesAsync(Cancellation);
     }

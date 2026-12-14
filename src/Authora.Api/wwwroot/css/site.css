@@ -753,7 +753,8 @@ a.button.primary:hover {
     color: var(--on-accent);
 }
 
-button.danger {
+button.danger,
+a.button.danger {
     border-color: var(--bad);
     background: var(--bad);
     color: var(--surface);

@@ -1159,4 +1159,76 @@
   <data name="All other devices were signed out. This device stays signed in." xml:space="preserve">
     <value>Alle anderen Geräte wurden abgemeldet. Dieses Gerät bleibt angemeldet.</value>
   </data>
+  <data name="Your data" xml:space="preserve">
+    <value>Ihre Daten</value>
+  </data>
+  <data name="Download what we keep about you as a JSON file: your profile, the email addresses we sent links to, your groups and roles, the applications you allowed access, linked accounts, passkeys and authenticator app, the devices where you are signed in, and the activity of your account." xml:space="preserve">
+    <value>Laden Sie herunter, was wir über Sie speichern, als JSON-Datei: Ihr Profil, die E-Mail-Adressen, an die wir Links gesendet haben, Ihre Gruppen und Rollen, die Anwendungen, denen Sie Zugriff erlaubt haben, verknüpfte Konten, Passkeys und Authenticator-App, die Geräte, auf denen Sie angemeldet sind, und die Aktivität Ihres Kontos.</value>
+  </data>
+  <data name="The file contains no passwords, codes or keys. Keep it safe all the same: it shows where and when you signed in." xml:space="preserve">
+    <value>Die Datei enthält keine Passwörter, Codes oder Schlüssel. Bewahren Sie sie trotzdem sicher auf: Sie zeigt, wo und wann Sie sich angemeldet haben.</value>
+  </data>
+  <data name="Download my data" xml:space="preserve">
+    <value>Meine Daten herunterladen</value>
+  </data>
+  <data name="Delete account" xml:space="preserve">
+    <value>Konto löschen</value>
+  </data>
+  <data name="If you no longer need your account, you can delete it. This cannot be undone." xml:space="preserve">
+    <value>Wenn Sie Ihr Konto nicht mehr benötigen, können Sie es löschen. Das kann nicht rückgängig gemacht werden.</value>
+  </data>
+  <data name="Account deleted" xml:space="preserve">
+    <value>Konto gelöscht</value>
+  </data>
+  <data name="Your account was deleted, and you were signed out everywhere." xml:space="preserve">
+    <value>Ihr Konto wurde gelöscht, und Sie wurden überall abgemeldet.</value>
+  </data>
+  <data name="Applications can no longer sign you in with it." xml:space="preserve">
+    <value>Anwendungen können Sie damit nicht mehr anmelden.</value>
+  </data>
+  <data name="We sent a confirmation to your email address." xml:space="preserve">
+    <value>Wir haben eine Bestätigung an Ihre E-Mail-Adresse gesendet.</value>
+  </data>
+  <data name="To delete your account, first confirm it is you with your second factor." xml:space="preserve">
+    <value>Um Ihr Konto zu löschen, bestätigen Sie zuerst mit Ihrem zweiten Faktor, dass Sie es sind.</value>
+  </data>
+  <data name="Deleting your account cannot be undone. You are signed out everywhere, and applications can no longer sign you in with it. Your passkeys, authenticator app, recovery codes and linked accounts are removed." xml:space="preserve">
+    <value>Das Löschen Ihres Kontos kann nicht rückgängig gemacht werden. Sie werden überall abgemeldet, und Anwendungen können Sie damit nicht mehr anmelden. Ihre Passkeys, Ihre Authenticator-App, Ihre Wiederherstellungscodes und Ihre verknüpften Konten werden entfernt.</value>
+  </data>
+  <data name="Applications may keep data of their own about you; ask them to delete it. To keep a copy of what we store, download your data first." xml:space="preserve">
+    <value>Anwendungen speichern unter Umständen eigene Daten über Sie; bitten Sie diese, sie zu löschen. Wenn Sie eine Kopie dessen behalten möchten, was wir speichern, laden Sie Ihre Daten vorher herunter.</value>
+  </data>
+  <data name="Type &lt;strong&gt;{0}&lt;/strong&gt; to confirm" xml:space="preserve">
+    <value>Geben Sie zur Bestätigung &lt;strong&gt;{0}&lt;/strong&gt; ein</value>
+  </data>
+  <data name="Delete my account" xml:space="preserve">
+    <value>Mein Konto löschen</value>
+  </data>
+  <data name="Type your email address exactly as shown to confirm." xml:space="preserve">
+    <value>Geben Sie zur Bestätigung Ihre E-Mail-Adresse genau wie angezeigt ein.</value>
+  </data>
+  <data name="You are the only administrator, so you cannot delete your account. Make someone else an administrator first." xml:space="preserve">
+    <value>Sie sind der einzige Administrator und können Ihr Konto daher nicht löschen. Machen Sie zuerst eine andere Person zum Administrator.</value>
+  </data>
+  <data name="Download what we keep about you, or delete your account." xml:space="preserve">
+    <value>Laden Sie herunter, was wir über Sie speichern, oder löschen Sie Ihr Konto.</value>
+  </data>
+  <data name="Download what we keep about you." xml:space="preserve">
+    <value>Laden Sie herunter, was wir über Sie speichern.</value>
+  </data>
+  <data name="Download your data" xml:space="preserve">
+    <value>Ihre Daten herunterladen</value>
+  </data>
+  <data name="A JSON file with your profile, groups, applications, devices and account activity." xml:space="preserve">
+    <value>Eine JSON-Datei mit Ihrem Profil, Ihren Gruppen, Anwendungen, Geräten und der Aktivität Ihres Kontos.</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Herunterladen</value>
+  </data>
+  <data name="Remove your account and sign out everywhere. This cannot be undone." xml:space="preserve">
+    <value>Entfernt Ihr Konto und meldet Sie überall ab. Das kann nicht rückgängig gemacht werden.</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
 </root>

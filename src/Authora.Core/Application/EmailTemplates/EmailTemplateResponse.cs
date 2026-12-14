@@ -152,6 +152,7 @@ internal static class EmailTemplateResponses
             [EmailPlaceholders.ValidFor] = EmailFormat.Duration(TimeSpan.FromHours(1), language),
             [EmailPlaceholders.ChangedAt] = EmailFormat.Time(now, language),
             [EmailPlaceholders.ResetAt] = EmailFormat.Time(now, language),
+            [EmailPlaceholders.DeletedAt] = EmailFormat.Time(now, language),
             [EmailPlaceholders.OldEmail] = "ada.old@example.com",
             [EmailPlaceholders.PasswordResetLink] = issuer + RegistrationLink.ForgotPasswordPath
         };

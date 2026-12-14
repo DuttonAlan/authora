@@ -125,4 +125,13 @@ internal static partial class AccountLog
 
     [LoggerMessage(EventId = 5038, Level = LogLevel.Information, Message = "User {UserId} signed out of {Count} other Sessions from Session {CurrentSessionId}.")]
     public static partial void OtherSessionsSignedOut(this ILogger logger, Guid userId, int count, Guid currentSessionId);
+
+    [LoggerMessage(EventId = 5039, Level = LogLevel.Information, Message = "User {UserId} deleted their account in Session {SessionId}.")]
+    public static partial void AccountDeleted(this ILogger logger, Guid userId, Guid sessionId);
+
+    [LoggerMessage(EventId = 5040, Level = LogLevel.Warning, Message = "The notice of the deletion of User {UserId} was not queued, because the email queue is full.")]
+    public static partial void AccountDeletionNoticeNotQueued(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5041, Level = LogLevel.Information, Message = "User {UserId} downloaded their data in Session {SessionId}.")]
+    public static partial void AccountDataExported(this ILogger logger, Guid userId, Guid sessionId);
 }

@@ -218,7 +218,15 @@ public static class EmailCatalog
             "The notice that an administrator approved a self-registered account.",
             AuthoraMetrics.EmailPurposes.AccountApproved,
             EmailAction.Link,
-            [.. Common])
+            [.. Common]),
+        new(
+            EmailType.AccountDeleted,
+            "account-deleted",
+            "Account deleted",
+            "The notice that a User deleted their own account, to the address the account had.",
+            AuthoraMetrics.EmailPurposes.AccountDeleted,
+            EmailAction.None,
+            [.. Common, new(EmailPlaceholders.DeletedAt, "When the account was deleted, e.g. 2026-11-20 14:05 UTC.")])
     }.ToDictionary(definition => definition.Type);
 
     /// <summary>
