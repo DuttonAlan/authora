@@ -107,7 +107,7 @@ public sealed class IntrospectTokenService(
 
         var visibleScopes = isOwnToken
             ? accessToken.Scopes
-            : accessToken.Scopes.Where(scope => caller.ServedScopes.Any(served => !served.IsSystem && served.Name == scope)).ToList();
+            : accessToken.Scopes.Where(scope => IsServedBy(caller, scope)).ToList();
 
         if (!isOwnToken && visibleScopes.Count == 0)
         {
@@ -118,12 +118,13 @@ public sealed class IntrospectTokenService(
 
         // Read now, so a changed assignment takes effect at the next introspection. Only an API in the audience
         // learns its own API Roles of the User, never those of other APIs.
+        // Attributes only of the Scopes the API serves, also in a token it owns, whose visible Scopes include others.
         var readsAsApi = caller.IsApi && accessToken.Audience.Contains(caller.Id);
         var applicationClaims = await applicationClaimsReader.ReadAsync(
             accessToken.UserId,
             readsAsApi ? caller.Id : null,
             accessToken.GroupsGranted,
-            readsAsApi ? visibleScopes : [],
+            readsAsApi ? [.. visibleScopes.Where(scope => IsServedBy(caller, scope))] : [],
             cancellationToken);
 
         return new IntrospectionResponse(
@@ -143,6 +144,9 @@ public sealed class IntrospectTokenService(
             Attributes = applicationClaims.Attributes.Count == 0 ? null : applicationClaims.Attributes.ToDictionary()
         };
     }
+
+    private static bool IsServedBy(Client api, string scope)
+        => api.ServedScopes.Any(served => !served.IsSystem && served.Name == scope);
 
     private async Task<IntrospectionResponse?> IntrospectRefreshTokenAsync(Guid callerId, string token, CancellationToken cancellationToken)
     {

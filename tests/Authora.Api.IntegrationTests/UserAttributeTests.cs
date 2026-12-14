@@ -460,6 +460,91 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task Introspection_OfTheApisOwnToken_ContainsOnlyAttributesOfTheScopesItServes()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var level = UniqueName("level");
+        var department = UniqueName("department");
+        await CreateAttributeAsync(adminToken, level, "Number");
+        await CreateAttributeAsync(adminToken, department, "String");
+        var (read, _) = await CreateScopeAsync(adminToken, level);
+        var (_, profileReleases) = await CreateScopeAsync(adminToken, department);
+        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
+
+        var userId = await factory.CreateUserAsync();
+        using (var set = await SetAttributesAsync(adminToken, userId, $"{{\"{level}\": 3, \"{department}\": \"Sales\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        }
+
+        // The API requested a token for itself with a Scope it does not serve: it sees that Scope, but not its attributes.
+        var otherScope = (await GetJsonAsync($"/api/scopes/{profileReleases}", adminToken)).GetProperty("name").GetString()!;
+        var token = await factory.IssueAccessTokenAsync(userId, [read, otherScope], clientId: apiId);
+
+        var introspection = await IntrospectAsync(apiId, token);
+        Assert.True(introspection.GetProperty("active").GetBoolean());
+        Assert.Contains(otherScope, introspection.GetProperty("scope").GetString()!.Split(' '));
+        Assert.Equal(3, introspection.GetProperty(level).GetInt32());
+        Assert.False(introspection.TryGetProperty(department, out _));
+    }
+
+    [Fact]
+    public async Task UnchangedValue_IsNotCheckedAgainstNewerRules()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var department = UniqueName("department");
+        var team = UniqueName("team");
+        var departmentId = await CreateAttributeAsync(adminToken, department, "String", isUserEditable: true, displayName: "Department");
+        await CreateAttributeAsync(adminToken, team, "String", isUserEditable: true, displayName: "Team");
+
+        var (userId, _) = await factory.CreateUserWithPasswordAsync("correct-horse-battery-staple");
+        using (var set = await SetAttributesAsync(adminToken, userId, $"{{\"{department}\": \"Research and Development\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        }
+
+        using (var tightened = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{departmentId}", adminToken, new { maxLength = 5 }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, tightened.StatusCode);
+        }
+
+        // A form sends all values back: the old one is kept, the other one saved.
+        using (var admin = await SetAttributesAsync(adminToken, userId, $"{{\"{department}\": \"Research and Development\", \"{team}\": \"Blue\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, admin.StatusCode);
+        }
+
+        var session = await factory.CreateSessionAsync(userId);
+        var (status, html) = await PostAttributesAsync(session, [(department, "Research and Development"), (team, "Green")]);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains(AccountModel.AttributesSavedMessage, html, StringComparison.Ordinal);
+
+        var attributes = (await GetUserAsync(userId)).Attributes;
+        Assert.Equal("Research and Development", attributes[department].GetString());
+        Assert.Equal("Green", attributes[team].GetString());
+
+        // A changed value must fit the new rules.
+        using var changed = await SetAttributesAsync(adminToken, userId, $"{{\"{department}\": \"Research\"}}");
+        Assert.Equal(HttpStatusCode.BadRequest, changed.StatusCode);
+    }
+
+    [Fact]
+    public async Task AccountPage_AcceptsNumbersWithExponent()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var height = UniqueName("height");
+        await CreateAttributeAsync(adminToken, height, "Number", isUserEditable: true, displayName: "Height");
+
+        var (userId, _) = await factory.CreateUserWithPasswordAsync("correct-horse-battery-staple");
+        var session = await factory.CreateSessionAsync(userId);
+
+        var (status, html) = await PostAttributesAsync(session, [(height, "1.8e2")]);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains(AccountModel.AttributesSavedMessage, html, StringComparison.Ordinal);
+        Assert.Equal(180m, (await GetUserAsync(userId)).Attributes[height].GetDecimal());
+    }
+
+    [Fact]
     public async Task AccountPage_SetsEditableAttributes_AndRejectsAdminOnlyOnes()
     {
         var adminToken = await GetAdminTokenAsync();

@@ -43,7 +43,7 @@ public sealed class DeleteUserAttributeService(
         var scopes = (await userAttributeRepository.GetReleasingScopeNames(cancellationToken)).GetValueOrDefault(attribute.Id, []);
         int userCount;
 
-        await using (var transaction = await userAttributeRepository.BeginTransactionAsync(cancellationToken))
+        await using (var transaction = await userAttributeRepository.BeginDefinitionChangeAsync(cancellationToken))
         {
             userCount = await userAttributeRepository.RemoveValues(attribute.Name, cancellationToken);
 

@@ -20,9 +20,36 @@ namespace Authora.Infrastructure.Persistence.Repositories;
 public sealed class UserAttributeRepository(AuthoraContext context) : IUserAttributeRepository
 {
     /// <inheritdoc/>
-    public Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    public Task<ITransaction> BeginDefinitionChangeAsync(CancellationToken cancellationToken = default)
     {
-        return context.BeginOrJoinTransactionAsync(cancellationToken);
+        return BeginLockedAsync(shared: false, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<ITransaction> BeginValueChangeAsync(CancellationToken cancellationToken = default)
+    {
+        // Shared: requests that set values do not wait for each other, only for creating and deleting definitions.
+        return BeginLockedAsync(shared: true, cancellationToken);
+    }
+
+    private async Task<ITransaction> BeginLockedAsync(bool shared, CancellationToken cancellationToken)
+    {
+        var transaction = await context.BeginOrJoinTransactionAsync(cancellationToken);
+
+        try
+        {
+            // Released on commit or rollback, so a failed request cannot keep it.
+            await (shared
+                ? context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock_shared({AdvisoryLockKeys.UserAttributes})", cancellationToken)
+                : context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.UserAttributes})", cancellationToken));
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+
+        return transaction;
     }
 
     /// <inheritdoc/>

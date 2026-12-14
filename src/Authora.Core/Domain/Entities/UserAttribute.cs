@@ -428,7 +428,7 @@ public sealed class UserAttribute
 
         JsonElement value = Type switch
         {
-            UserAttributeType.Number => decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
+            UserAttributeType.Number => decimal.TryParse(trimmed, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var number)
                 ? JsonSerializer.SerializeToElement(number)
                 : throw Invalid("must be a number"),
             UserAttributeType.Boolean => bool.TryParse(trimmed, out var flag)

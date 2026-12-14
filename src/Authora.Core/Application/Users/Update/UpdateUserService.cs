@@ -105,9 +105,14 @@ public sealed class UpdateUserService(
                 user.SetLastName(request.LastName);
             }
 
-            IReadOnlyList<string>? changedAttributes = request.Attributes is null
-                ? null
-                : await userAttributeValues.SetAsync(user, request.Attributes, cancellationToken);
+            IReadOnlyList<string>? changedAttributes = null;
+
+            if (request.Attributes is not null)
+            {
+                // Joins the transaction above and holds the lock on the definitions until it is committed.
+                await using var attributeTransaction = await userAttributeValues.BeginChangeAsync(cancellationToken);
+                changedAttributes = await userAttributeValues.SetAsync(user, request.Attributes, cancellationToken);
+            }
 
             auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged, changedAttributes)));
 

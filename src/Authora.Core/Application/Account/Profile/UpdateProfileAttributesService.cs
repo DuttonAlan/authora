@@ -50,29 +50,33 @@ public sealed class UpdateProfileAttributesService(
     {
         ArgumentNullException.ThrowIfNull(texts);
 
-        var user = await userRepository.GetUserById(userId, cancellationToken)
-            ?? throw new NotFoundException($"User '{userId}' was not found.");
-
-        if (!user.CanSignIn)
+        await using (var transaction = await userAttributeValues.BeginChangeAsync(cancellationToken))
         {
-            throw new ConflictException("The User can no longer sign in.");
+            var user = await userRepository.GetUserById(userId, cancellationToken)
+                ?? throw new NotFoundException($"User '{userId}' was not found.");
+
+            if (!user.CanSignIn)
+            {
+                throw new ConflictException("The User can no longer sign in.");
+            }
+
+            var changed = await userAttributeValues.SetTextsAsync(user, texts, cancellationToken);
+
+            if (changed.Count == 0)
+            {
+                return false;
+            }
+
+            auditLog.Record(AuditEntry.ForUser(
+                AuditEventTypes.Account.ProfileUpdated,
+                user.Id,
+                UserAttributeAuditDetails.Shorten(UserAttributeAuditDetails.ChangedValues(changed)!)));
+
+            await userRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
 
-        var changed = await userAttributeValues.SetTextsAsync(user, texts, cancellationToken);
-
-        if (changed.Count == 0)
-        {
-            return false;
-        }
-
-        auditLog.Record(AuditEntry.ForUser(
-            AuditEventTypes.Account.ProfileUpdated,
-            user.Id,
-            UserAttributeAuditDetails.Shorten(UserAttributeAuditDetails.ChangedValues(changed)!)));
-
-        await userRepository.SaveChangesAsync(cancellationToken);
-
-        logger.ProfileUpdated(user.Id);
+        logger.ProfileUpdated(userId);
 
         return true;
     }

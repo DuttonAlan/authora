@@ -606,6 +606,10 @@ public sealed class User
     /// <summary>
     ///     Sets the value of a custom attribute after validating it against the definition, or removes it.
     /// </summary>
+    /// <remarks>
+    ///     The stored value itself is not validated again, so a value set under older rules of the definition can be
+    ///     sent back unchanged, e.g. by a form with all attributes.
+    /// </remarks>
     /// <param name="attribute">The definition of the attribute.</param>
     /// <param name="value">The value as JSON; <c>null</c>, an empty text or an empty list removes it.</param>
     /// <returns>True if the stored value changed.</returns>
@@ -614,6 +618,12 @@ public sealed class User
     public bool SetAttribute(UserAttribute attribute, JsonElement value)
     {
         ArgumentNullException.ThrowIfNull(attribute);
+        EnsureNotDeleted();
+
+        if (_attributes.TryGetValue(attribute.Name, out var current) && JsonElement.DeepEquals(current, value))
+        {
+            return false;
+        }
 
         return SetAttributeValue(attribute.Name, attribute.Normalize(value));
     }
@@ -621,6 +631,10 @@ public sealed class User
     /// <summary>
     ///     Sets the value of a custom attribute from the text of a form, see <see cref="UserAttribute.ParseText(string?)"/>.
     /// </summary>
+    /// <remarks>
+    ///     Like <see cref="SetAttribute"/>, the text of the stored value (<see cref="UserAttribute.FormatText"/>) is
+    ///     not validated again.
+    /// </remarks>
     /// <param name="attribute">The definition of the attribute.</param>
     /// <param name="text">The text; empty removes the value.</param>
     /// <returns>True if the stored value changed.</returns>
@@ -629,6 +643,15 @@ public sealed class User
     public bool SetAttributeText(UserAttribute attribute, string? text)
     {
         ArgumentNullException.ThrowIfNull(attribute);
+        EnsureNotDeleted();
+
+        // Forms send line breaks as CRLF, FormatText separates list entries with LF.
+        if (_attributes.TryGetValue(attribute.Name, out var current)
+            && text is not null
+            && text.ReplaceLineEndings("\n").Trim() == UserAttribute.FormatText(current))
+        {
+            return false;
+        }
 
         return SetAttributeValue(attribute.Name, attribute.ParseText(text));
     }

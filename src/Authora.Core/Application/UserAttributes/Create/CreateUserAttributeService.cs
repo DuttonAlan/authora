@@ -33,7 +33,7 @@ public sealed class CreateUserAttributeService(
     /// <param name="request">The request to create the attribute.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The Id of the created attribute.</returns>
-    /// <exception cref="ConflictException">Thrown when the Name is already used by another attribute.</exception>
+    /// <exception cref="ConflictException">Thrown when the Name is already used by another attribute, or <see cref="UserAttributeValues.MaxCount"/> attributes are defined.</exception>
     /// <exception cref="DomainValidationException">Thrown when a value is invalid, or the Name is reserved.</exception>
     public async Task<Guid> ExecuteAsync(
         CreateUserAttributeRequest request,
@@ -51,13 +51,19 @@ public sealed class CreateUserAttributeService(
         attribute.SetMaxLength(request.MaxLength);
         attribute.SetUserEditable(request.IsUserEditable);
 
-        if (await userAttributeRepository.NameExists(attribute.Name, cancellationToken))
+        await using (var transaction = await userAttributeRepository.BeginDefinitionChangeAsync(cancellationToken))
         {
-            throw new ConflictException("The Name is already used by another User attribute.");
-        }
+            if (await userAttributeRepository.NameExists(attribute.Name, cancellationToken))
+            {
+                throw new ConflictException("The Name is already used by another User attribute.");
+            }
 
-        await using (var transaction = await userAttributeRepository.BeginTransactionAsync(cancellationToken))
-        {
+            // The forms send all values at once, and one request sets at most this many.
+            if ((await userAttributeRepository.GetAttributes(cancellationToken)).Count >= UserAttributeValues.MaxCount)
+            {
+                throw new ConflictException($"At most {UserAttributeValues.MaxCount} User attributes can be defined.");
+            }
+
             // Values left behind by an earlier attribute with this Name were validated for other rules.
             await userAttributeRepository.RemoveValues(attribute.Name, cancellationToken);
 

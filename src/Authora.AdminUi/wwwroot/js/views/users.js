@@ -580,10 +580,21 @@ function attributesPanel(context, user, attributes, deleted) {
     const fields = attributes.map(attribute => attributeField(attribute, values[attribute.name], fieldName(attribute)));
 
     return panel('Attributes', description, form(fields, 'Save attributes', formValues => {
-        const changes = {};
+        // Only the changed values: an untouched number may have more digits than JavaScript keeps, and a stored value
+        // stays valid even if the rules of its attribute have changed since. No prototype, so __proto__ is a name too.
+        const changes = Object.create(null);
 
         for (const attribute of attributes) {
-            changes[attribute.name] = toAttributeValue(attribute.type, formValues[fieldName(attribute)]);
+            const value = toAttributeValue(attribute.type, formValues[fieldName(attribute)]);
+
+            if (JSON.stringify(value) !== JSON.stringify(values[attribute.name] ?? null)) {
+                changes[attribute.name] = value;
+            }
+        }
+
+        if (Object.keys(changes).length === 0) {
+            toast('No attribute was changed.');
+            return;
         }
 
         return run(() => api('PUT', `/users/${user.id}`, { attributes: changes }), 'The attributes were saved.', context);

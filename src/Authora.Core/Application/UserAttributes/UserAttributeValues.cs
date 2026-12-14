@@ -13,13 +13,26 @@ namespace Authora.Core.Application.UserAttributes;
 /// <summary>
 ///     Sets the values of custom User attributes, for administrators and for Users on their account page.
 /// </summary>
+/// <remarks>
+///     Call <see cref="SetAsync"/> and <see cref="SetTextsAsync"/> in the transaction of <see cref="BeginChangeAsync"/>
+///     and save the User before it is committed.
+/// </remarks>
 /// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to load the definitions.</param>
 public sealed class UserAttributeValues(IUserAttributeRepository userAttributeRepository)
 {
     /// <summary>
-    ///     Maximum number of values in one request.
+    ///     Maximum number of values in one request, and so also of definitions: the forms send all of them at most.
     /// </summary>
     public const int MaxCount = 100;
+
+    /// <summary>
+    ///     Begins the transaction to set values, or joins the one of the caller, see
+    ///     <see cref="IUserAttributeRepository.BeginValueChangeAsync"/>.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction.</returns>
+    public Task<ITransaction> BeginChangeAsync(CancellationToken cancellationToken = default)
+        => userAttributeRepository.BeginValueChangeAsync(cancellationToken);
 
     /// <summary>
     ///     Sets values as JSON, as administrators send them to the admin API.

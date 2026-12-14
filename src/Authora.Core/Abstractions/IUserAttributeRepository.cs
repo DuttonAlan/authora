@@ -14,11 +14,22 @@ namespace Authora.Core.Abstractions;
 public interface IUserAttributeRepository
 {
     /// <summary>
-    ///     Begins a transaction, or joins the one of the caller.
+    ///     Begins a transaction, or joins the one of the caller, that holds the lock on the definitions exclusively
+    ///     until it ends, to create or delete an attribute. It waits for the requests that set values, see
+    ///     <see cref="BeginValueChangeAsync"/>.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The transaction.</returns>
-    public Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+    public Task<ITransaction> BeginDefinitionChangeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Begins a transaction, or joins the one of the caller, that holds the lock on the definitions shared until it
+    ///     ends. Take it before loading the definitions to set values of a User, and save the values in it, so no
+    ///     definition is deleted or replaced by one of the same Name in between.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction.</returns>
+    public Task<ITransaction> BeginValueChangeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Saves a new attribute, together with the changes staged in the DbContext (e.g. an audit event).

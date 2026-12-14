@@ -102,8 +102,8 @@ Your own fields on Users, e.g. a department or an employee number. A Scope relea
 |---|---|---|
 | `GET /api/user-attributes` | `user-attributes.read` | List, ordered by Name, each with `scopes`, the Names of the Scopes that release it. |
 | `GET /api/user-attributes/{id}` | `user-attributes.read` | Details. |
-| `POST /api/user-attributes` | `user-attributes.manage` | Create, with `name`, `displayName`, `type`, and optionally `description`, `pattern`, `maxLength` and `isUserEditable` (default `false`). `name` and `type` cannot be changed later. `409` if the Name is taken. |
-| `PUT /api/user-attributes/{id}` | `user-attributes.manage` | Change `displayName`, `description` (`""` removes it), `pattern` (`""` removes it), `maxLength` (`0` removes it) or `isUserEditable`; omitted or `null` members stay unchanged. New rules apply to values set afterwards. |
+| `POST /api/user-attributes` | `user-attributes.manage` | Create, with `name`, `displayName`, `type`, and optionally `description`, `pattern`, `maxLength` and `isUserEditable` (default `false`). `name` and `type` cannot be changed later. `409` if the Name is taken, or 100 attributes are already defined. |
+| `PUT /api/user-attributes/{id}` | `user-attributes.manage` | Change `displayName`, `description` (`""` removes it), `pattern` (`""` removes it), `maxLength` (`0` removes it) or `isUserEditable`; omitted or `null` members stay unchanged. New rules apply to values set afterwards; a stored value sent back unchanged is not checked again. |
 | `DELETE /api/user-attributes/{id}` | `user-attributes.manage` | Delete, with its value at every User and its release by Scopes. JWT Access Tokens already issued keep the claim until they expire. |
 
 | Field | Rules |
