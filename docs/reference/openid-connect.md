@@ -50,6 +50,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 
 - ID Tokens and UserInfo return the same claims for the same Scopes.
 - Claims Authora has no value for (e.g. `picture`, `birthdate`) are never returned, not even as `null`.
+- Scopes can also release administrator-defined [User attributes](#user-attributes) as claims.
 - Authora's admin Roles and Permissions are never released. APIs get their own [API Roles](admin-api.md#api-roles) as `roles` in Access Tokens meant for them, never in ID Tokens or UserInfo, see [Introspection](oauth-endpoints.md#introspection) and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens).
 - The names `openid`, `profile`, `email` and `groups` are reserved. Authora refuses to start if a regular (non-system) Scope with one of these names exists.
 
@@ -64,6 +65,18 @@ The claim `groups` lists the Names (not the Display Names) of the User's Groups 
 | Introspection, JWT Access Tokens | If the Grant has `groups` (the token's `scope` may not list it, see [Introspection](oauth-endpoints.md#introspection)) | At every introspection; when a JWT is issued |
 
 A change to a membership or to *Released to applications* therefore reaches ID Tokens and JWT Access Tokens when they are renewed.
+
+### User attributes
+
+Administrators define their own [User attributes](admin-api.md#user-attributes), e.g. `department` or `employee_number`, and choose for each Scope which attributes it releases (`releasedAttributes` at `POST` and `PUT /api/scopes`, also for `profile` and the other System Scopes). A released attribute is a claim with the attribute's Name and the User's value as a JSON string, number, boolean, string `YYYY-MM-DD` (Date) or array of strings (String list). An attribute without a value is omitted.
+
+| Where | With a Scope that releases the attribute | Read |
+|---|---|---|
+| ID Token | If the Scope was granted | When the token is issued |
+| UserInfo | If the Access Token has the Scope | At every call |
+| Introspection, JWT Access Tokens | Only for an API in the token's audience, and only for Scopes the API serves | At every introspection; when a JWT is issued |
+
+An attribute released by several of the token's Scopes appears once. A new value, or a change to what a Scope releases, therefore reaches ID Tokens and JWT Access Tokens when they are renewed. Attribute Names cannot be those of registered JWT, OpenID Connect or Authora claims, so an attribute never overwrites `sub`, `email` or `roles`. `claims_supported` is not published, so the names of the attributes stay private to the Clients that get them.
 
 ## Authorization request
 
@@ -157,7 +170,7 @@ ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-t
 
 ## UserInfo
 
-`GET` or `POST /oauth/userinfo` with `Authorization: Bearer <access token>`, or for a DPoP-bound token `Authorization: DPoP <access token>` and a proof in the `DPoP` header ([RFC 9449, Section 7](https://www.rfc-editor.org/rfc/rfc9449#section-7)). The token must be active and contain `openid`. The response contains `sub` and the claims of the token's Scopes.
+`GET` or `POST /oauth/userinfo` with `Authorization: Bearer <access token>`, or for a DPoP-bound token `Authorization: DPoP <access token>` and a proof in the `DPoP` header ([RFC 9449, Section 7](https://www.rfc-editor.org/rfc/rfc9449#section-7)). The token must be active and contain `openid`. The response contains `sub` and the claims of the token's Scopes, including the [User attributes](#user-attributes) they release.
 
 The proof is checked like at the [token endpoint](oauth-endpoints.md#dpop), with `htm` and `htu` of the UserInfo request (`{Issuer}/oauth/userinfo`), and must also contain `ath`, the Base64url SHA-256 hash of the Access Token. Its key must be the one the token is bound to.
 

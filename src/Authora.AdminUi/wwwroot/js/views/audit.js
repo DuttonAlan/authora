@@ -16,6 +16,7 @@ const areas = [
     { value: 'role', label: 'Roles' },
     { value: 'client', label: 'Clients' },
     { value: 'scope', label: 'Scopes' },
+    { value: 'user-attribute', label: 'User attributes' },
     { value: 'oauth', label: 'Attacks on tokens' },
     { value: 'system', label: 'Authora' }
 ];
@@ -26,7 +27,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'email-template'];
+const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'user-attribute', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'email-template'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];

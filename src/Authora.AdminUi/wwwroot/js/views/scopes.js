@@ -66,7 +66,10 @@ function openCreate(context) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const scope = await api('GET', `/scopes/${id}`);
+    const [scope, attributes] = await Promise.all([
+        api('GET', `/scopes/${id}`),
+        context.can('user-attributes.read') ? api('GET', '/user-attributes') : Promise.resolve(null)
+    ]);
 
     return h('div', { class: 'stack' },
         entityHeader({
@@ -81,16 +84,28 @@ export async function detail(context, id) {
             panel('Scope', details([
                 ['Name', h('code', { class: 'token', text: scope.name })],
                 ['System Scope', scope.isSystem ? 'Yes, it cannot be deleted' : 'No'],
+                ['Released attributes', scope.releasedAttributes.length === 0
+                    ? 'None'
+                    : h('span', { class: 'badge-row' }, scope.releasedAttributes.map(name => badge(name)))],
                 ['Created', formatDate(scope.createdAt)],
                 ['Modified', formatDate(scope.modifiedAt)]
             ]),
             context.can('scopes.delete') && !scope.isSystem ? deleteActions(context, scope) : null),
             context.can('scopes.update') ? panel('Edit', form([
                 { name: 'displayName', label: 'Display name', required: true, value: scope.displayName, maxLength: 100 },
-                { name: 'description', label: 'Description', type: 'textarea', value: scope.description ?? '', maxLength: 500 }
-            ], 'Save', values => run(() => api('PUT', `/scopes/${id}`, {
+                { name: 'description', label: 'Description', type: 'textarea', value: scope.description ?? '', maxLength: 500 },
+                attributes === null || attributes.length === 0 ? null : {
+                    name: 'releasedAttributes',
+                    label: 'Released User attributes',
+                    type: 'checks',
+                    value: scope.releasedAttributes,
+                    options: attributes.map(attribute => ({ value: attribute.name, label: `${attribute.displayName} (${attribute.name})` })),
+                    help: 'Tokens with this Scope carry these claims: ID Tokens and UserInfo, and Access Tokens for APIs that serve the Scope.'
+                }
+            ].filter(field => field !== null), 'Save', values => run(() => api('PUT', `/scopes/${id}`, {
                 displayName: values.displayName,
-                description: values.description.trim()
+                description: values.description.trim(),
+                releasedAttributes: values.releasedAttributes ?? null
             }), 'The Scope was saved.', context))) : null));
 }
 

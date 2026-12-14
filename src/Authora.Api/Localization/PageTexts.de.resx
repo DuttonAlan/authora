@@ -1231,4 +1231,28 @@
   <data name="Delete" xml:space="preserve">
     <value>Löschen</value>
   </data>
+  <data name="More information" xml:space="preserve">
+    <value>Weitere Angaben</value>
+  </data>
+  <data name="Applications you sign in to can see this information if you allow them to." xml:space="preserve">
+    <value>Anwendungen, bei denen Sie sich anmelden, sehen diese Angaben, wenn Sie es ihnen erlauben.</value>
+  </data>
+  <data name="Set by your administrator" xml:space="preserve">
+    <value>Von Ihrer Administration festgelegt</value>
+  </data>
+  <data name="Not set" xml:space="preserve">
+    <value>Keine Angabe</value>
+  </data>
+  <data name="Yes" xml:space="preserve">
+    <value>Ja</value>
+  </data>
+  <data name="No" xml:space="preserve">
+    <value>Nein</value>
+  </data>
+  <data name="One entry per line." xml:space="preserve">
+    <value>Ein Eintrag pro Zeile.</value>
+  </data>
+  <data name="Your information was saved." xml:space="preserve">
+    <value>Ihre Angaben wurden gespeichert.</value>
+  </data>
 </root>

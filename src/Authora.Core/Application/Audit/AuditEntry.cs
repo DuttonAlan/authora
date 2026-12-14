@@ -78,6 +78,16 @@ public sealed record AuditEntry(
         => new(type, AuditTargetTypes.Scope, scopeId.ToString(), details);
 
     /// <summary>
+    ///     Creates an entry about the definition of a custom User attribute.
+    /// </summary>
+    /// <param name="type">What happened.</param>
+    /// <param name="attributeId">The Id of the attribute.</param>
+    /// <param name="details">A short description, or null.</param>
+    /// <returns>The entry.</returns>
+    public static AuditEntry ForUserAttribute(string type, Guid attributeId, string? details = null)
+        => new(type, AuditTargetTypes.UserAttribute, attributeId.ToString(), details);
+
+    /// <summary>
     ///     Creates an entry about a Client.
     /// </summary>
     /// <param name="type">What happened.</param>

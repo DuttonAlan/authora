@@ -43,5 +43,21 @@ public sealed class ScopeConfiguration : IEntityTypeConfiguration<Scope>
 
         builder.HasIndex(x => x.Name)
             .IsUnique();
+
+        // Deleting a Scope or an attribute removes the release.
+        builder.HasMany(x => x.ReleasedAttributes)
+            .WithMany()
+            .UsingEntity<Dictionary<string, object>>(
+                "ScopeReleasedAttribute",
+                right => right.HasOne<UserAttribute>().WithMany().HasForeignKey("UserAttributeId").OnDelete(DeleteBehavior.Cascade),
+                left => left.HasOne<Scope>().WithMany().HasForeignKey("ScopeId").OnDelete(DeleteBehavior.Cascade),
+                join =>
+                {
+                    join.ToTable("scope_released_attributes", Schemas.Identity);
+                    join.HasKey("ScopeId", "UserAttributeId");
+                });
+
+        builder.Navigation(x => x.ReleasedAttributes)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

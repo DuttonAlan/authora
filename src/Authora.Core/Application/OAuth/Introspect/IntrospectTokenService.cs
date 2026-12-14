@@ -118,10 +118,12 @@ public sealed class IntrospectTokenService(
 
         // Read now, so a changed assignment takes effect at the next introspection. Only an API in the audience
         // learns its own API Roles of the User, never those of other APIs.
+        var readsAsApi = caller.IsApi && accessToken.Audience.Contains(caller.Id);
         var applicationClaims = await applicationClaimsReader.ReadAsync(
             accessToken.UserId,
-            caller.IsApi && accessToken.Audience.Contains(caller.Id) ? caller.Id : null,
+            readsAsApi ? caller.Id : null,
             accessToken.GroupsGranted,
+            readsAsApi ? visibleScopes : [],
             cancellationToken);
 
         return new IntrospectionResponse(
@@ -136,7 +138,10 @@ public sealed class IntrospectTokenService(
             Audience: audience.Count == 0 ? null : audience,
             Roles: applicationClaims.RoleNames.Count == 0 ? null : applicationClaims.RoleNames,
             Groups: applicationClaims.GroupNames.Count == 0 ? null : applicationClaims.GroupNames,
-            Confirmation: accessToken.JwkThumbprint is { } jwkThumbprint ? new KeyConfirmation(jwkThumbprint) : null);
+            Confirmation: accessToken.JwkThumbprint is { } jwkThumbprint ? new KeyConfirmation(jwkThumbprint) : null)
+        {
+            Attributes = applicationClaims.Attributes.Count == 0 ? null : applicationClaims.Attributes.ToDictionary()
+        };
     }
 
     private async Task<IntrospectionResponse?> IntrospectRefreshTokenAsync(Guid callerId, string token, CancellationToken cancellationToken)

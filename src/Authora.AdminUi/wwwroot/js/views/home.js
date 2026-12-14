@@ -30,6 +30,7 @@ const eventAreas = {
     'api-role': 'API Roles',
     client: 'Clients',
     scope: 'Scopes',
+    'user-attribute': 'User attributes',
     consent: 'Consents',
     mfa: 'Multi-factor',
     passkey: 'Passkeys',

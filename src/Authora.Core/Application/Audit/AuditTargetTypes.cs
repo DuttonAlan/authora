@@ -21,6 +21,9 @@ public static class AuditTargetTypes
     /// <summary>A Scope, by its Id.</summary>
     public const string Scope = "scope";
 
+    /// <summary>The definition of a custom User attribute, by its Id.</summary>
+    public const string UserAttribute = "user-attribute";
+
     /// <summary>A Client, by its Id.</summary>
     public const string Client = "client";
 

@@ -11,6 +11,7 @@ using Authora.Core.Application.Users.GetApiRoles;
 using Authora.Core.Application.Users.GetGroups;
 using Authora.Core.Application.Users.GetRoles;
 using Authora.Core.Application.Users.GetSessions;
+using Authora.Core.Application.UserAttributes;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
@@ -38,6 +39,7 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="getApiRolesService">The API Roles of the User.</param>
 /// <param name="getConsentsService">The Consents of the User.</param>
 /// <param name="getSessionsService">The active Sessions of the User.</param>
+/// <param name="userAttributeValues">The values of the custom User attributes.</param>
 /// <param name="timeProvider">The TimeProvider for the time of the export.</param>
 /// <param name="oauthOptions">The Issuer, named in the export.</param>
 /// <param name="auditLog">The audit log to record the export.</param>
@@ -55,6 +57,7 @@ public sealed class ExportAccountDataService(
     GetUserApiRolesService getApiRolesService,
     GetUserConsentsService getConsentsService,
     GetUserSessionsService getSessionsService,
+    UserAttributeValues userAttributeValues,
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
@@ -123,7 +126,8 @@ public sealed class ExportAccountDataService(
                 user.IsSelfRegistered,
                 user.CreatedAt,
                 user.ModifiedAt,
-                user.LastLoginAt),
+                user.LastLoginAt,
+                await userAttributeValues.GetValuesAsync(user, cancellationToken)),
             [.. emailTokens.Select(token => new AccountDataEmail(token.NormalizedEmail, token.Purpose, token.CreatedAt, token.ExpiresAt, token.ConsumedAt))],
             await getRolesService.ExecuteAsync(user.Id, cancellationToken),
             await getGroupsService.ExecuteAsync(user.Id, cancellationToken),

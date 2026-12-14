@@ -7,6 +7,7 @@ import { badge, button, details, entityHeader, form, formatDate, formDialog, h, 
 import { icon } from '../icons.js';
 import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
 import { auditLink, confirmed, run } from './common.js';
+import { typeLabel } from './user-attributes.js';
 
 const pageSize = 25;
 
@@ -173,7 +174,7 @@ function createForm(context, canInvite, close) {
  */
 export async function detail(context, id) {
     const canManageAccess = context.can('users.manage-access');
-    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis, sessions] = await Promise.all([
+    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis, sessions, attributes] = await Promise.all([
         api('GET', `/users/${id}`),
         api('GET', `/users/${id}/roles`),
         api('GET', `/users/${id}/groups`),
@@ -184,7 +185,8 @@ export async function detail(context, id) {
         context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
         api('GET', `/users/${id}/api-roles`),
         loadApis(context, context.can('users.assign-api-roles')),
-        canManageAccess ? api('GET', `/users/${id}/sessions`) : Promise.resolve(null)
+        canManageAccess ? api('GET', `/users/${id}/sessions`) : Promise.resolve(null),
+        context.can('user-attributes.read') ? api('GET', '/user-attributes') : Promise.resolve(null)
     ]);
 
     const deleted = user.state === 'Deleted';
@@ -225,6 +227,7 @@ export async function detail(context, id) {
                 { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 50 }
             ], 'Save', values => saveProfile(context, id, values)),
             emailVerificationActions(context, user)) : null),
+        attributesPanel(context, user, attributes, deleted),
         sessions ? sessionsPanel(context, user, sessions) : null,
         rolesPanel(context, user, roles, allRoles, deleted),
         apiRolesPanel(context, user, apiRoles, apis, deleted),
@@ -553,4 +556,89 @@ function consentsPanel(context, user, consents) {
                     : null
             }
         ], consents, { href: context.can('clients.read') ? consent => `#/clients/${consent.clientId}` : undefined, empty: 'The User has not allowed any application.' }));
+}
+
+// The custom attributes of the User. With their definitions, administrators who may change Users edit them in fields
+// of the right type; otherwise the values are only listed.
+function attributesPanel(context, user, attributes, deleted) {
+    const values = user.attributes ?? {};
+
+    if ((attributes === null || attributes.length === 0) && Object.keys(values).length === 0) {
+        return null;
+    }
+
+    const description = hint('Released to applications as claims by the Scopes that list them.');
+
+    if (attributes === null || deleted || !context.can('users.update')) {
+        return panel('Attributes', description, details(Object.entries(values).map(([name, value]) => {
+            const attribute = attributes?.find(candidate => candidate.name === name);
+            return [attribute ? attribute.displayName : name, formatAttributeValue(value)];
+        })));
+    }
+
+    const fieldName = attribute => `attribute:${attribute.name}`;
+    const fields = attributes.map(attribute => attributeField(attribute, values[attribute.name], fieldName(attribute)));
+
+    return panel('Attributes', description, form(fields, 'Save attributes', formValues => {
+        const changes = {};
+
+        for (const attribute of attributes) {
+            changes[attribute.name] = toAttributeValue(attribute.type, formValues[fieldName(attribute)]);
+        }
+
+        return run(() => api('PUT', `/users/${user.id}`, { attributes: changes }), 'The attributes were saved.', context);
+    }));
+}
+
+function attributeField(attribute, value, name) {
+    const help = [attribute.description, `${typeLabel(attribute.type)}, claim ${attribute.name}${attribute.isUserEditable ? ', the User may change it' : ''}.`]
+        .filter(text => text)
+        .join(' ');
+    const common = { name, label: attribute.displayName, help };
+
+    switch (attribute.type) {
+        case 'Number':
+            return { ...common, type: 'number', step: 'any', value: value ?? '' };
+        case 'Boolean':
+            return {
+                ...common,
+                type: 'select',
+                value: value === undefined || value === null ? '' : String(value),
+                options: [{ value: '', label: 'Not set' }, { value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }]
+            };
+        case 'Date':
+            return { ...common, type: 'date', value: value ?? '' };
+        case 'StringList':
+            return { ...common, type: 'textarea', value: (value ?? []).join('\n'), help: `${help} One entry per line.` };
+        default:
+            return { ...common, value: value ?? '', maxLength: attribute.maxLength ?? 1000 };
+    }
+}
+
+// Converts the value of a field into the JSON the API expects; null removes the value.
+function toAttributeValue(type, value) {
+    switch (type) {
+        case 'Number':
+            return value;
+        case 'Boolean':
+            return value === '' ? null : value === 'true';
+        case 'StringList': {
+            const entries = value.split('\n').map(entry => entry.trim()).filter(entry => entry !== '');
+            return entries.length === 0 ? null : entries;
+        }
+        default:
+            return value.trim() === '' ? null : value;
+    }
+}
+
+function formatAttributeValue(value) {
+    if (Array.isArray(value)) {
+        return value.join(', ');
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'Yes' : 'No';
+    }
+
+    return String(value);
 }

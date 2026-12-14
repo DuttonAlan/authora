@@ -39,6 +39,7 @@ public sealed class IdTokenIssuer(
     /// <param name="authorizationCode">The exchanged code, with the <c>nonce</c> and the time of the sign-in.</param>
     /// <param name="sid">The <see cref="Session.Sid"/> of the Session the code was issued in.</param>
     /// <param name="scopes">The Scope Names of the issued Access Token. They decide which identity claims are added.</param>
+    /// <param name="releasedAttributes">The custom User attributes the Scopes release, see <see cref="IdentityClaims"/>.</param>
     /// <param name="accessToken">The plain-text Access Token issued together with the ID Token, for <c>at_hash</c>.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <returns>The signed ID Token.</returns>
@@ -47,6 +48,7 @@ public sealed class IdTokenIssuer(
         AuthorizationCode authorizationCode,
         string sid,
         IReadOnlyCollection<string> scopes,
+        IReadOnlyCollection<UserAttribute> releasedAttributes,
         string accessToken,
         DateTime now)
     {
@@ -55,7 +57,7 @@ public sealed class IdTokenIssuer(
         ArgumentException.ThrowIfNullOrEmpty(sid);
         ArgumentException.ThrowIfNullOrEmpty(accessToken);
 
-        var claims = IdentityClaims.Get(user, scopes);
+        var claims = IdentityClaims.Get(user, scopes, releasedAttributes);
 
         claims["iss"] = oauthOptions.Value.Issuer;
         claims["aud"] = authorizationCode.ClientId.ToString("D");
