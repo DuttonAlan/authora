@@ -35,6 +35,7 @@ namespace Authora.Core.Application.Account.DeleteAccount;
 ///     </para>
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to take the lock and save the User.</param>
+/// <param name="mfaRepository">An Instance of a IMfaRepository to lock the second factors of the User while they are checked.</param>
 /// <param name="secondFactorGuard">Loads the User and the Session and tells whether the Session must step up first.</param>
 /// <param name="policyRepository">Tells whether Users may delete their account.</param>
 /// <param name="userDeletion">The steps of the deletion.</param>
@@ -47,6 +48,7 @@ namespace Authora.Core.Application.Account.DeleteAccount;
 /// <param name="logger">The Logger to record the deletion.</param>
 public sealed class DeleteAccountService(
     IUserRepository userRepository,
+    IMfaRepository mfaRepository,
     SecondFactorChangeGuard secondFactorGuard,
     IRegistrationPolicyRepository policyRepository,
     UserDeletion userDeletion,
@@ -108,6 +110,10 @@ public sealed class DeleteAccountService(
     {
         // The lock of every privilege change: no other administrator can lose their Role while this one is checked.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+
+        // Taken before the second factors are checked and held until the commit: setting up an authenticator app or a
+        // passkey does not change the User, so its version would not stop a deletion that checked before the setup.
+        await using var mfaTransaction = await mfaRepository.BeginMfaChangeAsync(userId, cancellationToken);
 
         var (result, user, session) = await EvaluateAsync(userId, sessionId, cancellationToken);
 

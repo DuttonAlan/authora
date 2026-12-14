@@ -165,17 +165,26 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<AuditEvent>> GetEventsOfUser(Guid userId, CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<AuditEvent> GetEventsOfUser(
+        Guid userId,
+        DateTime until,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var targetId = userId.ToString();
 
-        return await context.AuditEvents
+        var events = context.AuditEvents
             .AsNoTracking()
-            .Where(auditEvent => auditEvent.ActorUserId == userId
-                || (auditEvent.TargetType == AuditTargetTypes.User && auditEvent.TargetId == targetId))
+            .Where(auditEvent => auditEvent.OccurredAt <= until
+                && (auditEvent.ActorUserId == userId
+                    || (auditEvent.TargetType == AuditTargetTypes.User && auditEvent.TargetId == targetId)))
             .OrderBy(auditEvent => auditEvent.OccurredAt)
-            .ThenBy(auditEvent => auditEvent.Id)
-            .ToListAsync(cancellationToken);
+            .ThenBy(auditEvent => auditEvent.Id);
+
+        // Streamed: an administrator's events can span the whole retention period, so they are not held in memory at once.
+        await foreach (var auditEvent in events.AsAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            yield return auditEvent;
+        }
     }
 
     /// <inheritdoc/>

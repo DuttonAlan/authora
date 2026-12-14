@@ -107,7 +107,6 @@ public sealed class ExportAccountDataService(
         var passkeys = await passkeyRepository.GetPasskeys(user.Id, cancellationToken);
         var authenticator = await mfaRepository.GetTotpAuthenticator(user.Id, cancellationToken);
         var recoveryCodes = await mfaRepository.GetRecoveryCodes(user.Id, cancellationToken);
-        var auditEvents = await auditEventRepository.GetEventsOfUser(user.Id, cancellationToken);
 
         var export = new AccountDataExport(
             now,
@@ -142,7 +141,8 @@ public sealed class ExportAccountDataService(
                 ? null
                 : new AccountDataRecoveryCodes(recoveryCodes.Count, recoveryCodes.Count(code => code.UsedAt is null), recoveryCodes.Min(code => code.CreatedAt)),
             await getSessionsService.ExecuteAsync(user.Id, cancellationToken),
-            [.. auditEvents.Select(auditEvent => ToExport(auditEvent, user.Id))]);
+            // Up to now, so the event of this download, recorded below, is not part of it.
+            auditEventRepository.GetEventsOfUser(user.Id, now, cancellationToken).Select(auditEvent => ToExport(auditEvent, user.Id)));
 
         await auditLog.RecordNowAsync(AuditEntry.ForUser(AuditEventTypes.Users.DataExported, user.Id, $"Session {session.Id}"), cancellationToken);
 

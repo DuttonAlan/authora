@@ -82,6 +82,12 @@ public sealed class DataModel(
 
         var fileName = $"account-data-{export.ExportedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.json";
 
-        return File(JsonSerializer.SerializeToUtf8Bytes(export, SerializerOptions), ContentType, fileName);
+        Response.ContentType = ContentType;
+        Response.Headers.ContentDisposition = $"attachment; filename=\"{fileName}\"";
+
+        // Written while the audit events are read, so neither they nor the file are held in memory at once.
+        await JsonSerializer.SerializeAsync(Response.Body, export, SerializerOptions, cancellationToken);
+
+        return new EmptyResult();
     }
 }

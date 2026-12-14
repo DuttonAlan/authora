@@ -411,7 +411,7 @@ A signed-in User downloads the data Authora keeps about them and deletes their o
   - `externalAccounts`: provider name, subject (`sub` at the provider), the Email it reported, when it was linked and last used.
   - `passkeys` (name, whether synced, added, last used), `authenticator` (setup started, completed, last used, or `null`) and `recoveryCodes` (`total`, `unused`, issued, or `null`).
   - `sessions`: the active Sessions as on `/account/security`, with IP address, device and applications.
-  - `auditEvents`: the events with the User as target or actor, oldest first, with `actor` (`you`, `another-user`, `client` or `authora`). Of an event where another User acted, e.g. an administrator, neither their Id nor their IP address is included.
+  - `auditEvents`: the events with the User as target or actor up to `exportedAt` (so not the `user.data-exported` event of this download), oldest first, with `actor` (`you`, `another-user`, `client` or `authora`). Of an event where another User acted, e.g. an administrator, neither their Id nor their IP address is included.
 - The file never contains a password, code, token, key, the secret of the authenticator app, or any hash of them.
 - Downloads are limited per User (`Authora:RateLimiting:DataExportPermitsPerMinute`, 3; per IP address without a Session); opening the page is not. Recorded as audit event `user.data-exported` with the Session.
 - **Delete** at `/account/delete`: offered while the registration policy allows it (`allowAccountDeletion`, on by default, see [Admin API](admin-api.md#registration)); otherwise the link is hidden and the page returns `404`. The User types their Email (case ignored) to confirm.

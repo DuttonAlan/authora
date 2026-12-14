@@ -26,7 +26,10 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="Authenticator">The authenticator app of the User, or null.</param>
 /// <param name="RecoveryCodes">How many recovery codes the User has, or null if none.</param>
 /// <param name="Sessions">The Sessions in which the User is signed in.</param>
-/// <param name="AuditEvents">The events of the audit log about the User or by them.</param>
+/// <param name="AuditEvents">
+///     The events of the audit log about the User or by them, up to <paramref name="ExportedAt"/>. Read from the
+///     database while the export is written, so serialize it asynchronously and only once.
+/// </param>
 public sealed record AccountDataExport(
     DateTime ExportedAt,
     string Issuer,
@@ -41,7 +44,7 @@ public sealed record AccountDataExport(
     AccountDataAuthenticator? Authenticator,
     AccountDataRecoveryCodes? RecoveryCodes,
     IReadOnlyList<UserSessionResponse> Sessions,
-    IReadOnlyList<AccountDataAuditEvent> AuditEvents);
+    IAsyncEnumerable<AccountDataAuditEvent> AuditEvents);
 
 /// <summary>
 ///     The account of a User.

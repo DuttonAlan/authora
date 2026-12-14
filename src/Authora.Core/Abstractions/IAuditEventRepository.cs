@@ -47,12 +47,13 @@ public interface IAuditEventRepository
 
     /// <summary>
     ///     Gets the events about a User or by them: those with the User as target, and those the User acted in, oldest
-    ///     first, untracked.
+    ///     first, untracked, read one by one from the database.
     /// </summary>
     /// <param name="userId">Id of the User.</param>
+    /// <param name="until">Only events that occurred up to this point in time (UTC), so events recorded while they are read are left out.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The events as they are stored.</returns>
-    public Task<IReadOnlyList<AuditEvent>> GetEventsOfUser(Guid userId, CancellationToken cancellationToken = default);
+    public IAsyncEnumerable<AuditEvent> GetEventsOfUser(Guid userId, DateTime until, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Gets the newest event of a Type, or null if there is none.
