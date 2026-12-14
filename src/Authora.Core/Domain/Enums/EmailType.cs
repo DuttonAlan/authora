@@ -63,5 +63,10 @@ public enum EmailType
     /// <summary>
     ///     The notice that an administrator approved a self-registered account.
     /// </summary>
-    AccountApproved = 10
+    AccountApproved = 10,
+
+    /// <summary>
+    ///     The notice to the address of a User that they deleted their own account.
+    /// </summary>
+    AccountDeleted = 11
 }

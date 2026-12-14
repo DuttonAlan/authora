@@ -6,6 +6,7 @@ using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Paging;
+using Authora.Core.Domain.Entities;
 
 namespace Authora.Core.Abstractions;
 
@@ -43,6 +44,15 @@ public interface IAuditEventRepository
     /// <param name="cancellationToken">CancellationToken to cancel the read.</param>
     /// <returns>The events, streamed.</returns>
     public IAsyncEnumerable<AuditExportRecord> Export(AuditEventFilter filter, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets the events about a User or by them: those with the User as target, and those the User acted in, oldest
+    ///     first, untracked.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The events as they are stored.</returns>
+    public Task<IReadOnlyList<AuditEvent>> GetEventsOfUser(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Gets the newest event of a Type, or null if there is none.

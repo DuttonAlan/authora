@@ -187,6 +187,19 @@ public static class EmailContents
     public static EmailContent AccountApproved(User user, Uri signInLink)
         => ForUser(EmailType.AccountApproved, user, signInLink);
 
+    /// <summary>
+    ///     The email that tells a User that they deleted their own account, so they notice if someone else did it.
+    /// </summary>
+    /// <remarks>
+    ///     Create it before the User is anonymized: it is sent to the address, with the name and in the language the
+    ///     account had.
+    /// </remarks>
+    /// <param name="user">The User, not yet anonymized.</param>
+    /// <param name="deletedAt">When the account was deleted (UTC).</param>
+    /// <returns>The content.</returns>
+    public static EmailContent AccountDeleted(User user, DateTime deletedAt)
+        => ForUser(EmailType.AccountDeleted, user, link: null, (EmailPlaceholders.DeletedAt, deletedAt));
+
     private static EmailContent ForUser(EmailType type, User user, Uri? link, params (string Name, object? Value)[] values)
     {
         ArgumentNullException.ThrowIfNull(user);

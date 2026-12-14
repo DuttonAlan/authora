@@ -5,8 +5,8 @@
 namespace Authora.Core.Domain.Entities;
 
 /// <summary>
-///     Represents whether people can create their own account on the sign-in pages (self-registration). There is at
-///     most one; without it, the defaults apply (registration off).
+///     Represents whether people can create their own account on the sign-in pages (self-registration), and whether
+///     Users can delete it again. There is at most one; without it, the defaults apply (registration off, deletion on).
 /// </summary>
 /// <remarks>
 ///     Kept apart from the <see cref="SignInPolicy"/>: that policy is replaced as a whole, and registration has
@@ -40,6 +40,12 @@ public sealed class RegistrationPolicy
     public bool RequireApproval { get; private set; }
 
     /// <summary>
+    ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. Defaults to on. Applies to
+    ///     every User, also those an administrator created; administrators can delete Users either way.
+    /// </summary>
+    public bool AllowAccountDeletion { get; private set; } = true;
+
+    /// <summary>
     ///     Date and time of creation in UTC.
     /// </summary>
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
@@ -60,10 +66,12 @@ public sealed class RegistrationPolicy
     /// </summary>
     /// <param name="enabled">See <see cref="Enabled"/>.</param>
     /// <param name="requireApproval">See <see cref="RequireApproval"/>.</param>
-    public void Update(bool enabled, bool requireApproval)
+    /// <param name="allowAccountDeletion">See <see cref="AllowAccountDeletion"/>.</param>
+    public void Update(bool enabled, bool requireApproval, bool allowAccountDeletion)
     {
         Enabled = enabled;
         RequireApproval = requireApproval;
+        AllowAccountDeletion = allowAccountDeletion;
     }
 
     /// <summary>
@@ -72,7 +80,7 @@ public sealed class RegistrationPolicy
     /// <returns>The settings as text.</returns>
     public string Describe()
     {
-        return $"Registration {OnOff(Enabled)}, approval by an administrator {OnOff(RequireApproval)}";
+        return $"Registration {OnOff(Enabled)}, approval by an administrator {OnOff(RequireApproval)}, account deletion by Users {OnOff(AllowAccountDeletion)}";
     }
 
     private static string OnOff(bool value) => value ? "on" : "off";

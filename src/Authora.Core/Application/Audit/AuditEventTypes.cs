@@ -304,6 +304,12 @@ public static class AuditEventTypes
         /// <summary>A User was deleted.</summary>
         public const string Deleted = "user.deleted";
 
+        /// <summary>A User deleted their own account at <c>/account/delete</c>.</summary>
+        public const string SelfDeleted = "user.self-deleted";
+
+        /// <summary>A User downloaded the data Authora keeps about them at <c>/account/data</c>.</summary>
+        public const string DataExported = "user.data-exported";
+
         /// <summary>A User was deactivated.</summary>
         public const string Deactivated = "user.deactivated";
 

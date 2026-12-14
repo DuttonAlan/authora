@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.RateLimiting;
 
+using Authora.Api.Authentication;
 using Authora.Core.Telemetry;
 
 using Microsoft.AspNetCore.RateLimiting;
@@ -65,6 +66,12 @@ internal static class RateLimitPolicies
     public const string AuditExport = "audit-export";
 
     /// <summary>
+    ///     Limits downloads of a User's own data per signed-in User, or per client IP address without a Session. Every
+    ///     export reads all data of the User. Showing the page is not limited.
+    /// </summary>
+    public const string DataExport = "data-export";
+
+    /// <summary>
     ///     Registers the policies.
     /// </summary>
     /// <param name="options">The rate limiter options.</param>
@@ -84,7 +91,7 @@ internal static class RateLimitPolicies
             var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
             context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
-                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or Introspection or PasswordReset or EmailVerification or Registration or AuditExport ? policy : "other");
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or Introspection or PasswordReset or EmailVerification or Registration or AuditExport or DataExport ? policy : "other");
 
             return ValueTask.CompletedTask;
         };
@@ -117,6 +124,22 @@ internal static class RateLimitPolicies
             : RateLimitPartition.GetNoLimiter(string.Empty));
 
         options.AddPolicy(AuditExport, context => PerIpAddress(context, AuditExport, GetOptions(context).AuditExportPermitsPerMinute));
+
+        // Counted per User, so Users behind one address (e.g. a company network) do not share the limit. The Session
+        // is authenticated before the rate limiter runs; without one, the page only redirects to the sign-in.
+        options.AddPolicy(DataExport, context =>
+        {
+            if (!HttpMethods.IsPost(context.Request.Method))
+            {
+                return RateLimitPartition.GetNoLimiter(string.Empty);
+            }
+
+            var permits = GetOptions(context).DataExportPermitsPerMinute;
+
+            return context.User.FindFirst(SessionClaimTypes.Subject)?.Value is { } userId
+                ? FixedWindow($"{DataExport}:user:{userId}", permits)
+                : PerIpAddress(context, DataExport, permits);
+        });
     }
 
     /// <summary>
@@ -155,8 +178,13 @@ internal static class RateLimitPolicies
 
     private static RateLimitPartition<string> PerIpAddress(HttpContext context, string policy, int permitsPerMinute)
     {
+        return FixedWindow($"{policy}:{GetClientNetwork(context.Connection.RemoteIpAddress)}", permitsPerMinute);
+    }
+
+    private static RateLimitPartition<string> FixedWindow(string partitionKey, int permitsPerMinute)
+    {
         return RateLimitPartition.GetFixedWindowLimiter(
-            $"{policy}:{GetClientNetwork(context.Connection.RemoteIpAddress)}",
+            partitionKey,
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permitsPerMinute,

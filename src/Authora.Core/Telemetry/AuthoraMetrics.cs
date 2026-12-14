@@ -552,6 +552,9 @@ public sealed class AuthoraMetrics
         /// <summary>The notice that an administrator approved a self-registered account.</summary>
         public const string AccountApproved = "account_approved";
 
+        /// <summary>The notice that a User deleted their own account.</summary>
+        public const string AccountDeleted = "account_deleted";
+
         /// <summary>A test email an administrator sent to themselves from the email templates.</summary>
         public const string Test = "test";
 

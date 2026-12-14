@@ -1,0 +1,25 @@
+@page "/account/data"
+@model Authora.Api.Pages.Account.DataModel
+@{
+    ViewData["Title"] = T["Your data"];
+    ViewData["Shell"] = "account";
+}
+
+<h1>@T["Your data"]</h1>
+<p>@T["Download what we keep about you as a JSON file: your profile, the email addresses we sent links to, your groups and roles, the applications you allowed access, linked accounts, passkeys and authenticator app, the devices where you are signed in, and the activity of your account."]</p>
+<p class="muted">@T["The file contains no passwords, codes or keys. Keep it safe all the same: it shows where and when you signed in."]</p>
+
+<form method="post">
+    <div class="actions">
+        <button type="submit" class="primary">@T["Download my data"]</button>
+    </div>
+</form>
+
+@if (Model.CanDeleteAccount)
+{
+    <h2>@T["Delete account"]</h2>
+    <p>@T["If you no longer need your account, you can delete it. This cannot be undone."]</p>
+    <p><a href="@Authora.Api.Pages.Account.DeleteAccountModel.PagePath">@T["Delete account"]</a></p>
+}
+
+<p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Back to your account"]</a></p>

@@ -40,9 +40,13 @@ To decide on them:
 
 **Activate** and **Deactivate** do not apply to these Users, so the audit log always records an approval as `user.approved`.
 
+## Let Users delete their account
+
+The same page has **Let Users delete their account**, on by default: anyone who can sign in, also Users you created, can delete their own account on their account page. Turn it off if accounts are managed centrally. See [Answer data protection requests](manage-users-and-access.md#answer-data-protection-requests).
+
 ## With the API
 
-Both settings are required:
+`enabled` and `requireApproval` are required; `allowAccountDeletion` keeps its value when left out:
 
 ```sh
 curl -X PUT https://auth.example.com/api/registration-policy \

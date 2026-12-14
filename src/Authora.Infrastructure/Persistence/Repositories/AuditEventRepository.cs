@@ -5,6 +5,7 @@
 using System.Runtime.CompilerServices;
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Audit;
 using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
@@ -161,6 +162,20 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
                 .ThenByDescending(auditEvent => auditEvent.Id)
                 .Take(1))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<AuditEvent>> GetEventsOfUser(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var targetId = userId.ToString();
+
+        return await context.AuditEvents
+            .AsNoTracking()
+            .Where(auditEvent => auditEvent.ActorUserId == userId
+                || (auditEvent.TargetType == AuditTargetTypes.User && auditEvent.TargetId == targetId))
+            .OrderBy(auditEvent => auditEvent.OccurredAt)
+            .ThenBy(auditEvent => auditEvent.Id)
+            .ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc/>

@@ -1,0 +1,52 @@
+@page "/account/delete"
+@model Authora.Api.Pages.Account.DeleteAccountModel
+@{
+    ViewData["Title"] = T["Delete account"];
+    ViewData["Shell"] = Model.Deleted ? null : "account";
+}
+
+@if (Model.Deleted)
+{
+    <h1>@T["Account deleted"]</h1>
+    <p class="success" role="status">@T["Your account was deleted, and you were signed out everywhere."]</p>
+    <p>@T["Applications can no longer sign you in with it."]</p>
+    @if (Model.SendsEmail)
+    {
+        <p>@T["We sent a confirmation to your email address."]</p>
+    }
+}
+else if (Model.IsLastAdministrator)
+{
+    <h1>@T["Delete account"]</h1>
+    <p class="error" role="alert">@T[Authora.Api.Pages.Account.DeleteAccountModel.LastAdministratorMessage]</p>
+    <p><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Back to your account"]</a></p>
+}
+else if (Model.NeedsStepUp)
+{
+    <h1>@T["Delete account"]</h1>
+    <p>@T["To delete your account, first confirm it is you with your second factor."]</p>
+    <p><a href="@Model.StepUpUrl">@T["Continue"]</a></p>
+    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Cancel"]</a></p>
+}
+else
+{
+    <h1>@T["Delete account"]</h1>
+    <p>@T["Deleting your account cannot be undone. You are signed out everywhere, and applications can no longer sign you in with it. Your passkeys, authenticator app, recovery codes and linked accounts are removed."]</p>
+    <p class="muted">@T["Applications may keep data of their own about you; ask them to delete it. To keep a copy of what we store, download your data first."] <a href="@Authora.Api.Pages.Account.DataModel.PagePath">@T["Download my data"]</a></p>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
+    }
+
+    <form method="post">
+        <label asp-for="Confirmation">@H["Type <strong>{0}</strong> to confirm", Model.SignedInEmail ?? string.Empty]</label>
+        <input asp-for="Confirmation" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="@Authora.Core.Domain.Entities.User.EmailMaxLength" required autofocus />
+
+        <div class="actions">
+            <button type="submit" class="danger">@T["Delete my account"]</button>
+        </div>
+    </form>
+
+    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Cancel"]</a></p>
+}

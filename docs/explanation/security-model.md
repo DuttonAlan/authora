@@ -69,6 +69,16 @@ The *Devices* section of `/account/security` lists every active Session of the U
 
 **Privacy:** the IP address of each sign-in is personal data under laws such as the GDPR. Authora stores it with the Session, together with the browser and operating system (never the full `User-Agent`), shows it only to the User and to administrators with `users.manage-access`, and deletes it with the Session row: the cleanup removes Sessions `Authora:Cleanup:Retention` (7 days by default) after they expired or were revoked. Behind a reverse proxy without [forwarded headers](../how-to/configure-a-reverse-proxy.md) it is the proxy's address. Mention it in your privacy notice. The IP addresses in the audit log are kept for `Authora:Cleanup:AuditRetention` instead.
 
+### Users can take their data and leave
+
+A User downloads what Authora keeps about them at `/account/data` and deletes their account at `/account/delete`, without asking an administrator (see [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion)). Both are designed for a Session that may have been taken over:
+
+- **The export reveals nothing that signs in.** It contains no password, code, key or hash, only names, dates and addresses, so a stolen file cannot be turned into access. Of events where an administrator acted, it leaves out who and from where: that is the administrator's data, not the User's. Downloads are limited per User and recorded as `user.data-exported`, so repeated scraping stands out.
+- **Deleting needs the person, not just their browser.** It is final, so it asks for a sign-in within `Authora:SignIn:RecentAuthenticationWindow`, for the User's second factor if they have one (a step-up), and for the Email typed out. A notice goes to the address the account had, so the owner learns of a deletion they did not make. The last administrator cannot delete themselves, under the same lock as every privilege change, so Authora is never left without one.
+- **Deleting ends everything at once.** It is the same soft delete an administrator uses: Sessions, Grants and tokens are revoked in one transaction and applications are told by back-channel logout; passkeys, the authenticator app, recovery codes and linked accounts are removed, so they cannot be reused; the name and Email are replaced, so the address is free for a new account. The audit log keeps the User Id, because it is insert-only by design and must still explain what happened.
+
+Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available.
+
 ### Outgoing requests stay out of your network
 
 Authora sends HTTP requests to three kinds of addresses that administrators choose: Back-Channel Logout URIs, webhook URLs and external identity providers. None of them follows redirects, and all refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `AllowPrivateNetworks` turns this off for each kind separately; if you use it, restrict Authora's outgoing traffic.

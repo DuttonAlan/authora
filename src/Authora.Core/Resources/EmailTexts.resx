@@ -161,4 +161,13 @@ If you forgot your password, choose a new one at {{passwordResetLink}}.</value>
   <data name="account-approved.Outro" xml:space="preserve">
     <value>If you did not create an account, contact the administrator.</value>
   </data>
+  <data name="account-deleted.Subject" xml:space="preserve">
+    <value>Your account was deleted</value>
+  </data>
+  <data name="account-deleted.Intro" xml:space="preserve">
+    <value>your account {{user.email}} at {{issuer}} was deleted on {{deletedAt}}. You were signed out everywhere and can no longer sign in to applications with it.</value>
+  </data>
+  <data name="account-deleted.Outro" xml:space="preserve">
+    <value>If you did not delete your account, contact the administrator at once.</value>
+  </data>
 </root>

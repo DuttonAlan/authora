@@ -136,7 +136,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
             .ToListAsync(Cancellation);
 
         Assert.Equal(before + 1, events.Count);
-        Assert.Equal("Registration on, approval by an administrator off", events[^1].Details);
+        Assert.Equal("Registration on, approval by an administrator off, account deletion by Users on", events[^1].Details);
         Assert.Equal(AuditTargetTypes.RegistrationPolicy, events[^1].TargetType);
         Assert.Equal(RegistrationPolicy.SingletonId.ToString(), events[^1].TargetId);
     }
@@ -657,7 +657,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
 
         var registration = await context.RegistrationPolicies.SingleOrDefaultAsync(Cancellation)
             ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
-        registration.Update(enabled, requireApproval);
+        registration.Update(enabled, requireApproval, registration.AllowAccountDeletion);
 
         var signIn = await context.SignInPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(SignInPolicy.CreateDefault()).Entity;
         signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false, emailCodeAfterPassword: false);

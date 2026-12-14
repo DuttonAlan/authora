@@ -75,4 +75,15 @@ public sealed class EmailTokenRepository(AuthoraContext context) : IEmailTokenRe
             .Where(token => token.UserId == userId && token.Purpose == purpose && token.ConsumedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.ConsumedAt, now), cancellationToken);
     }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<EmailToken>> GetEmailTokensOfUser(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await context.EmailTokens
+            .AsNoTracking()
+            .Where(token => token.UserId == userId)
+            .OrderBy(token => token.CreatedAt)
+            .ThenBy(token => token.Id)
+            .ToListAsync(cancellationToken);
+    }
 }

@@ -69,4 +69,11 @@ public sealed class RateLimitOptions
     ///     Defaults to 10.
     /// </summary>
     public int AuditExportPermitsPerMinute { get; set; } = 10;
+
+    /// <summary>
+    ///     Downloads of a User's own data at <c>/account/data</c> per minute and User, or per IP address for requests
+    ///     without a Session. Every export reads all data of the User, including their audit events, so this is low.
+    ///     Defaults to 3.
+    /// </summary>
+    public int DataExportPermitsPerMinute { get; set; } = 3;
 }

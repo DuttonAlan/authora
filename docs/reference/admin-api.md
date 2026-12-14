@@ -182,14 +182,14 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/registration-policy` | `registration.read` | `enabled` and `requireApproval` (both default `false`), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
-| `PUT /api/registration-policy` | `registration.update` | Replace both settings, both required. `400` if `enabled` is `true` while email delivery is not configured. |
+| `GET /api/registration-policy` | `registration.read` | `enabled` and `requireApproval` (both default `false`), `allowAccountDeletion` (whether signed-in Users can delete their own account at `/account/delete`; default `true`), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
+| `PUT /api/registration-policy` | `registration.update` | Replace `enabled` and `requireApproval`, both required; `allowAccountDeletion` is optional and keeps its value when left out. `400` if `enabled` is `true` while email delivery is not configured. |
 
 Self-registered Users who wait for approval have the state `PendingApproval`; list them with `GET /api/users?state=PendingApproval`, approve them with `POST /api/users/{id}/approve`, or delete them to reject the registration.
 
 ## Email templates
 
-The texts of the emails Authora sends, see [Customize the emails](../how-to/customize-the-emails.md). `{type}` is one of `password-reset`, `invitation`, `invitation-without-password`, `email-verification`, `password-changed`, `password-was-reset`, `email-changed`, `sign-in-code`, `registration`, `already-registered` and `account-approved`; another is `404`. The texts are stored per language: every endpoint takes the query parameter `language`, one of the offered languages (`Authora:Localization:Languages`, see [Configuration](configuration.md#languages)), e.g. `?language=de`; without it, the default language. Another language is `400`.
+The texts of the emails Authora sends, see [Customize the emails](../how-to/customize-the-emails.md). `{type}` is one of `password-reset`, `invitation`, `invitation-without-password`, `email-verification`, `password-changed`, `password-was-reset`, `email-changed`, `sign-in-code`, `registration`, `already-registered`, `account-approved` and `account-deleted`; another is `404`. The texts are stored per language: every endpoint takes the query parameter `language`, one of the offered languages (`Authora:Localization:Languages`, see [Configuration](configuration.md#languages)), e.g. `?language=de`; without it, the default language. Another language is `400`.
 
 | Endpoint | Permission | Description |
 |---|---|---|

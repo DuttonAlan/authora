@@ -76,4 +76,12 @@ public interface IEmailTokenRepository
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The number of tokens that were still unused.</returns>
     public Task<int> RevokeEmailTokens(Guid userId, EmailTokenPurpose purpose, DateTime now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets the email tokens of a User that the cleanup has not deleted yet, oldest first, untracked.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The tokens, with the address each was sent to.</returns>
+    public Task<IReadOnlyList<EmailToken>> GetEmailTokensOfUser(Guid userId, CancellationToken cancellationToken = default);
 }

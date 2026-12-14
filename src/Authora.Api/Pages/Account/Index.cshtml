@@ -123,3 +123,38 @@
         </li>
     </ul>
 </section>
+
+<section class="card" aria-labelledby="your-data">
+    <div class="card-head">
+        <div>
+            <h2 id="your-data">@T["Your data"]</h2>
+            <p>@(Model.CanDeleteAccount ? T["Download what we keep about you, or delete your account."] : T["Download what we keep about you."])</p>
+        </div>
+    </div>
+
+    <ul class="rows">
+        <li class="row">
+            <span class="row-icon"><partial name="_Icon" model="@("download")" /></span>
+            <div class="row-text">
+                <strong>@T["Download your data"]</strong>
+                <span class="description">@T["A JSON file with your profile, groups, applications, devices and account activity."]</span>
+            </div>
+            <div class="row-aside">
+                <a class="button small" href="@Authora.Api.Pages.Account.DataModel.PagePath">@T["Download"]</a>
+            </div>
+        </li>
+        @if (Model.CanDeleteAccount)
+        {
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@("trash")" /></span>
+                <div class="row-text">
+                    <strong>@T["Delete account"]</strong>
+                    <span class="description">@T["Remove your account and sign out everywhere. This cannot be undone."]</span>
+                </div>
+                <div class="row-aside">
+                    <a class="button small" href="@Authora.Api.Pages.Account.DeleteAccountModel.PagePath">@T["Delete"]</a>
+                </div>
+            </li>
+        }
+    </ul>
+</section>

@@ -111,6 +111,24 @@ If [self-registration](allow-self-registration.md) requires approval, new accoun
 
 Users can do the same themselves: under **Devices** on `/account/security` they see where they are signed in and sign out another device or all other devices. Point a User who reports a lost phone or a strange sign-in there first, then have them change their password.
 
+## Answer data protection requests
+
+People can ask what you store about them (GDPR Art. 15 and 20) and ask you to delete it (Art. 17). In Authora they do both themselves, no Permission needed; point them to the section **Your data** on `/account` (e.g. `https://auth.example.com/account`):
+
+- **Download my data** at `/account/data` gives them a JSON file with their profile, the addresses Authora sent links to, their Roles, Groups and API Roles, the applications they allowed, linked accounts, passkeys and authenticator app (names and dates only), the devices where they are signed in, and the audit events about them or by them. It contains no passwords, codes, keys or hashes. Of events where an administrator acted, it does not say who, nor from which IP address. See [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion) for every field.
+- **Delete account** at `/account/delete` needs a recent sign-in, their second factor if they have one, and their Email typed to confirm. It has the effect of **Delete** above, and they get an email that their account was deleted. The last administrator cannot delete themselves.
+
+To turn self-service deletion off, e.g. because accounts are managed by HR, open **Security** → **Registration** and clear **Let Users delete their account** (`registration.update`), or send `allowAccountDeletion: false` to `PUT /api/registration-policy`. You then delete Users on request yourself with **Delete** (`users.delete`).
+
+What deleting does not remove:
+
+- **Audit events** stay until `Authora:Cleanup:AuditRetention` (365 days by default) has passed: the audit log is insert-only and hash-chained, so its events cannot be changed. They keep the User Id, but the User's Email and name are replaced by placeholders, so an event no longer says who the person was without other records. Events that recorded an IP address keep it until then.
+- **Sessions, tokens and one-time links** are revoked at once and removed by the cleanup after `Authora:Cleanup:Retention` (7 days by default), with the IP addresses stored with the Sessions.
+- **Data in your applications**: Authora sends back-channel logout to Clients that support it, but each application keeps its own data about the User. Handle the request there too.
+- **Backups** of the database still contain the User until they expire, see [Back up and restore](back-up-and-restore.md).
+
+Mention these retention periods in your privacy notice.
+
 ## Find out what happened
 
 Every page links to its **Audit log**: open a User and follow the link to see their sign-ins and every change made to them. See [Audit events](../reference/audit-events.md).

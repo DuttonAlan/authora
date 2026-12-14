@@ -8,7 +8,9 @@ using Authora.Core.Application.Account.AddPassword;
 using Authora.Core.Application.Account.ChangeEmail;
 using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Application.Account.CompleteSignIn;
+using Authora.Core.Application.Account.DeleteAccount;
 using Authora.Core.Application.Account.EmailCode;
+using Authora.Core.Application.Account.ExportData;
 using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.PendingSignIn;
 using Authora.Core.Application.Account.Profile;
@@ -270,6 +272,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<SignOutService>();
         serviceCollection.AddTransient<SignOutSessionService>();
         serviceCollection.AddTransient<SignOutOtherSessionsService>();
+        serviceCollection.AddTransient<DeleteAccountService>();
+        serviceCollection.AddTransient<ExportAccountDataService>();
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
@@ -468,6 +472,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<CreateUserService>();
         serviceCollection.AddTransient<DeactivateUserService>();
         serviceCollection.AddTransient<DeleteUserService>();
+        serviceCollection.AddTransient<UserDeletion>();
         serviceCollection.AddTransient<EmailVerificationSender>();
         serviceCollection.AddTransient<InvitationSender>();
         serviceCollection.AddTransient<GetEffectivePermissionsService>();
