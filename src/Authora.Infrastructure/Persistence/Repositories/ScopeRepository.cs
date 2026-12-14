@@ -26,6 +26,7 @@ public sealed class ScopeRepository(AuthoraContext context) : IScopeRepository
     public async Task<Scope?> GetScopeById(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Scopes
+            .Include(scope => scope.ReleasedAttributes)
             .FirstOrDefaultAsync(scope => scope.Id == id, cancellationToken);
     }
 

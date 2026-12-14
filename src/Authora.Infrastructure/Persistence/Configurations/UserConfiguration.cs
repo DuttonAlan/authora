@@ -2,10 +2,13 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Text.Json;
+
 using Authora.Core.Domain.Entities;
 using Authora.Infrastructure.Persistence.Repositories;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Authora.Infrastructure.Persistence.Configurations;
@@ -49,6 +52,22 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(x => x.State)
             .IsRequired();
+
+        // One JSON object with the values of the custom attributes by Name, loaded with the User without a join.
+        // The domain replaces the dictionary on every change, so comparing the JSON detects it.
+        builder.Property(x => x.Attributes)
+            .HasField("_attributes")
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .HasColumnType("jsonb")
+            .HasDefaultValueSql("'{}'::jsonb")
+            .IsRequired()
+            .HasConversion(
+                value => UserAttributesJson.Serialize(value),
+                json => UserAttributesJson.Deserialize(json),
+                new ValueComparer<IReadOnlyDictionary<string, JsonElement>>(
+                    (left, right) => UserAttributesJson.Serialize(left!) == UserAttributesJson.Serialize(right!),
+                    value => UserAttributesJson.Serialize(value).GetHashCode(StringComparison.Ordinal),
+                    value => value));
 
         builder.Property(x => x.SecurityStamp)
             .IsRequired();

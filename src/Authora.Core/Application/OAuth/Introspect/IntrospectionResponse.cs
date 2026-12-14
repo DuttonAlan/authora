@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Authora.Core.Application.OAuth.Introspect;
@@ -56,4 +57,12 @@ public sealed record IntrospectionResponse(
     ///     The response for a token that is unknown, expired, revoked or may not be introspected by the caller.
     /// </summary>
     public static readonly IntrospectionResponse Inactive = new(false);
+
+    /// <summary>
+    ///     The values of the custom User attributes that the Scopes the calling API serves release, read when the token
+    ///     is introspected, each as a member named like its claim. Only for an Access Token of a User whose audience
+    ///     contains the caller, an API; omitted otherwise and when empty.
+    /// </summary>
+    [JsonExtensionData]
+    public IDictionary<string, JsonElement>? Attributes { get; init; }
 }

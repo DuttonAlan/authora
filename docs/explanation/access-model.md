@@ -22,7 +22,7 @@ A *Client* is an application registered at Authora. It is either:
 - **Confidential:** runs on a server and can keep a Secret, e.g. a web application's backend or an API.
 - **Public:** runs on the user's device and cannot keep a Secret, e.g. a single-page app, mobile or desktop app. It proves itself with PKCE only.
 
-A *Scope* names a kind of access, e.g. `orders.read`, or a set of identity claims, e.g. `profile`. An administrator decides which Scopes each Client may request (*allowed Scopes*). The user then approves the request on the consent screen.
+A *Scope* names a kind of access, e.g. `orders.read`, or a set of identity claims, e.g. `profile`. Besides the standard claims, a Scope can release *User attributes*: fields an administrator defines for Users, e.g. `department`, so applications learn them only with the User's approval of that Scope, see [User attributes](../reference/openid-connect.md#user-attributes). An administrator decides which Scopes each Client may request (*allowed Scopes*). The user then approves the request on the consent screen.
 
 Authora remembers the approval as the user's *Consent* for the Client: the Scopes this User allowed this Client. While a Client requests only Scopes the Consent contains, the user is not asked again; a request for a further Scope shows the consent screen, and approving it adds the Scope. A Consent lasts until the user withdraws it under *Connected applications* (`/account/consents`) or an administrator revokes it (`users.manage-access`). Deleting a Scope removes it from every Consent, so a new Scope that reuses the Name is asked for again.
 

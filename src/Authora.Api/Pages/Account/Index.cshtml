@@ -56,6 +56,89 @@
     </form>
 </section>
 
+@if (profile.Attributes.Count > 0)
+{
+    var editable = profile.Attributes.Where(item => item.IsUserEditable).ToList();
+    var readOnly = profile.Attributes.Where(item => !item.IsUserEditable).ToList();
+
+    @* Custom attributes an administrator defined. Their names and help texts are not translated. *@
+    <section class="card" aria-labelledby="more-information">
+        <div class="card-head">
+            <div>
+                <h2 id="more-information">@T["More information"]</h2>
+                <p>@T["Applications you sign in to can see this information if you allow them to."]</p>
+            </div>
+        </div>
+
+        @if (readOnly.Count > 0)
+        {
+            <ul class="rows">
+                @foreach (var item in readOnly)
+                {
+                    <li class="row">
+                        <div class="row-text">
+                            <strong>@item.DisplayName</strong>
+                            <span class="description">@(item.Type == Authora.Core.Domain.Enums.UserAttributeType.Boolean ? (item.Text == "true" ? T["Yes"].Value : T["No"].Value) : string.Join(", ", item.Text.Split('\n')))</span>
+                        </div>
+                        <div class="row-aside">
+                            <span class="state off">@T["Set by your administrator"]</span>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (editable.Count > 0)
+        {
+            <form class="card-body" method="post" asp-page-handler="Attributes">
+                @for (var index = 0; index < editable.Count; index++)
+                {
+                    var item = editable[index];
+                    var id = $"item-{index}";
+                    var helpId = $"{id}-help";
+                    var text = Model.AttributeText(item);
+
+                    <input type="hidden" name="AttributeNames" value="@item.Name" />
+                    <label for="@id">@item.DisplayName</label>
+                    @switch (item.Type)
+                    {
+                        case Authora.Core.Domain.Enums.UserAttributeType.Number:
+                            <input id="@id" name="AttributeValues" type="number" step="any" inputmode="decimal" value="@text" aria-describedby="@(item.Description is null ? null : helpId)" />
+                            break;
+                        case Authora.Core.Domain.Enums.UserAttributeType.Boolean:
+                            <select id="@id" name="AttributeValues" aria-describedby="@(item.Description is null ? null : helpId)">
+                                <option value="" selected="@(text.Length == 0)">@T["Not set"]</option>
+                                <option value="true" selected="@(text == "true")">@T["Yes"]</option>
+                                <option value="false" selected="@(text == "false")">@T["No"]</option>
+                            </select>
+                            break;
+                        case Authora.Core.Domain.Enums.UserAttributeType.Date:
+                            <input id="@id" name="AttributeValues" type="date" value="@text" aria-describedby="@(item.Description is null ? null : helpId)" />
+                            break;
+                        case Authora.Core.Domain.Enums.UserAttributeType.StringList:
+                            <textarea id="@id" name="AttributeValues" rows="3" aria-describedby="@helpId">@text</textarea>
+                            break;
+                        default:
+                            <input id="@id" name="AttributeValues" type="text" maxlength="@item.MaxLength" value="@text" aria-describedby="@(item.Description is null ? null : helpId)" />
+                            break;
+                    }
+                    @if (item.Type == Authora.Core.Domain.Enums.UserAttributeType.StringList)
+                    {
+                        <p class="field-help" id="@helpId">@(item.Description is null ? T["One entry per line."].Value : $"{item.Description} {T["One entry per line."].Value}")</p>
+                    }
+                    else if (item.Description is not null)
+                    {
+                        <p class="field-help" id="@helpId">@item.Description</p>
+                    }
+                }
+                <div class="card-actions">
+                    <button type="submit" class="primary small">@T["Save"]</button>
+                </div>
+            </form>
+        }
+    </section>
+}
+
 <section class="card" aria-labelledby="language">
     <div class="card-head">
         <div>

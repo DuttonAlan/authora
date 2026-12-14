@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Text.Json;
+
 using Authora.Core.Application.Consents;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.GetSessions;
@@ -61,6 +63,7 @@ public sealed record AccountDataExport(
 /// <param name="CreatedAt">When the account was created (UTC).</param>
 /// <param name="ModifiedAt">When the account was last changed (UTC), or null.</param>
 /// <param name="LastLoginAt">When the User last signed in (UTC), or null.</param>
+/// <param name="Attributes">The values of the custom User attributes by Name, e.g. a department.</param>
 public sealed record AccountDataProfile(
     Guid Id,
     string Email,
@@ -73,7 +76,8 @@ public sealed record AccountDataProfile(
     bool IsSelfRegistered,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    DateTime? LastLoginAt);
+    DateTime? LastLoginAt,
+    IReadOnlyDictionary<string, JsonElement> Attributes);
 
 /// <summary>
 ///     A link Authora sent to an address of the User. Links are kept until the cleanup deletes them, a few days after

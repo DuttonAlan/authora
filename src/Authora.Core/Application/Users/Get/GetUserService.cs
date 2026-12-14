@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.SignInPolicies;
+using Authora.Core.Application.UserAttributes;
 
 namespace Authora.Core.Application.Users.Get;
 
@@ -13,10 +14,12 @@ namespace Authora.Core.Application.Users.Get;
 /// <param name="userRepository">An Instance of a IUserRepository to get an User.</param>
 /// <param name="deviceRepository">An Instance of a IKnownDeviceRepository to get lockouts in known browsers.</param>
 /// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
+/// <param name="userAttributeValues">Reads the values of custom User attributes.</param>
 public sealed class GetUserService(
     IUserRepository userRepository,
     IKnownDeviceRepository deviceRepository,
-    SignInMethodChecker signInMethodChecker)
+    SignInMethodChecker signInMethodChecker,
+    UserAttributeValues userAttributeValues)
 {
     /// <summary>
     ///     Gets a User based on the Id, including its directly assigned Roles.
@@ -61,6 +64,7 @@ public sealed class GetUserService(
             user.LastLoginAt,
             user.CreatedAt,
             user.ModifiedAt,
-            roles);
+            roles,
+            await userAttributeValues.GetValuesAsync(user, cancellationToken));
     }
 }

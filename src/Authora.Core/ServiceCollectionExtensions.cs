@@ -45,6 +45,12 @@ using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
+using Authora.Core.Application.UserAttributes;
+using Authora.Core.Application.UserAttributes.Create;
+using Authora.Core.Application.UserAttributes.Delete;
+using Authora.Core.Application.UserAttributes.Get;
+using Authora.Core.Application.UserAttributes.GetAll;
+using Authora.Core.Application.UserAttributes.Update;
 using Authora.Core.Application.Users.RecoverAdministrator;
 using Authora.Core.Application.Webhooks;
 using Authora.Core.Application.Webhooks.Create;
@@ -236,6 +242,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ChangePasswordService>();
         serviceCollection.AddTransient<GetProfileService>();
         serviceCollection.AddTransient<UpdateProfileService>();
+        serviceCollection.AddTransient<UpdateProfileAttributesService>();
         serviceCollection.AddTransient<UpdateLanguageService>();
         serviceCollection.AddTransient<CompleteSignInService>();
         serviceCollection.AddTransient<GetAccountSecurityService>();
@@ -464,6 +471,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetAllScopesService>();
         serviceCollection.AddTransient<GetScopeService>();
         serviceCollection.AddTransient<UpdateScopeService>();
+
+        serviceCollection.AddTransient<UserAttributeValues>();
+        serviceCollection.AddTransient<CreateUserAttributeService>();
+        serviceCollection.AddTransient<DeleteUserAttributeService>();
+        serviceCollection.AddTransient<GetAllUserAttributesService>();
+        serviceCollection.AddTransient<GetUserAttributeService>();
+        serviceCollection.AddTransient<UpdateUserAttributeService>();
 
         serviceCollection.AddTransient<ActivateUserService>();
         serviceCollection.AddTransient<ApproveUserService>();

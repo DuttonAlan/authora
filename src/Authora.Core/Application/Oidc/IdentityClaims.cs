@@ -12,7 +12,7 @@ namespace Authora.Core.Application.Oidc;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Both use <see cref="Get(User, IReadOnlyCollection{string})"/>, so their claims are always consistent.
+///         Both use <see cref="Get(User, IReadOnlyCollection{string}, IEnumerable{UserAttribute})"/>, so their claims are always consistent.
 ///         A claim is only released if the token has the Scope that contains it. Claims Authora has no value for
 ///         (e.g. <c>picture</c> or <c>birthdate</c>) are never returned, not even as <c>null</c>.
 ///     </para>
@@ -78,11 +78,20 @@ public static class IdentityClaims
     /// </summary>
     /// <param name="user">The User, with its Groups loaded.</param>
     /// <param name="scopes">The Scope Names of the token.</param>
-    /// <returns>The claims by name, with string, boolean or string array values.</returns>
-    public static Dictionary<string, object> Get(User user, IReadOnlyCollection<string> scopes)
+    /// <param name="releasedAttributes">
+    ///     The custom User attributes the Scopes release (<see cref="Scope.ReleasedAttributes"/>); each value the User
+    ///     has becomes a claim with the attribute's Name. Their Names never collide with the claims above, see
+    ///     <see cref="UserAttribute.ReservedNames"/>.
+    /// </param>
+    /// <returns>The claims by name, with string, boolean, string array or JSON values.</returns>
+    public static Dictionary<string, object> Get(
+        User user,
+        IReadOnlyCollection<string> scopes,
+        IEnumerable<UserAttribute> releasedAttributes)
     {
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(scopes);
+        ArgumentNullException.ThrowIfNull(releasedAttributes);
 
         var claims = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -114,6 +123,14 @@ public static class IdentityClaims
             if (groups.Count > 0)
             {
                 claims[Groups] = groups;
+            }
+        }
+
+        foreach (var attribute in releasedAttributes)
+        {
+            if (user.Attributes.TryGetValue(attribute.Name, out var value))
+            {
+                claims[attribute.Name] = value;
             }
         }
 

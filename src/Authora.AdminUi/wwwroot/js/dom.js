@@ -379,6 +379,7 @@ function field(definition) {
                 value: definition.value ?? '',
                 min: definition.min,
                 max: definition.max,
+                step: definition.step,
                 minlength: definition.minLength,
                 maxlength: definition.maxLength
             });

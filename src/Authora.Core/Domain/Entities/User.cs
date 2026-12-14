@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using System.Net.Mail;
+using System.Text.Json;
 
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Exceptions;
@@ -46,6 +47,9 @@ public sealed class User
     private readonly List<Group> _groups = [];
 
     private readonly List<ApiRole> _apiRoles = [];
+
+    // Replaced on every change, never changed in place, so the database mapping notices the change.
+    private IReadOnlyDictionary<string, JsonElement> _attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
     private User()
     {
@@ -167,6 +171,16 @@ public sealed class User
     ///     API Roles assigned directly to the User. The User also has the API Roles of their Groups.
     /// </summary>
     public IReadOnlyCollection<ApiRole> ApiRoles => _apiRoles;
+
+    /// <summary>
+    ///     The values of the User's custom attributes by the <see cref="UserAttribute.Name"/> of their definition, each
+    ///     validated by it when it was set. Released as claims through the Scopes that release the attribute.
+    /// </summary>
+    /// <remarks>
+    ///     Deleting a definition removes its values. A value set at the very moment its definition is deleted may
+    ///     remain, so only values that have a definition are shown or released.
+    /// </remarks>
+    public IReadOnlyDictionary<string, JsonElement> Attributes => _attributes;
 
     /// <summary>
     ///     Whether the User may sign in and use tokens: the User is <see cref="UserState.Active"/> or
@@ -584,8 +598,88 @@ public sealed class User
         LastName = "User";
         Locale = null;
         PasswordHash = null;
+        _attributes = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
         RotateSecurityStamp();
+    }
+
+    /// <summary>
+    ///     Sets the value of a custom attribute after validating it against the definition, or removes it.
+    /// </summary>
+    /// <remarks>
+    ///     The stored value itself is not validated again, so a value set under older rules of the definition can be
+    ///     sent back unchanged, e.g. by a form with all attributes.
+    /// </remarks>
+    /// <param name="attribute">The definition of the attribute.</param>
+    /// <param name="value">The value as JSON; <c>null</c>, an empty text or an empty list removes it.</param>
+    /// <returns>True if the stored value changed.</returns>
+    /// <exception cref="DomainValidationException">Thrown when the value does not fit the definition.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final.</exception>
+    public bool SetAttribute(UserAttribute attribute, JsonElement value)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        EnsureNotDeleted();
+
+        if (_attributes.TryGetValue(attribute.Name, out var current) && JsonElement.DeepEquals(current, value))
+        {
+            return false;
+        }
+
+        return SetAttributeValue(attribute.Name, attribute.Normalize(value));
+    }
+
+    /// <summary>
+    ///     Sets the value of a custom attribute from the text of a form, see <see cref="UserAttribute.ParseText(string?)"/>.
+    /// </summary>
+    /// <remarks>
+    ///     Like <see cref="SetAttribute"/>, the text of the stored value (<see cref="UserAttribute.FormatText"/>) is
+    ///     not validated again.
+    /// </remarks>
+    /// <param name="attribute">The definition of the attribute.</param>
+    /// <param name="text">The text; empty removes the value.</param>
+    /// <returns>True if the stored value changed.</returns>
+    /// <exception cref="DomainValidationException">Thrown when the text does not fit the definition.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final.</exception>
+    public bool SetAttributeText(UserAttribute attribute, string? text)
+    {
+        ArgumentNullException.ThrowIfNull(attribute);
+        EnsureNotDeleted();
+
+        // Forms send line breaks as CRLF, FormatText separates list entries with LF.
+        if (_attributes.TryGetValue(attribute.Name, out var current)
+            && text is not null
+            && text.ReplaceLineEndings("\n").Trim() == UserAttribute.FormatText(current))
+        {
+            return false;
+        }
+
+        return SetAttributeValue(attribute.Name, attribute.ParseText(text));
+    }
+
+    private bool SetAttributeValue(string name, JsonElement? value)
+    {
+        EnsureNotDeleted();
+
+        var exists = _attributes.TryGetValue(name, out var current);
+
+        if (value is not { } newValue)
+        {
+            if (!exists)
+            {
+                return false;
+            }
+
+            _attributes = _attributes.Where(entry => entry.Key != name).ToDictionary(StringComparer.Ordinal);
+            return true;
+        }
+
+        if (exists && JsonElement.DeepEquals(current, newValue))
+        {
+            return false;
+        }
+
+        _attributes = new Dictionary<string, JsonElement>(_attributes, StringComparer.Ordinal) { [name] = newValue };
+        return true;
     }
 
     /// <summary>

@@ -155,6 +155,24 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions to manage the definitions of custom User attributes. The values of a User are read with
+    ///     <see cref="Users.Read"/> and changed with <see cref="Users.Update"/>; which Scopes release an attribute is
+    ///     changed with <see cref="Scopes.Update"/>.
+    /// </summary>
+    public static class UserAttributes
+    {
+        /// <summary>
+        ///     Read the definitions of User attributes.
+        /// </summary>
+        public const string Read = "user-attributes.read";
+
+        /// <summary>
+        ///     Create, change and delete User attributes. Deleting one removes its values from all Users.
+        /// </summary>
+        public const string Manage = "user-attributes.manage";
+    }
+
+    /// <summary>
     ///     Permissions to manage Scopes.
     /// </summary>
     public static class Scopes
@@ -397,6 +415,8 @@ public static class PermissionNames
         Groups.AssignRoles,
         Groups.AssignApiRoles,
         Permissions.Read,
+        UserAttributes.Read,
+        UserAttributes.Manage,
         Scopes.Read,
         Scopes.Create,
         Scopes.Update,
