@@ -286,7 +286,7 @@ html[data-design="box"] :is(button.primary:hover:not(:disabled), a.button.primar
     color: var(--on-accent);
 }
 
-html[data-design="box"] button.danger:hover:not(:disabled) {
+html[data-design="box"] :is(button.danger:hover:not(:disabled), a.button.danger:hover) {
     box-shadow: 3px 3px 0 var(--ink);
 }
 
