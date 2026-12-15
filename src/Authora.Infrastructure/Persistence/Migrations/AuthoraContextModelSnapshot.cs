@@ -319,13 +319,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
 
-                    b.Property<byte[]>("Background")
-                        .HasColumnType("bytea");
-
-                    b.Property<string>("BackgroundContentType")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
                     b.Property<int>("ColorScheme")
                         .HasColumnType("integer");
 
@@ -334,9 +327,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Layout")
-                        .HasColumnType("integer");
 
                     b.Property<byte[]>("Logo")
                         .HasColumnType("bytea");

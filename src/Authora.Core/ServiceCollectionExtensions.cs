@@ -31,9 +31,7 @@ using Authora.Core.Application.Account.VerifyEmail;
 using Authora.Core.Application.AdminUi.GetSettings;
 using Authora.Core.Application.Appearance;
 using Authora.Core.Application.Appearance.Get;
-using Authora.Core.Application.Appearance.RemoveBackground;
 using Authora.Core.Application.Appearance.RemoveLogo;
-using Authora.Core.Application.Appearance.SetBackground;
 using Authora.Core.Application.Appearance.SetLogo;
 using Authora.Core.Application.Appearance.Update;
 using Authora.Core.Application.ApiRoles.Create;
@@ -270,8 +268,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateBrandingService>();
         serviceCollection.AddTransient<SetBrandingLogoService>();
         serviceCollection.AddTransient<RemoveBrandingLogoService>();
-        serviceCollection.AddTransient<SetBrandingBackgroundService>();
-        serviceCollection.AddTransient<RemoveBrandingBackgroundService>();
         serviceCollection.AddTransient<GetSignInTargetService>();
 
         // Second factors register themselves as ISecondFactor; without any, signing in needs the password only.

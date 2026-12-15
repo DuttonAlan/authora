@@ -226,6 +226,40 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         Assert.True((await context.RegistrationPolicies.AsNoTracking().SingleAsync(Cancellation)).Enabled);
     }
 
+    [Fact]
+    public async Task RemovedLayoutAndBackground_KeepTheRestOfTheBranding_AndTheirAuditEventsStillVerify()
+    {
+        await using var context = await CreateDatabaseAsync("authora_branding_layout");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO identity.branding ("Id", "ProductName", "AccentColor", "NeutralTone", "CornerStyle", "ColorScheme", "Layout", "Logo", "LogoContentType", "Background", "BackgroundContentType", "CreatedAt")
+            VALUES ({Branding.SingletonId}, 'Acme Login', '#1d4ed8', {(int)NeutralTone.Warm}, {(int)CornerStyle.Sharp}, {(int)ColorScheme.Dark}, 2, decode('0102', 'hex'), 'image/png', decode('0304', 'hex'), 'image/jpeg', now());
+            """,
+            Cancellation);
+
+        var brandingId = Branding.SingletonId.ToString();
+        var occurredAt = DateTime.UtcNow.AddMinutes(-5);
+        var first = AuditEvent.Create("branding.background-changed", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "branding", brandingId, "image/jpeg, 2 bytes");
+        var second = AuditEvent.Create("branding.background-removed", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "branding", brandingId, null);
+        var head = await SealAsync(context, first, second);
+
+        await context.Database.MigrateAsync(Cancellation);
+
+        var branding = await context.Set<Branding>().AsNoTracking().SingleAsync(Cancellation);
+        Assert.Equal("Acme Login", branding.ProductName);
+        Assert.Equal("#1d4ed8", branding.AccentColor);
+        Assert.Equal(NeutralTone.Warm, branding.NeutralTone);
+        Assert.Equal(CornerStyle.Sharp, branding.CornerStyle);
+        Assert.Equal(ColorScheme.Dark, branding.ColorScheme);
+        Assert.Equal([1, 2], branding.Logo);
+        Assert.Equal("image/png", branding.LogoContentType);
+
+        await using var upgraded = StartUpgraded(context);
+        await using var scope = upgraded.Services.CreateAsyncScope();
+        await AssertEventsStillVerifyAsync(scope.ServiceProvider, "branding", head, first, second);
+    }
+
     /// <summary>
     ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables and
     ///     Permissions are gone, while the events can still be searched, exported and verified.

@@ -1,6 +1,6 @@
 # Customize the sign-in pages
 
-Users see Authora's pages when they sign in, confirm a second factor, allow an application access, sign out and manage their account. This guide shows how to give these pages your product name, logo, colors and layout, and how each application appears on them. There is one appearance for the whole server.
+Users see Authora's pages when they sign in, confirm a second factor, allow an application access, sign out and manage their account. This guide shows how to give these pages your product name, logo and colors, and how each application appears on them. There is one appearance for the whole server.
 
 You need the Permission `branding.update` (to look only: `branding.read`), and `clients.update` for the applications. The `admin` Role has all of them.
 
@@ -8,7 +8,7 @@ You need the Permission `branding.update` (to look only: `branding.read`), and `
 
 In the admin interface, open **Settings › Appearance**. The preview on the right shows the sign-in page as Users will see it and follows every change before you save.
 
-## 2. Choose name, colors and layout
+## 2. Choose name and colors
 
 | Setting | What it changes |
 |---|---|
@@ -17,7 +17,6 @@ In the admin interface, open **Settings › Appearance**. The preview on the rig
 | Greys | The tone of backgrounds, lines and secondary text: warm, neutral or cool. |
 | Corners | Sharp, rounded or round. |
 | Light or dark | Follow the system of each User, or always light or always dark. |
-| Layout | For the sign-in, consent and sign-out pages: a centered column; a card on the background image; or split, with the background image (or the accent color and the product name) on the left half. On narrow screens, split shows the column only. The account pages keep their own layout. |
 
 The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
 
@@ -28,13 +27,11 @@ Select **Save**. The pages of this instance show the change at once. With severa
 
 The admin interface takes over the accent color and the greys, so it looks like the account pages. It keeps its own corners and always follows the system's light or dark appearance.
 
-## 3. Add a logo and a background image
+## 3. Add a logo
 
 Under **Logo**, upload a PNG, JPEG or WebP image of at most 256 KiB. It is shown next to the product name and as the icon of the browser tab. A wide logo about 28 pixels tall, with a transparent background, works best; give it twice that size for sharp screens.
 
-Under **Background image**, upload one of at most 1 MiB for the card and split layouts. A calm photo or pattern about 1600 pixels wide works best; the card and its text stay on a plain surface, so the image does not need to be dark or light.
-
-SVG is not accepted, because an SVG file can contain scripts. Authora serves the images itself, at `/branding/logo` and `/branding/background`, because the pages may not load images from other sites.
+SVG is not accepted, because an SVG file can contain scripts. Authora serves the logo itself, at `/branding/logo`, because the pages may not load images from other sites.
 
 ## 4. Present your applications
 
@@ -74,7 +71,7 @@ The same settings are available through the [admin API](../reference/admin-api.m
 curl -X PUT https://auth.example.com/api/branding \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"productName": "Acme Login", "accentColor": "#1d4ed8", "neutralTone": "Cool", "cornerStyle": "Rounded", "colorScheme": "System", "layout": "Split", "privacyUrl": "https://acme.example/privacy", "supportUrl": "mailto:help@acme.example"}'
+  -d '{"productName": "Acme Login", "accentColor": "#1d4ed8", "neutralTone": "Cool", "cornerStyle": "Rounded", "colorScheme": "System", "privacyUrl": "https://acme.example/privacy", "supportUrl": "mailto:help@acme.example"}'
 
 curl -X PUT https://auth.example.com/api/branding/logo \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
@@ -87,8 +84,8 @@ curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID/presentation \
   -d '{"clientUri": "https://notes.example.com", "policyUri": "https://notes.example.com/privacy", "tosUri": "https://notes.example.com/terms"}'
 ```
 
-`/api/branding/background` and `/api/clients/{id}/logo` take an image like the logo above.
+`/api/clients/{id}/logo` takes an image like the logo above.
 
-Every change is recorded in the audit log: `branding.updated`, `branding.logo-changed`, `branding.logo-removed`, `branding.background-changed`, `branding.background-removed`, and `client.updated` for the links and logo of an application, see [Audit events](../reference/audit-events.md).
+Every change is recorded in the audit log: `branding.updated`, `branding.logo-changed`, `branding.logo-removed`, and `client.updated` for the links and logo of an application, see [Audit events](../reference/audit-events.md).
 
 The emails Authora sends show the logo or product name and the accent color too. Their texts are built in.

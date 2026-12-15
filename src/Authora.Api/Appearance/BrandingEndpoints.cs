@@ -12,7 +12,7 @@ using Microsoft.Net.Http.Headers;
 namespace Authora.Api.Appearance;
 
 /// <summary>
-///     The public addresses of the Branding (its stylesheet, logo and background image) and of the logos of Clients, which every page may load.
+///     The public addresses of the Branding (its stylesheet and logo) and of the logos of Clients, which every page may load.
 /// </summary>
 public static class BrandingEndpoints
 {
@@ -34,7 +34,6 @@ public static class BrandingEndpoints
     {
         endpoints.MapGet(StylesheetPath, ServeStylesheetAsync).ExcludeFromDescription();
         endpoints.MapGet(GetBrandingService.LogoPath, ServeLogoAsync).ExcludeFromDescription();
-        endpoints.MapGet(GetBrandingService.BackgroundPath, ServeBackgroundAsync).ExcludeFromDescription();
         endpoints.MapGet(ClientLogoPath.Template, ServeClientLogoAsync).ExcludeFromDescription();
     }
 
@@ -48,18 +47,6 @@ public static class BrandingEndpoints
         ArgumentNullException.ThrowIfNull(branding);
 
         return $"{StylesheetPath}?{VersionParameter}={branding.Version}";
-    }
-
-    /// <summary>
-    ///     The address of the background image with the current version, or null without one.
-    /// </summary>
-    /// <param name="branding">The Branding.</param>
-    /// <returns>The path with the version, or null.</returns>
-    public static string? GetBackgroundUrl(BrandingSnapshot branding)
-    {
-        ArgumentNullException.ThrowIfNull(branding);
-
-        return branding.HasBackground ? $"{GetBrandingService.BackgroundPath}?{VersionParameter}={branding.Version}" : null;
     }
 
     /// <summary>
@@ -101,23 +88,6 @@ public static class BrandingEndpoints
         }
 
         return Results.Bytes(logo, branding.LogoContentType);
-    }
-
-    private static async Task<IResult> ServeBackgroundAsync(HttpContext context, BrandingCache cache, CancellationToken cancellationToken)
-    {
-        var branding = await cache.GetAsync(cancellationToken);
-
-        if (branding.Background is not { } background)
-        {
-            return Results.NotFound();
-        }
-
-        if (IsNotModified(context, branding.Version))
-        {
-            return Results.StatusCode(StatusCodes.Status304NotModified);
-        }
-
-        return Results.Bytes(background, branding.BackgroundContentType);
     }
 
     private static async Task<IResult> ServeClientLogoAsync(Guid id, HttpContext context, IClientLogoRepository repository, CancellationToken cancellationToken)
