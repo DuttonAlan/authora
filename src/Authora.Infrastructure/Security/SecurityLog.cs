@@ -7,7 +7,8 @@ using Microsoft.Extensions.Logging;
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Log messages of the key handling. Key material is never logged, only the <c>kid</c>.
+///     Log messages of the key handling and the check of new passwords. Key material is never logged, only the
+///     <c>kid</c>, and nothing about a password, not even a part of its hash.
 /// </summary>
 internal static partial class SecurityLog
 {
@@ -25,4 +26,7 @@ internal static partial class SecurityLog
 
     [LoggerMessage(EventId = 9005, Level = LogLevel.Warning, Message = "The change of the signing keys could not be recorded in the audit log. It is retried with the next check.")]
     public static partial void SigningKeysAuditFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 9006, Level = LogLevel.Warning, Message = "A new password could not be checked against known data breaches and was accepted without the check: {Reason}")]
+    public static partial void PasswordBreachCheckFailed(this ILogger logger, string reason);
 }

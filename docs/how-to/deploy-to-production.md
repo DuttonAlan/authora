@@ -123,6 +123,30 @@ Authora sends email through an SMTP server you provide: your mail provider's sub
 
 Authora logs event 14001 at startup when email is on, 14002 when it is off, and 14004 for every email the server did not accept ([Log events](../reference/log-events.md#email)). Alert on 14004.
 
+### Breached passwords
+
+Turn on the check of new passwords against known data breaches if your servers may send requests to the internet:
+
+```sh
+Authora__Passwords__BreachCheck__Enabled=true
+```
+
+Only the first 5 characters of a password's hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them). For a mirror inside your network, also set `Authora__Passwords__BreachCheck__Endpoint` and `Authora__Passwords__BreachCheck__AllowPrivateNetworks=true`. While the service cannot be reached, passwords are accepted without the check; alert on log event 9006.
+
+### Outgoing traffic
+
+If a firewall restricts what Authora may reach, allow the connections of the features you use:
+
+| Target | For |
+|---|---|
+| The database | Always. |
+| The SMTP server, port 587 or 465 | [Email](#email) |
+| The hosts of the Back-Channel Logout URIs, HTTPS | [Back-channel logout](receive-back-channel-logout.md) |
+| The hosts of the webhook URLs, HTTPS | [Webhooks](stream-audit-events.md) |
+| The external identity providers, HTTPS | [External identity providers](add-an-external-identity-provider.md) |
+| `api.pwnedpasswords.com` or your mirror, HTTPS | [Breached passwords](#breached-passwords) |
+| The OpenTelemetry collector | [Metrics and traces](monitor-authora.md) |
+
 ### What Authora checks before it starts
 
 Authora refuses to start when a setting is invalid, with a message that names the setting. In every environment except `Development` (so also in e.g. `Staging` or `Testing`) it also requires:

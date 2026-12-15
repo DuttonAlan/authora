@@ -18,6 +18,7 @@ namespace Authora.Core.Application.Users.SetPassword;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
@@ -26,6 +27,7 @@ namespace Authora.Core.Application.Users.SetPassword;
 public sealed class SetPasswordService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     SessionRevoker sessionRevoker,
     PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
@@ -46,7 +48,7 @@ public sealed class SetPasswordService(
     /// <returns>A Task that completes once the password is set.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
-    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/>.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach.</exception>
     /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -56,6 +58,9 @@ public sealed class SetPasswordService(
         ArgumentNullException.ThrowIfNull(request);
 
         PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
+
+        // Before the transaction, whose lock would make other changes wait for the check.
+        await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
 
         await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
 

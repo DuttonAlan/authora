@@ -36,6 +36,7 @@ using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Registration;
+using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Webhooks;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure;
@@ -181,6 +182,9 @@ builder.Services.AddOptions<ExternalSignInOptions>()
     .ValidateOnStart();
 builder.Services.AddOptions<MfaOptions>()
     .Bind(builder.Configuration.GetSection(MfaOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddOptions<BreachCheckOptions>()
+    .Bind(builder.Configuration.GetSection(BreachCheckOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<PasswordResetOptions>()
     .Bind(builder.Configuration.GetSection(PasswordResetOptions.SectionName))

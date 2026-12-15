@@ -511,6 +511,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<SendInvitationService>();
         serviceCollection.AddTransient<SendPasswordResetService>();
         serviceCollection.AddTransient<SetPasswordService>();
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BreachCheckOptions>, BreachCheckOptionsValidator>());
+        serviceCollection.AddTransient<BreachedPasswordGuard>();
         serviceCollection.AddTransient<UnlockUserService>();
         serviceCollection.AddTransient<UpdateUserService>();
 

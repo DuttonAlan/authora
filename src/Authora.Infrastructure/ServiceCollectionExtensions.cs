@@ -7,6 +7,7 @@ using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Webhooks;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
@@ -182,6 +183,20 @@ public static class ServiceCollectionExtensions
             // Issuer is set by whoever manages providers, so it may not reach into Authora's network unless allowed.
             .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
                 serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.AllowPrivateNetworks));
+
+        // The range API with known breached passwords. Like the other outgoing requests: no redirects, and no addresses
+        // inside Authora's network unless allowed. Without the loggers of the factory, which would log the URL with the
+        // first characters of the hash next to the User whose password it is.
+        serviceCollection.AddTransient<IBreachedPasswordChecker, PwnedPasswordsChecker>();
+        serviceCollection.AddHttpClient(PwnedPasswordsChecker.HttpClientName)
+            .RemoveAllLoggers()
+            .ConfigureHttpClient((serviceProvider, http) =>
+            {
+                http.Timeout = serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.Timeout;
+                http.MaxResponseContentBufferSize = PwnedPasswordsChecker.MaxResponseLength;
+            })
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
+                serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.AllowPrivateNetworks));
 
         serviceCollection.AddTransient<IWebhookRepository, WebhookRepository>();
         serviceCollection.AddTransient<WebhookFanOut>();

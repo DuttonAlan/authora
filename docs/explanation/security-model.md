@@ -81,7 +81,17 @@ Organizations that manage accounts centrally turn self-service deletion off in t
 
 ### Outgoing requests stay out of your network
 
-Authora sends HTTP requests to three kinds of addresses that administrators choose: Back-Channel Logout URIs, webhook URLs and external identity providers. None of them follows redirects, and all refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `AllowPrivateNetworks` turns this off for each kind separately; if you use it, restrict Authora's outgoing traffic.
+Authora sends HTTP requests to three kinds of addresses that administrators choose: Back-Channel Logout URIs, webhook URLs and external identity providers. A fourth, the service that knows breached passwords, is set by the operator and off by default. None of them follows redirects, and all refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `AllowPrivateNetworks` turns this off for each kind separately; if you use it, restrict Authora's outgoing traffic.
+
+### Breached passwords are refused without sending them
+
+Attackers try passwords from data breaches first, so NIST SP 800-63B recommends refusing them. Authora always refuses the 10,000 most common passwords, from a list that comes with it. The much larger check against *Pwned Passwords* is optional (`Authora:Passwords:BreachCheck:Enabled`), because it needs a request to another service:
+
+- **The password stays here.** Authora sends only the first 5 of the 40 hex characters of its SHA-1 hash (k-anonymity). The service answers with every known hash that starts with them, and Authora compares the rest itself. Padding hides the size of the answer from someone who watches the network. The service learns the IP address of the server and that someone chose a password, not who. To keep even that inside your network, run a mirror and set `Endpoint`.
+- **It fails open.** If the service is slow, unreachable or answers with something unexpected, the password is accepted and a warning is logged (event 9006, metric `authora.password.breach_checks` with `failed`). Otherwise an outage elsewhere would stop Users from changing a password, also one they change because it leaked. The length and the common passwords are checked either way.
+- **Strangers cannot trigger it.** The check runs only after the link of the email, the current password or the administrator's Permission was verified. A refused password does not use up the link.
+
+Existing passwords are not checked at sign-in.
 
 ### Sign-in does not leak who has an account
 

@@ -30,6 +30,7 @@ namespace Authora.Core.Application.Account.ChangePassword;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to keep the current Session valid.</param>
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher to verify the current and hash the new password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="emailSender">Sends the notification about the change, if email delivery is configured.</param>
 /// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
@@ -42,6 +43,7 @@ public sealed class ChangePasswordService(
     ISessionRepository sessionRepository,
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     IEmailSender emailSender,
     EmailComposer emailComposer,
     TimeProvider timeProvider,
@@ -58,7 +60,7 @@ public sealed class ChangePasswordService(
     /// <param name="request">The current and the new password.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>Whether the password was changed, or why not.</returns>
-    /// <exception cref="DomainValidationException">Thrown when the new password does not follow the <see cref="PasswordPolicy"/>.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the new password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach.</exception>
     /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time.</exception>
     public async Task<ChangePasswordResult> ExecuteAsync(
         Guid userId,
@@ -104,6 +106,9 @@ public sealed class ChangePasswordService(
         {
             return await RecordWrongPasswordAsync(user.Id, session.Id, now, cancellationToken);
         }
+
+        // After the current password, so a Session someone took over cannot cause requests.
+        await breachedPasswordGuard.ThrowIfBreachedAsync(request.NewPassword, nameof(request), cancellationToken);
 
         user.SetPasswordHash(passwordHasher.Hash(request.NewPassword));
         session.RenewSecurityStamp(user);

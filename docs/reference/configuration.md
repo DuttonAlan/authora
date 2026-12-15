@@ -171,6 +171,18 @@ New Users created without a password get a link to `{Issuer}/account/invitation`
 |---|---|---|---|
 | `Authora:Invitations:LinkLifetime` | `7.00:00:00` | 1 hour to 30 days | How long an invitation works. A newer one of the same User replaces an older one right away. |
 
+## Breached passwords
+
+New passwords can be checked against known data breaches with the range API of Have I Been Pwned [*Pwned Passwords*](https://haveibeenpwned.com/Passwords), in addition to the rules that always apply (12 to 128 characters, not one of the 10,000 most common passwords). The check runs wherever a password is chosen: at registration, invitation, password reset, `/account/password`, `POST /api/users` and `PUT /api/users/{id}/password`. It does not run for existing passwords at sign-in or for `Authora:Bootstrap:Administrator:Password`. Only the first 5 hex characters of the password's SHA-1 hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them).
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Passwords:BreachCheck:Enabled` | `false` | | Whether new passwords are checked. Needs outgoing HTTPS to the host of `Endpoint`. `appsettings.Development.json` sets it to `true`. |
+| `Authora:Passwords:BreachCheck:Endpoint` | `https://api.pwnedpasswords.com/range` | absolute HTTPS URL without credentials, query and fragment | The URL of the range API, e.g. of a self-hosted mirror. Authora requests `{Endpoint}/{first 5 characters}` with `Add-Padding: true` and expects lines of the form `SUFFIX:COUNT`. |
+| `Authora:Passwords:BreachCheck:AllowPrivateNetworks` | `false` | | Whether `Endpoint` may be at a loopback, private, link-local or other non-public address. Set it to `true` for a mirror inside your network. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. |
+| `Authora:Passwords:BreachCheck:Timeout` | `00:00:03` | 1 to 10 seconds | How long the check may take, including reading the whole response. After that, the password is accepted without the check and log event 9006 is written, like for any other failure of the service. |
+| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | at least 1 | How often a password must appear in breaches to be refused. |
+
 ## Password reset
 
 Users who forgot their password ask for a reset link on the sign-in page, and administrators can send one from the admin API. Both need email delivery (`Authora:Email:Host`). The link points to `{Issuer}/account/reset-password` and works once.

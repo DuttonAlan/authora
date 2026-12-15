@@ -343,7 +343,7 @@ Enabled providers (see [Add an external identity provider](../how-to/add-an-exte
 
 A User without a password, e.g. one who signed up through an external identity provider, *sets* one on the same page instead: there is no current password to enter, so it needs a recent authentication (`Authora:SignIn:RecentAuthenticationWindow`), otherwise it redirects to the sign-in page. Like a change, it ends every other Session and is recorded as `account.password-changed` (Details `First password set, …`). Until then the password sign-in fails for such a User exactly like a wrong password.
 
-- The User enters the current password and the new one twice. The new password follows the same policy as the admin API: 12 to 128 characters, and not one of the 10,000 most common passwords of that length, which come with Authora.
+- The User enters the current password and the new one twice. The new password follows the same policy as the admin API: 12 to 128 characters, and not one of the 10,000 most common passwords of that length, which come with Authora, nor [known from a data breach](configuration.md#breached-passwords) if that check is on.
 - A wrong current password counts as a failed sign-in: after `Authora:SignIn:MaxFailedAttempts` (5) in a row, the User is locked out for `Authora:SignIn:LockoutDuration`, here and at sign-in.
 - Attempts share the sign-in rate limit per IP address (`Authora:RateLimiting:SignInPermitsPerMinute`).
 - The new password rotates the User's security stamp: every other Session and every Grant of the User, with its Access and Refresh Tokens, ends at once. The Session the password was changed in stays valid.

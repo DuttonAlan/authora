@@ -30,6 +30,7 @@ namespace Authora.Core.Application.Account.AddPassword;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to keep the current Session valid.</param>
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="emailSender">Sends the notification about the change, if email delivery is configured.</param>
 /// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The TimeProvider for the Session checks.</param>
@@ -41,6 +42,7 @@ public sealed class AddPasswordService(
     ISessionRepository sessionRepository,
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     IEmailSender emailSender,
     EmailComposer emailComposer,
     TimeProvider timeProvider,
@@ -56,7 +58,7 @@ public sealed class AddPasswordService(
     /// <param name="password">The new password, following the <see cref="PasswordPolicy"/>.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>Whether the password was set, or why not.</returns>
-    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/>.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach.</exception>
     /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time.</exception>
     public async Task<AddPasswordResult> ExecuteAsync(
         Guid userId,
@@ -90,6 +92,8 @@ public sealed class AddPasswordService(
         {
             return AddPasswordResult.SignInRequired;
         }
+
+        await breachedPasswordGuard.ThrowIfBreachedAsync(password, nameof(password), cancellationToken);
 
         user.SetPasswordHash(passwordHasher.Hash(password));
         session.RenewSecurityStamp(user);

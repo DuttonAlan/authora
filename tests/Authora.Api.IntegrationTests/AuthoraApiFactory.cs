@@ -14,6 +14,7 @@ using Authora.Core.Domain.ValueObjects;
 using Authora.Infrastructure.BackchannelLogout;
 using Authora.Infrastructure.ExternalSignIn;
 using Authora.Infrastructure.Persistence;
+using Authora.Infrastructure.Security;
 using Authora.Infrastructure.Webhooks;
 
 using Microsoft.AspNetCore.Hosting;
@@ -139,6 +140,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     <see cref="FakeOidcProviderHandler.Create"/>.
     /// </summary>
     public FakeOidcProviderHandler ExternalProviders { get; } = new();
+
+    /// <summary>
+    ///     Answers the checks of new passwords against known data breaches, which are off unless a test turns them on.
+    /// </summary>
+    public FakePwnedPasswords PwnedPasswords { get; } = new();
 
     /// <summary>
     ///     Creates an enabled identity provider for a fake provider, like the admin API does.
@@ -586,6 +592,10 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
             // Discovery, keys and tokens of external identity providers come from the fake.
             services.AddHttpClient(OidcRelyingParty.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => ExternalProviders)
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+
+            services.AddHttpClient(PwnedPasswordsChecker.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => PwnedPasswords)
                 .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
         });
     }

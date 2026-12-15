@@ -137,7 +137,7 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>201 Created with the Id of the created User and whether the invitation was sent.</returns>
     /// <response code="201">Responds with the Id of the created User and its location in the Location header.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid, or the password is missing and email delivery is not configured.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid, the password is too common or known from a data breach, or it is missing and email delivery is not configured.</response>
     /// <response code="409">Responds with problem details if the Email is already used by another User.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost]
@@ -525,7 +525,7 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the password is set.</returns>
     /// <response code="204">Responds with no content once the password was set.</response>
-    /// <response code="400">Responds with validation problem details if the password is too short or too long.</response>
+    /// <response code="400">Responds with validation problem details if the password is too short, too long, too common or known from a data breach.</response>
     /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
