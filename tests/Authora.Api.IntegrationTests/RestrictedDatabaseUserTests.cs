@@ -2,15 +2,11 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Security.Cryptography;
-
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Domain.Entities;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.Persistence;
-using Authora.Infrastructure.Webhooks;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -47,7 +43,7 @@ public sealed class RestrictedDatabaseUserTests(AuthoraApiFactory factory) : ICl
         """;
 
     [Fact]
-    public async Task UpgradedInstallation_DeliversWebhooksAndCannotChangeAuditEvents()
+    public async Task UpgradedInstallation_WorksAndCannotChangeAuditEvents()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -59,20 +55,7 @@ public sealed class RestrictedDatabaseUserTests(AuthoraApiFactory factory) : ICl
         var services = scope.ServiceProvider;
         var context = services.GetRequiredService<AuthoraContext>();
 
-        var url = $"https://siem.test/{Guid.NewGuid():N}";
-        var secret = $"whsec_{Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))}";
-        var protectedSecret = services.GetRequiredService<IWebhookSecretProtector>().Protect(secret);
-
-        context.Webhooks.Add(Webhook.Create("SIEM", url, ["restricted.event"], outcome: null, protectedSecret, DateTime.UtcNow));
-        await context.SaveChangesAsync(cancellationToken);
-
         await services.GetRequiredService<IAuditLog>().RecordNowAsync(new AuditEntry("restricted.event"), cancellationToken);
-        await services.GetRequiredService<WebhookFanOut>().FanOutDueAsync(cancellationToken);
-        await services.GetRequiredService<WebhookDeliverer>().DeliverDueAsync(DateTime.UtcNow, cancellationToken);
-
-        Assert.Single(factory.WebhookReceiver.ReceivedFor(url));
-        Assert.Empty(await context.WebhookOutboxEntries.ToListAsync(cancellationToken));
-
         await services.GetRequiredService<AuditChainSealer>().SealAsync(cancellationToken);
 
         // Far in the future, so the audit events and their links are deleted too.

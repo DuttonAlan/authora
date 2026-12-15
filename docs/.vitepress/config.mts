@@ -124,7 +124,6 @@ export default defineConfig({
           { text: 'Use pushed authorization requests', link: '/how-to/use-pushed-authorization-requests' },
           { text: 'Bind tokens with DPoP', link: '/how-to/bind-tokens-with-dpop' },
           { text: 'Run several instances', link: '/how-to/run-several-instances' },
-          { text: 'Stream audit events', link: '/how-to/stream-audit-events' },
           { text: 'Check the integrity of the audit log', link: '/how-to/verify-the-audit-log' },
           { text: 'Run the conformance tests', link: '/how-to/run-the-conformance-tests' },
         ],

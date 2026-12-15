@@ -37,7 +37,6 @@ using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Registration;
 using Authora.Core.Application.Users.SetPassword;
-using Authora.Core.Application.Webhooks;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure;
 using Authora.Infrastructure.Cleanup;
@@ -125,7 +124,6 @@ builder.Services.AddSingleton<ITotpSecretProtector, DataProtectionTotpSecretProt
 
 // So are the Client Secrets of external identity providers, and the cookie of a sign-in through one.
 builder.Services.AddSingleton<IProviderSecretProtector, DataProtectionProviderSecretProtector>();
-builder.Services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
 builder.Services.AddSingleton<ExternalSignInCookie>();
 builder.Services.AddSingleton<ExternalLinkCookie>();
 
@@ -169,9 +167,6 @@ builder.Services.AddOptions<OidcOptions>()
     .ValidateOnStart();
 builder.Services.AddOptions<BackchannelLogoutOptions>()
     .Bind(builder.Configuration.GetSection(BackchannelLogoutOptions.SectionName))
-    .ValidateOnStart();
-builder.Services.AddOptions<WebhookOptions>()
-    .Bind(builder.Configuration.GetSection(WebhookOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<SignInOptions>()
     .Bind(builder.Configuration.GetSection(SignInOptions.SectionName))

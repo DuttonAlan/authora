@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Upgrading
+
+- **The migration `RemoveWebhooks` deletes all webhooks, their signing secrets and their delivery history.** Events that were not delivered yet are no longer sent. If you need the list of endpoints, save it from `GET /api/webhooks` before you upgrade.
+- **Stop all instances before you apply the migration** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
+- The Permissions `webhooks.read` and `webhooks.manage` are removed from all Roles. Other Permissions of these Roles stay.
+- Remove the settings under `Authora:Webhooks`; they no longer have an effect.
+
+### Removed
+
+- Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`. Audit events `webhook.*` of earlier versions can still be searched, exported and verified.
+
 ## [0.7.0] - 2026-12-15
 
 ### Upgrading
@@ -68,7 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Automatic generation and rotation of signing keys ([#59](https://github.com/DuttonAlan/Authora/issues/59)). See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md).
-- Audit log export with offline verification, and webhooks for audit events ([#61](https://github.com/DuttonAlan/Authora/issues/61)). See [Stream audit events](docs/how-to/stream-audit-events.md).
+- Audit log export with offline verification, and webhooks for audit events ([#61](https://github.com/DuttonAlan/Authora/issues/61)). See [Stream audit events](https://github.com/DuttonAlan/Authora/blob/v0.7.0/docs/how-to/stream-audit-events.md).
 - Metrics and traces through OpenTelemetry, off by default ([#60](https://github.com/DuttonAlan/Authora/issues/60)). See [Monitor Authora](docs/how-to/monitor-authora.md).
 - Running several instances behind a load balancer ([#62](https://github.com/DuttonAlan/Authora/issues/62)). See [Run several instances](docs/how-to/run-several-instances.md).
 - A sign-in policy: password, code by email, passkey alone, or several of them. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).

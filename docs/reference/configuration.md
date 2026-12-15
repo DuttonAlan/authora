@@ -249,23 +249,6 @@ A background service deletes expired data.
 | `Authora:Audit:SealInterval` | `00:00:05` | 1 second to 5 minutes | How often new audit events are sealed into the hash chain. |
 | `Authora:Audit:BatchSize` | `1000` | 1 to 10000 | Events sealed or verified per batch. |
 
-## Webhooks
-
-Settings of the webhooks that send audit events to your systems, see [Stream audit events](../how-to/stream-audit-events.md). A webhook is configured in the admin interface or the admin API, not here.
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:Webhooks:AllowHttp` | `false` | | Allows `http://` endpoints. For development only: outside `Development`, Authora refuses to start with it on. |
-| `Authora:Webhooks:AllowPrivateNetworks` | `false` | | Allows endpoints in loopback, private, link-local and other non-public addresses, e.g. a SIEM in your own network. Off, such addresses are refused when a webhook is created and when they are called. |
-| `Authora:Webhooks:Timeout` | `00:00:05` | 1 to 30 seconds | How long one delivery may take. A slower endpoint counts as failed. |
-| `Authora:Webhooks:MaxAttempts` | `10` | 1 to 50 | Attempts per delivery before it is given up. |
-| `Authora:Webhooks:MaxAge` | `1.00:00:00` | 1 minute to 7 days | An event is attempted only within this time after it was recorded; afterwards it is given up, even with attempts left. |
-| `Authora:Webhooks:PollInterval` | `00:00:05` | 1 second to 5 minutes | How often each instance queues the new events and sends the due deliveries. |
-| `Authora:Webhooks:BatchSize` | `20` | 1 to 100 | Events or deliveries handled per batch. |
-| `Authora:Webhooks:MaxConsecutiveFailures` | `50` | 1 to 1000 | Deliveries given up in a row before the webhook is disabled. A delivery that succeeds starts the count again. |
-
-The retry delays start at 10 seconds, double with every failure and are capped at one hour. A delivery holds its claim for the timeout plus one minute, so another instance takes it over if the first one stops.
-
 ## Metrics and traces
 
 | Setting | Default | Limits | Description |

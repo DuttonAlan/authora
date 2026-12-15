@@ -52,16 +52,6 @@ using Authora.Core.Application.UserAttributes.Get;
 using Authora.Core.Application.UserAttributes.GetAll;
 using Authora.Core.Application.UserAttributes.Update;
 using Authora.Core.Application.Users.RecoverAdministrator;
-using Authora.Core.Application.Webhooks;
-using Authora.Core.Application.Webhooks.Create;
-using Authora.Core.Application.Webhooks.Delete;
-using Authora.Core.Application.Webhooks.Deliveries;
-using Authora.Core.Application.Webhooks.Get;
-using Authora.Core.Application.Webhooks.List;
-using Authora.Core.Application.Webhooks.RotateSecret;
-using Authora.Core.Application.Webhooks.SetEnabled;
-using Authora.Core.Application.Webhooks.Test;
-using Authora.Core.Application.Webhooks.Update;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Clients;
@@ -345,17 +335,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetAuditActivityService>();
         serviceCollection.AddTransient<VerifyAuditChainService>();
         serviceCollection.AddTransient<AuditExportService>();
-
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<WebhookOptions>, WebhookOptionsValidator>());
-        serviceCollection.AddTransient<CreateWebhookService>();
-        serviceCollection.AddTransient<UpdateWebhookService>();
-        serviceCollection.AddTransient<SetWebhookEnabledService>();
-        serviceCollection.AddTransient<RotateWebhookSecretService>();
-        serviceCollection.AddTransient<DeleteWebhookService>();
-        serviceCollection.AddTransient<ListWebhooksService>();
-        serviceCollection.AddTransient<GetWebhookService>();
-        serviceCollection.AddTransient<GetWebhookDeliveriesService>();
-        serviceCollection.AddTransient<TestWebhookService>();
 
         serviceCollection.AddTransient<GetAdminUiSettingsService>();
 

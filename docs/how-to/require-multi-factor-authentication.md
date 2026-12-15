@@ -120,7 +120,7 @@ With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll r
 
 The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes (`Authora:PasswordReset:LinkLifetime`), and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
 
-It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`, which a [webhook](stream-audit-events.md) can report. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: give a second person the `admin` Role.
+It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: give a second person the `admin` Role.
 
 ## Watch for warning signs
 

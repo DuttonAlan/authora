@@ -23,7 +23,6 @@ import * as signInPolicy from './views/sign-in-policy.js';
 import * as signingKeys from './views/signing-keys.js';
 import * as userAttributes from './views/user-attributes.js';
 import * as users from './views/users.js';
-import * as webhooks from './views/webhooks.js';
 
 const id = '([0-9a-fA-F-]{36})';
 
@@ -50,9 +49,7 @@ const routes = [
     { pattern: /^\/emails\/([a-z-]+)(?:\/([A-Za-z-]+))?$/, view: emails.detail, permission: 'email-templates.read' },
     { pattern: /^\/sign-in-policy$/, view: signInPolicy.show, permission: 'sign-in-policy.read' },
     { pattern: /^\/registration$/, view: registration.show, permission: 'registration.read' },
-    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' },
-    { pattern: /^\/webhooks$/, view: webhooks.list, permission: 'webhooks.read' },
-    { pattern: new RegExp(`^/webhooks/${id}$`), view: webhooks.detail, permission: 'webhooks.read' }
+    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
 ];
 
 // Two levels at most: a group heading and its pages.
@@ -84,8 +81,7 @@ const navigation = [
             { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
             { path: '/user-attributes', label: 'User attributes', icon: 'users', permission: 'user-attributes.read' },
             { path: '/emails', label: 'Emails', icon: 'mail', permission: 'email-templates.read' },
-            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' },
-            { path: '/webhooks', label: 'Webhooks', icon: 'webhook', permission: 'webhooks.read' }
+            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
         ]
     }
 ];
