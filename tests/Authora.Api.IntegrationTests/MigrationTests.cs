@@ -14,6 +14,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.Persistence;
 
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -62,7 +63,6 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         var policy = await context.RegistrationPolicies.AsNoTracking().SingleAsync(Cancellation);
         Assert.False(policy.AllowAccountDeletion);
         Assert.False(policy.Enabled);
-        Assert.False(policy.RequireApproval);
     }
 
     [Fact]
@@ -71,8 +71,7 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         await using var context = await CreateDatabaseAsync("authora_saved");
         await context.GetService<IMigrator>().MigrateAsync("ConsentAttributes", Cancellation);
         await AddUserAsync(context);
-        context.Add(RegistrationPolicy.CreateDefault());
-        await context.SaveChangesAsync(Cancellation);
+        await AddRegistrationPolicyAsync(context, enabled: false, requireApproval: false);
 
         await context.Database.MigrateAsync(Cancellation);
 
@@ -176,6 +175,57 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             .SingleAsync(Cancellation));
     }
 
+    [Fact]
+    public async Task RemovedRegistrationApproval_DeactivatesWaitingUsers_TurnsRegistrationOff_AndItsAuditEventsStillVerify()
+    {
+        await using var context = await CreateDatabaseAsync("authora_registration_approval");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+
+        // Every state of version 0.7.0; 4 is waiting for approval.
+        for (var state = 0; state <= 4; state++)
+        {
+            await AddUserAsync(context, $"state{state}@example.com", state);
+        }
+
+        await AddRegistrationPolicyAsync(context, enabled: true, requireApproval: true);
+
+        var userId = Guid.NewGuid().ToString();
+        var occurredAt = DateTime.UtcNow.AddMinutes(-5);
+        var first = AuditEvent.Create("user.registered", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "user", userId, "Waiting for approval, with a password");
+        var second = AuditEvent.Create("user.approved", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "user", userId, null);
+        var head = await SealAsync(context, first, second);
+
+        await context.Database.MigrateAsync(Cancellation);
+
+        var states = await context.Users.AsNoTracking().ToDictionaryAsync(user => user.Email, user => user.State, Cancellation);
+        Assert.Equal(UserState.Active, states["state0@example.com"]);
+        Assert.Equal(UserState.Inactive, states["state1@example.com"]);
+        Assert.Equal(UserState.Deactivated, states["state2@example.com"]);
+        Assert.Equal(UserState.Deleted, states["state3@example.com"]);
+        Assert.Equal(UserState.Deactivated, states["state4@example.com"]);
+
+        // Otherwise registration would let in everyone who was held back before.
+        var policy = await context.RegistrationPolicies.AsNoTracking().SingleAsync(Cancellation);
+        Assert.False(policy.Enabled);
+        Assert.True(policy.AllowAccountDeletion);
+
+        await using var upgraded = StartUpgraded(context);
+        await using var scope = upgraded.Services.CreateAsyncScope();
+        await AssertEventsStillVerifyAsync(scope.ServiceProvider, "user", head, first, second);
+    }
+
+    [Fact]
+    public async Task RemovedRegistrationApproval_KeepsRegistrationOn_WhenApprovalWasNotRequired()
+    {
+        await using var context = await CreateDatabaseAsync("authora_registration_open");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+        await AddRegistrationPolicyAsync(context, enabled: true, requireApproval: false);
+
+        await context.Database.MigrateAsync(Cancellation);
+
+        Assert.True((await context.RegistrationPolicies.AsNoTracking().SingleAsync(Cancellation)).Enabled);
+    }
+
     /// <summary>
     ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables and
     ///     Permissions are gone, while the events can still be searched, exported and verified.
@@ -194,21 +244,13 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         AuditEvent first,
         AuditEvent second)
     {
-        context.AddRange(first, second);
-        await context.SaveChangesAsync(Cancellation);
-
-        var sealer = new AuditChainSealer(context, Options.Create(new AuditChainOptions()), TimeProvider.System, NullLogger<AuditChainSealer>.Instance);
-        Assert.Equal(2, await sealer.SealAsync(Cancellation));
-
-        var head = await context.AuditChainLinks.AsNoTracking().OrderByDescending(link => link.Sequence).FirstAsync(Cancellation);
+        var head = await SealAsync(context, first, second);
 
         await context.Database.MigrateAsync(Cancellation);
 
         // Starts Authora on the upgraded database, which seeds the Permissions.
-        await using var upgraded = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:Database", context.Database.GetConnectionString()));
+        await using var upgraded = StartUpgraded(context);
         await using var scope = upgraded.Services.CreateAsyncScope();
-        var services = scope.ServiceProvider;
 
         Assert.False(await context.Permissions.AnyAsync(permission => permission.Name.StartsWith(permissionPrefix), Cancellation));
 
@@ -220,6 +262,32 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_name LIKE {tablePattern}")
             .SingleAsync(Cancellation));
 
+        await AssertEventsStillVerifyAsync(scope.ServiceProvider, area, head, first, second);
+    }
+
+    private WebApplicationFactory<Program> StartUpgraded(AuthoraContext context)
+        => factory.WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Database", context.Database.GetConnectionString()));
+
+    // Saves and seals the two events, and returns the end of the hash chain.
+    private static async Task<AuditChainLink> SealAsync(AuthoraContext context, AuditEvent first, AuditEvent second)
+    {
+        context.AddRange(first, second);
+        await context.SaveChangesAsync(Cancellation);
+
+        var sealer = new AuditChainSealer(context, Options.Create(new AuditChainOptions()), TimeProvider.System, NullLogger<AuditChainSealer>.Instance);
+        Assert.Equal(2, await sealer.SealAsync(Cancellation));
+
+        return await context.AuditChainLinks.AsNoTracking().OrderByDescending(link => link.Sequence).FirstAsync(Cancellation);
+    }
+
+    // Checks that the two events can still be searched, exported and verified.
+    private static async Task AssertEventsStillVerifyAsync(
+        IServiceProvider services,
+        string area,
+        AuditChainLink head,
+        AuditEvent first,
+        AuditEvent second)
+    {
         var byArea = await services.GetRequiredService<SearchAuditEventsService>()
             .ExecuteAsync(new AuditEventFilter(Type: area), new PageRequest(1, 50), Cancellation);
         Assert.Equal([second.Type, first.Type], byArea.Items.Select(auditEvent => auditEvent.Type));
@@ -272,12 +340,23 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
     }
 
     // With SQL, because the entity has columns that the older schema lacks.
-    private static async Task AddUserAsync(AuthoraContext context)
+    private static async Task AddUserAsync(AuthoraContext context, string email = "ada@example.com", int state = 1)
     {
-        await context.Database.ExecuteSqlRawAsync(
-            """
+        await context.Database.ExecuteSqlAsync(
+            $"""
             INSERT INTO identity.users ("Id", "Email", "NormalizedEmail", "FirstName", "LastName", "FailedLoginCount", "SecurityStamp", "State", "CreatedAt")
-            VALUES (gen_random_uuid(), 'ada@example.com', 'ADA@EXAMPLE.COM', 'Ada', 'Lovelace', 0, gen_random_uuid(), 1, now());
+            VALUES (gen_random_uuid(), {email}, {email.ToUpperInvariant()}, 'Ada', 'Lovelace', 0, gen_random_uuid(), {state}, now());
+            """,
+            Cancellation);
+    }
+
+    // With SQL, because the older schema has a column that the entity no longer has.
+    private static async Task AddRegistrationPolicyAsync(AuthoraContext context, bool enabled, bool requireApproval)
+    {
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO identity.registration_policy ("Id", "Enabled", "RequireApproval", "AllowAccountDeletion", "CreatedAt")
+            VALUES ({RegistrationPolicy.SingletonId}, {enabled}, {requireApproval}, true, now());
             """,
             Cancellation);
     }

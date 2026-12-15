@@ -276,13 +276,13 @@ public static class PermissionNames
     public static class Registration
     {
         /// <summary>
-        ///     Read whether self-registration is on and whether new accounts wait for approval.
+        ///     Read whether self-registration is on and whether Users can delete their own account.
         /// </summary>
         public const string Read = "registration.read";
 
         /// <summary>
-        ///     Turn self-registration on or off and decide whether new accounts wait for approval. Turning it on lets
-        ///     anyone create an account, so only an administrator can grant this Permission.
+        ///     Turn self-registration on or off and decide whether Users can delete their own account. Turning it on
+        ///     lets anyone create an account, so only an administrator can grant this Permission.
         /// </summary>
         public const string Update = "registration.update";
     }

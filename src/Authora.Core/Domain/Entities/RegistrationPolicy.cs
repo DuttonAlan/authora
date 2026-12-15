@@ -35,11 +35,6 @@ public sealed class RegistrationPolicy
     public bool Enabled { get; private set; }
 
     /// <summary>
-    ///     Whether a new account cannot sign in until an administrator approves it. Defaults to off.
-    /// </summary>
-    public bool RequireApproval { get; private set; }
-
-    /// <summary>
     ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. Defaults to on
     ///     for a new installation; the upgrade of an installation that has Users saves a policy with it off. Applies to
     ///     every User, also those an administrator created; administrators can delete Users either way.
@@ -66,12 +61,10 @@ public sealed class RegistrationPolicy
     ///     Replaces all settings.
     /// </summary>
     /// <param name="enabled">See <see cref="Enabled"/>.</param>
-    /// <param name="requireApproval">See <see cref="RequireApproval"/>.</param>
     /// <param name="allowAccountDeletion">See <see cref="AllowAccountDeletion"/>.</param>
-    public void Update(bool enabled, bool requireApproval, bool allowAccountDeletion)
+    public void Update(bool enabled, bool allowAccountDeletion)
     {
         Enabled = enabled;
-        RequireApproval = requireApproval;
         AllowAccountDeletion = allowAccountDeletion;
     }
 
@@ -81,7 +74,7 @@ public sealed class RegistrationPolicy
     /// <returns>The settings as text.</returns>
     public string Describe()
     {
-        return $"Registration {OnOff(Enabled)}, approval by an administrator {OnOff(RequireApproval)}, account deletion by Users {OnOff(AllowAccountDeletion)}";
+        return $"Registration {OnOff(Enabled)}, account deletion by Users {OnOff(AllowAccountDeletion)}";
     }
 
     private static string OnOff(bool value) => value ? "on" : "off";

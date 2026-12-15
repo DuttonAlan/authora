@@ -22,7 +22,7 @@ public sealed class GetRegistrationPolicyService(IRegistrationPolicyRepository p
     {
         var policy = await policyRepository.GetCurrent(cancellationToken);
 
-        return new RegistrationPolicyResponse(policy.Enabled, policy.RequireApproval, policy.AllowAccountDeletion, emailSender.IsEnabled, policy.ModifiedAt);
+        return new RegistrationPolicyResponse(policy.Enabled, policy.AllowAccountDeletion, emailSender.IsEnabled, policy.ModifiedAt);
     }
 }
 
@@ -30,11 +30,10 @@ public sealed class GetRegistrationPolicyService(IRegistrationPolicyRepository p
 ///     Represents whether people can create their own account, and whether Users can delete it.
 /// </summary>
 /// <param name="Enabled" example="false">Whether people can create their own account on the sign-in pages.</param>
-/// <param name="RequireApproval" example="false">Whether a new account cannot sign in until an administrator approves it.</param>
 /// <param name="AllowAccountDeletion" example="true">Whether signed-in Users can delete their own account at /account/delete.</param>
 /// <param name="EmailEnabled" example="true">Whether email delivery is configured, which registration needs. Without it, registration is not offered, even when enabled.</param>
 /// <param name="ModifiedAt">When the policy was last changed, in UTC, or null.</param>
-public sealed record RegistrationPolicyResponse(bool Enabled, bool RequireApproval, bool AllowAccountDeletion, bool EmailEnabled, DateTime? ModifiedAt)
+public sealed record RegistrationPolicyResponse(bool Enabled, bool AllowAccountDeletion, bool EmailEnabled, DateTime? ModifiedAt)
 {
     /// <summary>
     ///     Whether the sign-in pages offer registration now: it is enabled and emails can be sent.

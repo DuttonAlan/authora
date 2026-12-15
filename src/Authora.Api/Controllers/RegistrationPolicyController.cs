@@ -48,14 +48,14 @@ public sealed class RegistrationPolicyController(
     }
 
     /// <summary>
-    ///     Change whether people can create their own account. Both settings are replaced. It applies at once; links
-    ///     sent earlier stop working while registration is off.
+    ///     Change whether people can create their own account. <c>allowAccountDeletion</c> keeps its value when it
+    ///     is left out. It applies at once; links sent earlier stop working while registration is off.
     /// </summary>
     /// <param name="request">The new policy.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>No content.</returns>
     /// <response code="204">The policy was changed.</response>
-    /// <response code="400">A setting is missing, or registration is to be turned on without email delivery.</response>
+    /// <response code="400"><c>enabled</c> is missing, or registration is to be turned on without email delivery.</response>
     /// <response code="500">An unexpected error occurred.</response>
     [HttpPut]
     [Consumes("application/json")]

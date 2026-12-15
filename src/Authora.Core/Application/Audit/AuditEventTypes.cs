@@ -288,15 +288,9 @@ public static class AuditEventTypes
 
         /// <summary>
         ///     A person created their own account through self-registration, after confirming their Email with the link
-        ///     sent to it. The actor is the new User. The Details say whether the account waits for approval by an
-        ///     administrator and whether a password was set.
+        ///     sent to it. The actor is the new User. The Details say whether a password was set.
         /// </summary>
         public const string Registered = "user.registered";
-
-        /// <summary>
-        ///     An administrator approved a self-registered User who waited for it; the User can sign in now.
-        /// </summary>
-        public const string Approved = "user.approved";
 
         /// <summary>The Email or Name of a User was changed.</summary>
         public const string Updated = "user.updated";

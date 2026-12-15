@@ -214,7 +214,7 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
             var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
             var policy = await context.RegistrationPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
-            policy.Update(enabled: true, requireApproval: false, policy.AllowAccountDeletion);
+            policy.Update(enabled: true, policy.AllowAccountDeletion);
 
             token = scope.ServiceProvider.GetRequiredService<ISecretGenerator>().Generate();
             var hash = scope.ServiceProvider.GetRequiredService<ISecretHasher>().Hash(token);

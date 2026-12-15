@@ -254,7 +254,6 @@ public sealed class EmailRenderingTests
             EmailType.SignInCode => EmailContents.SignInCode(user, "123456", validFor),
             EmailType.Registration => EmailContents.Registration(registration, Link, validFor),
             EmailType.AlreadyRegistered => EmailContents.AlreadyRegistered(user, Link, new Uri("https://auth.example.com/account/forgot-password")),
-            EmailType.AccountApproved => EmailContents.AccountApproved(user, Link),
             EmailType.AccountDeleted => EmailContents.AccountDeleted(user, now),
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };

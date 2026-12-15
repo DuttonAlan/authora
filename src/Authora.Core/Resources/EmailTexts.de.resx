@@ -147,18 +147,6 @@ Falls Sie Ihr Passwort vergessen haben, können Sie unter {{passwordResetLink}} 
   <data name="already-registered.Outro" xml:space="preserve">
     <value>Falls Sie kein Konto angefordert haben, können Sie diese E-Mail ignorieren. Es wurde nichts geändert.</value>
   </data>
-  <data name="account-approved.Subject" xml:space="preserve">
-    <value>Ihr Konto wurde freigeschaltet</value>
-  </data>
-  <data name="account-approved.Intro" xml:space="preserve">
-    <value>Ihr Konto {{user.email}} bei {{issuer}} wurde von der Administration freigeschaltet. Sie können sich jetzt anmelden:</value>
-  </data>
-  <data name="account-approved.ButtonText" xml:space="preserve">
-    <value>Anmelden</value>
-  </data>
-  <data name="account-approved.Outro" xml:space="preserve">
-    <value>Falls Sie kein Konto erstellt haben, wenden Sie sich bitte an die Administration.</value>
-  </data>
   <data name="account-deleted.Subject" xml:space="preserve">
     <value>Ihr Konto wurde gelöscht</value>
   </data>

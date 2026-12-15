@@ -92,7 +92,6 @@ public static class EmailCatalog
         new(EmailType.Registration, "registration", AuthoraMetrics.EmailPurposes.Registration, EmailAction.Link, GreetsByName: false),
 
         new(EmailType.AlreadyRegistered, "already-registered", AuthoraMetrics.EmailPurposes.AlreadyRegistered, EmailAction.Link),
-        new(EmailType.AccountApproved, "account-approved", AuthoraMetrics.EmailPurposes.AccountApproved, EmailAction.Link),
         new(EmailType.AccountDeleted, "account-deleted", AuthoraMetrics.EmailPurposes.AccountDeleted, EmailAction.None)
     }.ToDictionary(definition => definition.Type);
 

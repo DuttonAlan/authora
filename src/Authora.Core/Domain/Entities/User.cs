@@ -180,7 +180,7 @@ public sealed class User
     /// </summary>
     /// <remarks>
     ///     A self-registered User is never invited: they chose how to sign in themselves, also when they have no password
-    ///     and have not signed in yet because they waited for approval.
+    ///     and have not signed in yet, e.g. because they did not finish a second step.
     /// </remarks>
     public bool IsInvitationPending => PasswordHash is null && LastLoginAt is null && !IsSelfRegistered && State != UserState.Deleted;
 
@@ -489,45 +489,10 @@ public sealed class User
     /// <summary>
     ///     Makes the User <see cref="UserState.Active"/>, so the User can sign in again.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final, or waits for approval, see <see cref="Approve"/>.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final.</exception>
     public void Activate()
     {
         EnsureNotDeleted();
-
-        // Services check this first and return 409, so an approval is always recorded as one.
-        if (State == UserState.PendingApproval)
-        {
-            throw new InvalidOperationException("A User who waits for approval is approved, not activated.");
-        }
-
-        State = UserState.Active;
-    }
-
-    /// <summary>
-    ///     Makes a newly self-registered User <see cref="UserState.PendingApproval"/>, so they cannot sign in until an
-    ///     administrator approves the account with <see cref="Approve"/>.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when the User did not register themselves, signed in already or is not active.</exception>
-    public void RequireApproval()
-    {
-        if (!IsSelfRegistered || State != UserState.Active || LastLoginAt is not null)
-        {
-            throw new InvalidOperationException("Only a new User can wait for approval.");
-        }
-
-        State = UserState.PendingApproval;
-    }
-
-    /// <summary>
-    ///     Approves a self-registered User who waits for it: makes them <see cref="UserState.Active"/>, so they can sign in.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when the User does not wait for approval. Services check this first.</exception>
-    public void Approve()
-    {
-        if (State != UserState.PendingApproval)
-        {
-            throw new InvalidOperationException("The User does not wait for approval.");
-        }
 
         State = UserState.Active;
     }
@@ -539,17 +504,10 @@ public sealed class User
     /// <remarks>
     ///     Does not check whether the User is the last administrator. Callers must check this first.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final, or waits for approval.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final.</exception>
     public void Deactivate()
     {
         EnsureNotDeleted();
-
-        // Services check this first and return 409. Otherwise deactivating and activating would let the User in
-        // without an approval.
-        if (State == UserState.PendingApproval)
-        {
-            throw new InvalidOperationException("A User who waits for approval is approved or deleted, not deactivated.");
-        }
 
         State = UserState.Deactivated;
         RotateSecurityStamp();

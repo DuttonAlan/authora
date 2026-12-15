@@ -28,11 +28,5 @@ public enum UserState
     /// <summary>
     ///     The User was deleted and cannot sign in. The record is only kept for history.
     /// </summary>
-    Deleted = 3,
-
-    /// <summary>
-    ///     The User registered themselves while registration requires approval, and cannot sign in until an
-    ///     administrator approves the account. Unlike <see cref="Deactivated"/>, the User never had access.
-    /// </summary>
-    PendingApproval = 4
+    Deleted = 3
 }

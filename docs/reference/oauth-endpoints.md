@@ -384,11 +384,10 @@ While self-registration is on (see [Allow self-registration](../how-to/allow-sel
 - The email with the link does not contain the entered name, neither in the text nor as the recipient, because anyone can enter any name for an address that is not theirs. Names must not contain control characters such as line breaks.
 - At most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5).
 - The link works for `Authora:Registration:LinkLifetime` (24 hours) and only once. Opening it does not use it up, so mail scanners that follow links do not create the account; the form does. Several links for one address can exist; the first one used creates the User and the others stop working. If an account with the address was created meanwhile, nothing is created.
-- The email is written in the language of the registration page, and the new User keeps that language as their own (`locale`), so later emails, e.g. the approval, use it too. The notice to an address that has an account uses the language its User chose, otherwise the one of the page.
+- The email is written in the language of the registration page, and the new User keeps that language as their own (`locale`), so later emails use it too. The notice to an address that has an account uses the language its User chose, otherwise the one of the page.
 - With passwords on in the [sign-in policy](admin-api.md#sign-in-policy), the person chooses one (the usual policy: 12 to 128 characters, not a common one; an invalid one does not use up the link). With passwords off, they confirm without one and sign in later with a code by email or a passkey.
-- The Email of the new User is verified. Without approval, they are signed in like after a code by email: a second factor is asked for or set up as the sign-in policy requires, then the browser continues to the stored `returnUrl` (e.g. the authorization request it came from) or to `/account`.
-- With approval, the User is created in the state `PendingApproval` and nobody is signed in. Every way to sign in refuses them like a deactivated User, with the same message. An administrator approves them (`POST /api/users/{id}/approve`), which sends them an email, or deletes them.
-- Recorded as audit events `user.registered` and `user.approved`. Requests and their emails are only logged (29002 – 29004).
+- The Email of the new User is verified. They are signed in like after a code by email: a second factor is asked for or set up as the sign-in policy requires, then the browser continues to the stored `returnUrl` (e.g. the authorization request it came from) or to `/account`.
+- Recorded as audit event `user.registered`. Requests and their emails are only logged (29002 – 29004).
 
 ## Profile and email change
 

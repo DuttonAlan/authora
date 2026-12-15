@@ -1256,9 +1256,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("RequireApproval")
-                        .HasColumnType("boolean");
-
                     b.HasKey("Id");
 
                     b.ToTable("registration_policy", "identity", t =>

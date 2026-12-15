@@ -22,11 +22,6 @@ public enum ConfirmRegistrationStatus
     AlreadyRegistered,
 
     /// <summary>
-    ///     The User was created and waits for approval by an administrator. Nobody is signed in.
-    /// </summary>
-    PendingApproval,
-
-    /// <summary>
     ///     The User was created, and the sign-in continues, see <see cref="ConfirmRegistrationResult.SignIn"/>.
     /// </summary>
     Created

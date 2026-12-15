@@ -49,7 +49,7 @@ public sealed class UpdateRegistrationPolicyService(
         var policy = await policyRepository.GetForUpdate(cancellationToken);
         var before = policy.Describe();
 
-        policy.Update(enabled, request.RequireApproval == true, request.AllowAccountDeletion ?? policy.AllowAccountDeletion);
+        policy.Update(enabled, request.AllowAccountDeletion ?? policy.AllowAccountDeletion);
 
         var after = policy.Describe();
 

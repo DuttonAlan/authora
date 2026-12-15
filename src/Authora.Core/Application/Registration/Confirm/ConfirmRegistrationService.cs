@@ -17,14 +17,13 @@ namespace Authora.Core.Application.Registration.Confirm;
 
 /// <summary>
 ///     The Service for a person who opened the link of their self-registration: creates the User, with a password if
-///     the sign-in policy uses passwords, and signs them in, or leaves the User waiting for approval.
+///     the sign-in policy uses passwords, and signs them in.
 /// </summary>
 /// <remarks>
 ///     The link only ever went to the address, so using it verifies the Email. Creating the User holds a lock on the
 ///     address, so two links for the same address create one User at most; the first one used removes the others.
 /// </remarks>
 /// <param name="requestRepository">The repository of the registrations.</param>
-/// <param name="registrationPolicyRepository">Tells whether new accounts wait for approval.</param>
 /// <param name="signInPolicyRepository">Tells whether Users sign in with a password.</param>
 /// <param name="userRepository">Creates the User.</param>
 /// <param name="passwordHasher">The hasher for the password.</param>
@@ -37,7 +36,6 @@ namespace Authora.Core.Application.Registration.Confirm;
 /// <param name="logger">The Logger to record the registration.</param>
 public sealed class ConfirmRegistrationService(
     IPendingRegistrationRepository requestRepository,
-    IRegistrationPolicyRepository registrationPolicyRepository,
     ISignInPolicyRepository signInPolicyRepository,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
@@ -110,7 +108,6 @@ public sealed class ConfirmRegistrationService(
 
         // Hashed before the lock is taken, so others for the same address do not wait for it.
         var passwordHash = withPassword ? passwordHasher.Hash(password!) : null;
-        var requireApproval = (await registrationPolicyRepository.GetCurrent(cancellationToken)).RequireApproval;
 
         await using var transaction = await requestRepository.BeginForEmailAsync(pending.NormalizedEmail, cancellationToken);
 
@@ -137,17 +134,12 @@ public sealed class ConfirmRegistrationService(
 
         var user = User.Register(request.Email, request.FirstName, request.LastName, passwordHash);
 
-        // The language of the registration page, so later emails, e.g. the approval, are written in it too.
+        // The language of the registration page, so later emails are written in it too.
         user.SetLocale(request.Locale);
 
         user.MarkEmailVerified(now);
 
-        if (requireApproval)
-        {
-            user.RequireApproval();
-        }
-
-        var details = (requireApproval ? "Waiting for approval" : "Active") + (passwordHash is null ? ", without a password" : ", with a password");
+        var details = passwordHash is null ? "Without a password" : "With a password";
 
         // The new User acts on their own behalf.
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Registered, user.Id, details) with
@@ -158,19 +150,11 @@ public sealed class ConfirmRegistrationService(
         await requestRepository.DeleteRequestsForEmail(request.NormalizedEmail, cancellationToken);
         await userRepository.CreateUser(user, cancellationToken);
 
-        if (requireApproval)
-        {
-            await transaction.CommitAsync(cancellationToken);
-            logger.UserRegistered(user.Id, pendingApproval: true);
-
-            return new ConfirmRegistrationResult(ConfirmRegistrationStatus.PendingApproval);
-        }
-
         // The link proved the mailbox like a code sent by email. A second step or its setup follows as for any sign-in.
         var signIn = await completer.CompleteAsync(user, [AuthenticationMethods.EmailCode], "registration link", cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-        logger.UserRegistered(user.Id, pendingApproval: false);
+        logger.UserRegistered(user.Id);
 
         return new ConfirmRegistrationResult(ConfirmRegistrationStatus.Created, signIn, request.ReturnUrl);
     }

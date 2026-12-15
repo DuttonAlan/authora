@@ -70,9 +70,6 @@
   <data name="Allowed on {0}" xml:space="preserve">
     <value>Erlaubt am {0}</value>
   </data>
-  <data name="Almost done" xml:space="preserve">
-    <value>Fast geschafft</value>
-  </data>
   <data name="Already have an account?" xml:space="preserve">
     <value>Sie haben bereits ein Konto?</value>
   </data>
@@ -1026,9 +1023,6 @@
   </data>
   <data name="Your account was changed at the same time. Please try again." xml:space="preserve">
     <value>Ihr Konto wurde zwischenzeitlich geändert. Bitte versuchen Sie es erneut.</value>
-  </data>
-  <data name="Your account was created and is waiting for approval by an administrator. We will email you once you can sign in." xml:space="preserve">
-    <value>Ihr Konto wurde erstellt und wartet auf die Freigabe durch die Administration. Sobald Sie sich anmelden können, erhalten Sie eine E-Mail.</value>
   </data>
   <data name="Your current password confirms that it is you." xml:space="preserve">
     <value>Mit Ihrem aktuellen Passwort bestätigen Sie Ihre Identität.</value>
