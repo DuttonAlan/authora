@@ -14,7 +14,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 5001 – 5041 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035), setup links used without a password (5036), other devices signed out by the User at `/account/security` (5037: one Session, 5038: all other Sessions), a User who deleted their account at `/account/delete` (5039; 5040, a warning: the notice email was not queued because the queue was full) and a User who downloaded their data at `/account/data` (5041) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
+| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
 | 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -32,7 +32,6 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
 | 25001 – 25006, 25011 – 25016 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
-| 27001 – 27007, 27101, 27103 – 27106 | Webhooks: changes and test events through the admin API, and the deliveries, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
 | 29001 – 29009 | Self-registration: the policy, registrations and their emails, new accounts and approvals, see below |
 
@@ -326,25 +325,6 @@ See [Metrics and traces](telemetry.md).
 |---|---|---|---|
 | 26001 | Warning | The value of the gauge … could not be read from the database | `authora.sessions.active` or `authora.audit.unsealed_events`, e.g. while the database is unavailable. The gauge reports nothing until a later read succeeds. Only when metrics are exported. |
 
-## Webhooks
-
-See [Stream audit events](../how-to/stream-audit-events.md). The log never contains the URL, the secret or the body of a message, only the Ids and the result. Event Id 27102 is not used.
-
-| Event Id | Level | Message (shortened) | Meaning |
-|---|---|---|---|
-| 27001 | Information | Webhook … created. | `POST /api/webhooks`. Audited as `webhook.created`. |
-| 27002 | Information | Webhook … updated. | `PUT /api/webhooks/{id}`. |
-| 27003 | Information | Webhook … enabled. | `POST /api/webhooks/{id}/enable`. |
-| 27004 | Information | Webhook … disabled: … | `POST /api/webhooks/{id}/disable` (`Manual`) or the automatic disabling, see 27106. |
-| 27005 | Information | The secret of webhook … was rotated. | `POST /api/webhooks/{id}/rotate-secret`. |
-| 27006 | Information | Webhook … deleted. | `DELETE /api/webhooks/{id}`. |
-| 27007 | Information | Test event sent to webhook …: … | `POST /api/webhooks/{id}/test`, with the result. |
-| 27101 | Error | A run of the webhook delivery failed; it is retried with the next run. | The database was unavailable or a run threw an exception. The claimed deliveries are taken over again later. |
-| 27103 | Debug | Delivered audit event … to webhook … with HTTP … | A successful delivery. |
-| 27104 | Warning | Delivery of audit event … to webhook … failed, attempt …: … Retried at …. | An attempt failed; the delivery is retried. |
-| 27105 | Warning | Delivery of audit event … to webhook … given up after … attempts: … | Authora stops trying this delivery. |
-| 27106 | Warning | Webhook … disabled by the delivery: … | The endpoint answered `410 Gone` (`Gone`), or too many deliveries were given up in a row (`TooManyFailures`). |
-
 ## Events worth alerting on
 
 | Event Id | Level | Message (shortened) | Meaning |
@@ -355,7 +335,6 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 | 16009 | Error | The authenticator secret of User … cannot be decrypted | The Data Protection key ring is missing; Users with an authenticator app cannot sign in with it. |
 | 17006 | Warning | A passkey response of User … was rejected … | The password was correct; the response was replayed, came from another site, or was signed by another key. |
 | 17007 | Warning | The signature counter of passkey … did not increase … | The authenticator may have been cloned; the sign-in was rejected. |
-| 27106 | Warning | Webhook … disabled by the delivery: … | An endpoint went away or keeps failing; its events are no longer sent until someone enables it again. |
 | 6004 | Warning | Authorization Code … was used more than once | Possible code theft; the Grant was revoked. |
 | 6005 | Warning | Refresh Token … was used more than once | Possible token theft; the Grant was revoked. |
 | 6006 | Warning | Client … presented a code or token that was issued to Client … | A Client used another Client's token. |

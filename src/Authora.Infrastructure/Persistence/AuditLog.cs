@@ -24,10 +24,7 @@ public sealed class AuditLog(
     /// <inheritdoc/>
     public void Record(AuditEntry entry)
     {
-        var auditEvent = Create(entry);
-
-        context.AuditEvents.Add(auditEvent);
-        context.WebhookOutboxEntries.Add(ToOutbox(auditEvent));
+        context.AuditEvents.Add(Create(entry));
     }
 
     /// <inheritdoc/>
@@ -36,17 +33,8 @@ public sealed class AuditLog(
         // A DbContext of its own, so unsaved changes of the request are not saved along with the event.
         await using var ownContext = new AuthoraContext(options);
 
-        var auditEvent = Create(entry);
-
-        ownContext.AuditEvents.Add(auditEvent);
-        ownContext.WebhookOutboxEntries.Add(ToOutbox(auditEvent));
+        ownContext.AuditEvents.Add(Create(entry));
         await ownContext.SaveChangesAsync(cancellationToken);
-    }
-
-    // Written with the event, so the webhooks only ever see committed events, see WebhookOutboxEntry.
-    private static WebhookOutboxEntry ToOutbox(AuditEvent auditEvent)
-    {
-        return WebhookOutboxEntry.Create(auditEvent.Id, auditEvent.Type, auditEvent.Outcome, auditEvent.OccurredAt);
     }
 
     private AuditEvent Create(AuditEntry entry)

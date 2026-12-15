@@ -657,44 +657,6 @@ public static class AuditEventTypes
     }
 
     /// <summary>
-    ///     Webhooks that receive audit events. The Target is the webhook; the Details never contain its URL or secret.
-    ///     Deliveries themselves are not audited (they would be audited again); see the metric and the logs.
-    /// </summary>
-    public static class Webhooks
-    {
-        /// <summary>
-        ///     A webhook was created. Its secret was shown once, in the response.
-        /// </summary>
-        public const string Created = "webhook.created";
-
-        /// <summary>
-        ///     A webhook was changed: its Name, URL or filters.
-        /// </summary>
-        public const string Updated = "webhook.updated";
-
-        /// <summary>
-        ///     A webhook was enabled again.
-        /// </summary>
-        public const string Enabled = "webhook.enabled";
-
-        /// <summary>
-        ///     A webhook was disabled. The Details name the reason: <c>Manual</c>, <c>Gone</c> (the receiver answered
-        ///     410 Gone) or <c>TooManyFailures</c> (too many consecutive deliveries were given up).
-        /// </summary>
-        public const string Disabled = "webhook.disabled";
-
-        /// <summary>
-        ///     The secret of a webhook was rotated. The previous secret stays valid for 24 hours.
-        /// </summary>
-        public const string SecretRotated = "webhook.secret-rotated";
-
-        /// <summary>
-        ///     A webhook was deleted, with its pending deliveries.
-        /// </summary>
-        public const string Deleted = "webhook.deleted";
-    }
-
-    /// <summary>
     ///     The audit log itself: exports of it.
     /// </summary>
     public static class Audit

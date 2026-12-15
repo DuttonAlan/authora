@@ -233,25 +233,6 @@ The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate s
 | `POST /api/signing-keys/rotate` | `signing-keys.rotate` | Start a rotation now: creates a next key that is published at once and signs after `Authora:Oidc:AutomaticKeys:PublishLead`. Returns the new key. `409` while a next key is waiting. |
 | `POST /api/signing-keys/{id}/revoke` | `signing-keys.rotate` | Emergency: removes the key from the JWKS at once and deletes its private key. If it was the active key, the next key signs from now on, or a new key if there is none, without a lead time; tokens signed with the revoked key stop validating once Clients fetch the JWKS again. `204`; `404` for an unknown key; `409` if the key is no longer published. |
 
-## Webhooks
-
-Webhooks send audit events to an HTTPS endpoint, see [Stream audit events](../how-to/stream-audit-events.md). The signing secret is returned only by the responses that create it or rotate it.
-
-| Endpoint | Permission | Description |
-|---|---|---|
-| `GET /api/webhooks` | `webhooks.read` | List the webhooks. |
-| `POST /api/webhooks` | `webhooks.manage` | Create one, with `name`, `url`, `eventTypes` (empty for every event) and `outcome` (`Succeeded`, `Failed` or null for both). Returns the Id and the signing secret. |
-| `GET /api/webhooks/{id}` | `webhooks.read` | One webhook, without the secret. |
-| `PUT /api/webhooks/{id}` | `webhooks.manage` | Change the name, URL, event types and outcome. |
-| `POST /api/webhooks/{id}/enable` | `webhooks.manage` | Enable it and reset its count of failures in a row. Only events that occur from now on are delivered. |
-| `POST /api/webhooks/{id}/disable` | `webhooks.manage` | Disable it; the reason is `Manual`. |
-| `POST /api/webhooks/{id}/rotate-secret` | `webhooks.manage` | Create a new secret and return it. The previous one signs for 24 hours. |
-| `POST /api/webhooks/{id}/test` | `webhooks.manage` | Send a `webhook.test` event now and return whether the endpoint accepted it, with its status code or error. Not stored. |
-| `GET /api/webhooks/{id}/deliveries` | `webhooks.read` | Deliveries, newest first. Query: `page` (from 1) and `pageSize` (1 to 200, default 50). |
-| `DELETE /api/webhooks/{id}` | `webhooks.manage` | Delete the webhook and its deliveries. |
-
-Changes are recorded as `webhook.*` audit events, see [Audit events](audit-events.md#event-types).
-
 ## Audit log and health
 
 | Endpoint | Permission | Description |
@@ -281,15 +262,12 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Registration | `registration.read`, `registration.update` |
 | Email templates | `email-templates.read`, `email-templates.update` |
 | Signing keys | `signing-keys.read`, `signing-keys.rotate` |
-| Webhooks | `webhooks.read`, `webhooks.manage` |
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify`, `audit.export` |
 
 **`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Only an administrator can grant it, or assign a Role that has it. Give it only to administrators.
 
 **`identity-providers.manage` decides who can sign up.** Whoever holds it can let anyone with an account at a provider sign up. Default Groups are checked like adding a member, and only an administrator can change the Issuer of a provider through which accounts are linked, so it gives no rights its holder does not have; still give it with care.
-
-**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, or assign a Role that has it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
 
 **`sign-in-policy.update` decides how everyone signs in.** It can weaken every account, so only an administrator can grant it or assign a Role that has it.
 
@@ -305,8 +283,8 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `webhooks.manage`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `webhooks.manage`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |

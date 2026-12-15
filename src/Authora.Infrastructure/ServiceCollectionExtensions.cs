@@ -8,7 +8,6 @@ using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Users.SetPassword;
-using Authora.Core.Application.Webhooks;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.BackchannelLogout;
@@ -21,7 +20,6 @@ using Authora.Infrastructure.Persistence.Interceptors;
 using Authora.Infrastructure.Persistence.Repositories;
 using Authora.Infrastructure.Security;
 using Authora.Infrastructure.Seeding;
-using Authora.Infrastructure.Webhooks;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -178,20 +176,6 @@ public static class ServiceCollectionExtensions
             })
             .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
                 serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.AllowPrivateNetworks));
-
-        serviceCollection.AddTransient<IWebhookRepository, WebhookRepository>();
-        serviceCollection.AddTransient<WebhookFanOut>();
-        serviceCollection.AddTransient<WebhookDeliverer>();
-        serviceCollection.AddTransient<IWebhookSender, WebhookSender>();
-        serviceCollection.AddHostedService<WebhookDeliveryService>();
-        serviceCollection.AddHttpClient(WebhookSender.HttpClientName)
-            .ConfigureHttpClient((serviceProvider, http) =>
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<WebhookOptions>>().Value.Timeout)
-
-            // No redirects, and the URL is set by whoever manages webhooks, so it may not reach into Authora's network
-            // unless allowed. The same guard as for Back-Channel Logout URIs.
-            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
-                serviceProvider.GetRequiredService<IOptions<WebhookOptions>>().Value.AllowPrivateNetworks));
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<CleanupOptions>, CleanupOptionsValidator>());
         serviceCollection.AddTransient<ExpiredDataCleaner>();

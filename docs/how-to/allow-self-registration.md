@@ -66,7 +66,7 @@ curl -X POST https://auth.example.com/api/users/{id}/approve -H "Authorization: 
 ## Limits and records
 
 - Each address gets at most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per hour, and both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5). See [Configuration](../reference/configuration.md#registration).
-- Changes to the policy are recorded as `registration-policy.updated`, new accounts as `user.registered` (with the new User as actor) and approvals as `user.approved`. Webhooks receive them like other [audit events](../reference/audit-events.md).
+- Changes to the policy are recorded as `registration-policy.updated`, new accounts as `user.registered` (with the new User as actor) and approvals as `user.approved`. See [Audit events](../reference/audit-events.md).
 - Registrations themselves and their emails are not audited, because anyone can send them without signing in. They are logged as [events 29002 – 29004](../reference/log-events.md#registration).
 
 The OpenID Connect parameter `prompt=create`, with which an application opens the registration page directly, is not supported yet.

@@ -30,8 +30,8 @@ internal static class DbUpdateExceptionExtensions
     }
 
     /// <summary>
-    ///     Saves the changes, leaving out rows that another request deleted in the meantime, e.g. the deliveries of a
-    ///     webhook that was deleted while they were sent.
+    ///     Saves the changes, leaving out rows that another request deleted in the meantime, e.g. the back-channel
+    ///     logout notifications of a Client that was deleted while they were sent.
     /// </summary>
     /// <param name="context">The DbContext with the changes.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

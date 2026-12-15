@@ -15,7 +15,6 @@ using Authora.Infrastructure.BackchannelLogout;
 using Authora.Infrastructure.ExternalSignIn;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Security;
-using Authora.Infrastructure.Webhooks;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -117,12 +116,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     public FakeBackchannelLogoutHandler BackchannelLogoutHandler { get; } = new();
 
     /// <summary>
-    ///     Receives the messages the Api sends to webhook URLs. The background delivery does not run in the tests; they
-    ///     deliver with <see cref="DeliverWebhooksAsync"/>.
-    /// </summary>
-    public FakeWebhookReceiver WebhookReceiver { get; } = new();
-
-    /// <summary>
     ///     Answers the requests of the Api to external identity providers. Tests create a provider each with
     ///     <see cref="FakeOidcProviderHandler.Create"/>.
     /// </summary>
@@ -191,35 +184,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         return await scope.ServiceProvider.GetRequiredService<BackchannelLogoutDeliverer>()
             .DeliverDueAsync(now ?? DateTime.UtcNow, TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>
-    ///     Queues the audit events that are not matched yet, and sends the due deliveries to the webhooks, like the
-    ///     background delivery does, batch after batch until nothing is left.
-    /// </summary>
-    /// <param name="now">The point in time of the run, now by default.</param>
-    public async Task DeliverWebhooksAsync(DateTime? now = null)
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-
-        int handled;
-
-        do
-        {
-            await using var scope = Services.CreateAsyncScope();
-            handled = await scope.ServiceProvider.GetRequiredService<WebhookFanOut>().FanOutDueAsync(cancellationToken);
-        }
-        while (handled > 0);
-
-        int claimed;
-
-        do
-        {
-            await using var scope = Services.CreateAsyncScope();
-            // Read after the fan-out, so the deliveries it just queued are due unless a test asks for a later run.
-            claimed = await scope.ServiceProvider.GetRequiredService<WebhookDeliverer>().DeliverDueAsync(now ?? DateTime.UtcNow, cancellationToken);
-        }
-        while (claimed > 0);
     }
 
     public async ValueTask InitializeAsync()
@@ -553,13 +517,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
             services.Remove(services.Single(descriptor =>
                 descriptor.ServiceType == typeof(IHostedService)
                 && descriptor.ImplementationType == typeof(BackchannelLogoutDeliveryService)));
-            // Webhook messages go to the fake, and only when a test delivers them.
-            services.Remove(services.Single(descriptor =>
-                descriptor.ServiceType == typeof(IHostedService)
-                && descriptor.ImplementationType == typeof(WebhookDeliveryService)));
-            services.AddHttpClient(WebhookSender.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => WebhookReceiver)
-                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             services.AddHttpClient(BackchannelLogoutDeliverer.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => BackchannelLogoutHandler)
