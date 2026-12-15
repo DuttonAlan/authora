@@ -40,10 +40,6 @@ public sealed class GetUserConsentsService(
                     .OrderBy(scope => scope.Name, StringComparer.Ordinal)
                     .Select(scope => new ConsentScopeResponse(scope.Id, scope.Name, scope.DisplayName))
                     .ToList(),
-                consent.Attributes
-                    .OrderBy(attribute => attribute.Name, StringComparer.Ordinal)
-                    .Select(attribute => new ConsentAttributeResponse(attribute.Id, attribute.Name, attribute.DisplayName))
-                    .ToList(),
                 consent.CreatedAt,
                 consent.ModifiedAt))
             .ToList();

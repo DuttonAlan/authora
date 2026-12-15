@@ -16,7 +16,7 @@ namespace Authora.Core.Application.Authorization;
 ///     Enforces that nobody grants more than they hold: a caller who is not an administrator can only give out
 ///     Permissions they hold themselves, and can only act on Users whose Permissions are a subset of their own.
 ///     Only an administrator can assign the administrator Role or act on an administrator, and only an administrator
-///     can give themselves API Roles, directly or through a Group, or values of User attributes that Users may not edit.
+///     can give themselves API Roles, directly or through a Group.
 /// </summary>
 /// <remarks>
 ///     The caller is the User of the current request (<see cref="IAuditActorAccessor"/>). Without one, or if that
@@ -44,8 +44,7 @@ public sealed class PrivilegeGuard(
     {
         [PermissionNames.Clients.ManageFirstParty] = "a first-party Client gets the codes of any signed-in User without consent",
         [PermissionNames.SignInPolicy.Update] = "the sign-in policy decides how every User signs in",
-        [PermissionNames.Registration.Update] = "turning on registration lets anyone create an account",
-        [PermissionNames.UserAttributes.Manage] = "the definitions decide which claims Users can give themselves"
+        [PermissionNames.Registration.Update] = "turning on registration lets anyone create an account"
     };
 
     /// <summary>
@@ -114,44 +113,6 @@ public sealed class PrivilegeGuard(
         if (!caller.IsAdministrator && caller.Id == userId)
         {
             throw await DenyAsync(caller.Id, attempt, "Only an administrator can assign API Roles to themselves.", cancellationToken);
-        }
-    }
-
-    /// <summary>
-    ///     Ensures that the caller may change the values of custom User attributes: the caller is an administrator, the
-    ///     User is someone else, or Users may edit all of the attributes themselves. Applications get the values as
-    ///     claims, so nobody except an administrator may give themselves one that administrators set.
-    /// </summary>
-    /// <param name="userId">Id of the User whose values change.</param>
-    /// <param name="changed">The attributes whose value changes.</param>
-    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>A Task that completes once the check passed.</returns>
-    /// <exception cref="ForbiddenException">Thrown when the caller would change their own value of such an attribute.</exception>
-    public async Task EnsureCanChangeAttributesAsync(
-        Guid userId,
-        IEnumerable<UserAttribute> changed,
-        AuditEntry attempt,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(changed);
-
-        var restricted = changed.Where(attribute => !attribute.IsUserEditable).Select(attribute => attribute.Name).Order(StringComparer.Ordinal).ToList();
-
-        if (restricted.Count == 0)
-        {
-            return;
-        }
-
-        var caller = await GetCallerAsync(attempt, cancellationToken);
-
-        if (!caller.IsAdministrator && caller.Id == userId)
-        {
-            throw await DenyAsync(
-                caller.Id,
-                attempt,
-                $"Only an administrator can change their own User attributes that Users may not edit: {FormatNames(restricted)}.",
-                cancellationToken);
         }
     }
 

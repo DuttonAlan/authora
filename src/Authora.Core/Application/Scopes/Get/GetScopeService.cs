@@ -36,7 +36,6 @@ public sealed class GetScopeService(IScopeRepository scopeRepository)
             scope.Description,
             scope.IsSystem,
             scope.CreatedAt,
-            scope.ModifiedAt,
-            scope.ReleasedAttributes.Select(attribute => attribute.Name).Order(StringComparer.Ordinal).ToList());
+            scope.ModifiedAt);
     }
 }

@@ -94,7 +94,9 @@ public sealed class PrivilegeEscalationTests(AuthoraApiFactory factory) : IClass
     }
 
     [Theory]
-    [InlineData(PermissionNames.UserAttributes.Manage)]
+    [InlineData(PermissionNames.Clients.ManageFirstParty)]
+    [InlineData(PermissionNames.SignInPolicy.Update)]
+    [InlineData(PermissionNames.Registration.Update)]
     public async Task GrantPermissions_OnlyAnAdministratorGivesOut_IsForbiddenEvenIfTheCallerHoldsIt(string permission)
     {
         var callerId = await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, permission);

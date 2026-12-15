@@ -77,22 +77,18 @@ public sealed record ValidatedAuthorizationRequest(
     /// <summary>
     ///     Whether the User must be asked for consent: always for <c>prompt=consent</c>, never for a first-party
     ///     Client otherwise, and for a third-party Client unless the User's Consent already contains every requested
-    ///     Scope and every custom User attribute these Scopes release.
+    ///     Scope.
     /// </summary>
     /// <param name="consent">The Consent of the User for the Client, or null if there is none.</param>
-    /// <param name="releasedAttributes">The custom User attributes the requested Scopes release now.</param>
     /// <returns>True if the consent screen must be shown.</returns>
-    public bool RequiresConsent(Consent? consent, IReadOnlyCollection<UserAttribute> releasedAttributes)
+    public bool RequiresConsent(Consent? consent)
     {
         if (Prompts.Contains(PromptValues.Consent))
         {
             return true;
         }
 
-        return !Client.IsFirstParty
-            && (consent is null
-                || !consent.Covers(Scopes.Select(scope => scope.Name))
-                || !consent.CoversAttributes(releasedAttributes));
+        return !Client.IsFirstParty && (consent is null || !consent.Covers(Scopes.Select(scope => scope.Name)));
     }
 
     /// <summary>

@@ -11,7 +11,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using Authora.Api.Authentication;
-using Authora.Api.Pages.OAuth;
 
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -115,7 +114,6 @@ internal static partial class AuthorizationCodeFlow
     /// <summary>
     ///     Opens the consent screen as a signed-in User and allows the request with the given form parameters, which
     ///     may differ from the shown request, e.g. to submit a consent screen as if it was shown with other parameters.
-    ///     The User attributes the screen lists are submitted with it, like a browser does.
     /// </summary>
     /// <param name="http">A client that does not follow redirects.</param>
     /// <param name="consentParameters">The parameters of the request that shows the consent screen.</param>
@@ -130,19 +128,16 @@ internal static partial class AuthorizationCodeFlow
     {
         string antiforgeryToken;
         string antiforgeryCookie;
-        IReadOnlyList<string> shownAttributes;
 
         using (var consent = await GetAsync(http, consentParameters, sessionToken))
         {
             Assert.Equal(HttpStatusCode.OK, consent.StatusCode);
 
             (antiforgeryToken, antiforgeryCookie) = await ReadAntiforgeryAsync(consent);
-            shownAttributes = ReadShownAttributes(await consent.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         }
 
         var form = formParameters
             .Where(parameter => parameter.Value is not null)
-            .Concat(shownAttributes.Select(id => new KeyValuePair<string, string?>(AuthorizeModel.ShownAttributeField, id)))
             .Append(new("decision", "allow"))
             .Append(new("__RequestVerificationToken", antiforgeryToken));
 
@@ -154,14 +149,6 @@ internal static partial class AuthorizationCodeFlow
 
         return await http.SendAsync(request, TestContext.Current.CancellationToken);
     }
-
-    /// <summary>
-    ///     Reads the Ids of the User attributes that a consent screen lists.
-    /// </summary>
-    /// <param name="html">The consent screen.</param>
-    /// <returns>The Ids, as the form submits them.</returns>
-    public static IReadOnlyList<string> ReadShownAttributes(string html)
-        => [.. ShownAttributePattern().Matches(html).Select(match => match.Groups[1].Value)];
 
     /// <summary>
     ///     Reads the antiforgery token of the form on a page and the antiforgery cookie that belongs to it.
@@ -242,7 +229,4 @@ internal static partial class AuthorizationCodeFlow
 
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex AntiforgeryTokenPattern();
-
-    [GeneratedRegex("name=\"shown_attribute\" value=\"([^\"]+)\"")]
-    private static partial Regex ShownAttributePattern();
 }

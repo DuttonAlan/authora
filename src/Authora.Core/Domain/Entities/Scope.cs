@@ -38,8 +38,6 @@ public sealed class Scope
     /// </summary>
     public const string NamePattern = @"^[\x21\x23-\x5B\x5D-\x7E]+$";
 
-    private readonly List<UserAttribute> _releasedAttributes = [];
-
     private Scope()
     {
     }
@@ -82,13 +80,6 @@ public sealed class Scope
     ///     Point in time (UTC) when the Scope was last modified, or <see langword="null"/> if it was never modified.
     /// </summary>
     public DateTime? ModifiedAt { get; set; }
-
-    /// <summary>
-    ///     The custom User attributes the Scope releases: a token with the Scope carries their values as claims, in
-    ///     ID Tokens and at UserInfo, and in Access Tokens for the APIs that serve the Scope.
-    ///     Set via <see cref="SetReleasedAttributes(IEnumerable{UserAttribute})"/>.
-    /// </summary>
-    public IReadOnlyCollection<UserAttribute> ReleasedAttributes => _releasedAttributes;
 
     /// <summary>
     ///     Creates a new Scope.
@@ -189,27 +180,5 @@ public sealed class Scope
         }
 
         Description = string.IsNullOrEmpty(trimmed) ? null : trimmed;
-    }
-
-    /// <summary>
-    ///     Replaces the custom User attributes the Scope releases. <see cref="ReleasedAttributes"/> must be loaded.
-    /// </summary>
-    /// <param name="attributes">The attributes to release; an empty list releases none.</param>
-    /// <returns>True if the released attributes changed.</returns>
-    public bool SetReleasedAttributes(IEnumerable<UserAttribute> attributes)
-    {
-        ArgumentNullException.ThrowIfNull(attributes);
-
-        var wanted = attributes.DistinctBy(attribute => attribute.Id).ToList();
-
-        if (wanted.Count == _releasedAttributes.Count && wanted.All(attribute => _releasedAttributes.Any(released => released.Id == attribute.Id)))
-        {
-            return false;
-        }
-
-        _releasedAttributes.RemoveAll(released => wanted.All(attribute => attribute.Id != released.Id));
-        _releasedAttributes.AddRange(wanted.Where(attribute => _releasedAttributes.All(released => released.Id != attribute.Id)));
-
-        return true;
     }
 }

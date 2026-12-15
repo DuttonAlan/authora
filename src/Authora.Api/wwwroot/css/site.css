@@ -618,9 +618,6 @@ label {
 input[type="email"],
 input[type="password"],
 input[type="text"],
-input[type="number"],
-input[type="date"],
-textarea,
 select {
     display: block;
     width: 100%;
@@ -636,9 +633,6 @@ select {
 input[type="email"]:focus,
 input[type="password"]:focus,
 input[type="text"]:focus,
-input[type="number"]:focus,
-input[type="date"]:focus,
-textarea:focus,
 select:focus {
     border-color: var(--accent);
     outline: 2px solid var(--accent-soft);
@@ -657,17 +651,6 @@ input[type="radio"] {
 
 .hint {
     margin-top: -12px;
-}
-
-textarea {
-    min-height: 5.5em;
-    resize: vertical;
-}
-
-.field-help {
-    margin: -12px 0 18px;
-    color: var(--muted);
-    font-size: 0.88rem;
 }
 
 .choices {

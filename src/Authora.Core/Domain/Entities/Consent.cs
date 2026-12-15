@@ -10,23 +10,18 @@ namespace Authora.Core.Domain.Entities;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The User is not asked again while a request asks only for Scopes the Consent contains, and these release
-///         only custom User attributes it contains. Approving a request with further Scopes or attributes adds them, so
-///         the Consent grows with what the User approved. An attribute a Scope starts to release later is therefore
-///         asked for, and the Client gets it only after the approval.
+///         The User is not asked again while a request asks only for Scopes the Consent contains. Approving a request
+///         with further Scopes adds them, so the Consent grows with what the User approved.
 ///     </para>
 ///     <para>
 ///         A Consent is not a <see cref="Grant"/>: a Grant is a family of tokens that ends, while the Consent stays
 ///         until the User or an administrator revokes it. Revoking it also revokes the Grants of the User and Client.
-///         A deleted Scope or attribute disappears from all Consents, so a new one with the same Name is asked for
-///         again.
+///         A deleted Scope disappears from all Consents, so a new Scope with the same Name is asked for again.
 ///     </para>
 /// </remarks>
 public sealed class Consent
 {
     private readonly List<Scope> _scopes = [];
-
-    private readonly List<UserAttribute> _attributes = [];
 
     private Consent()
     {
@@ -58,17 +53,12 @@ public sealed class Consent
     public IReadOnlyCollection<Scope> Scopes => _scopes;
 
     /// <summary>
-    ///     The custom User attributes the User approved to be released to the Client.
-    /// </summary>
-    public IReadOnlyCollection<UserAttribute> Attributes => _attributes;
-
-    /// <summary>
     ///     Point in time (UTC) when the User first approved the Client.
     /// </summary>
     public DateTime CreatedAt { get; private set; }
 
     /// <summary>
-    ///     Point in time (UTC) when Scopes or attributes were last added, or <see langword="null"/> if they never were.
+    ///     Point in time (UTC) when Scopes were last added, or <see langword="null"/> if they never were.
     /// </summary>
     public DateTime? ModifiedAt { get; set; }
 
@@ -123,41 +113,6 @@ public sealed class Consent
         }
 
         return added;
-    }
-
-    /// <summary>
-    ///     Adds the custom User attributes that the Consent does not contain yet.
-    /// </summary>
-    /// <param name="attributes">The attributes the User approved to be released.</param>
-    /// <returns>The Names of the added attributes, empty if the Consent already contained all of them.</returns>
-    public IReadOnlyList<string> AddAttributes(IEnumerable<UserAttribute> attributes)
-    {
-        ArgumentNullException.ThrowIfNull(attributes);
-
-        var added = new List<string>();
-
-        foreach (var attribute in attributes)
-        {
-            if (!_attributes.Any(existing => existing.Id == attribute.Id))
-            {
-                _attributes.Add(attribute);
-                added.Add(attribute.Name);
-            }
-        }
-
-        return added;
-    }
-
-    /// <summary>
-    ///     Checks whether the Consent contains all of the given custom User attributes.
-    /// </summary>
-    /// <param name="attributes">The attributes the requested Scopes release.</param>
-    /// <returns><see langword="true"/> if every attribute is contained.</returns>
-    public bool CoversAttributes(IEnumerable<UserAttribute> attributes)
-    {
-        ArgumentNullException.ThrowIfNull(attributes);
-
-        return attributes.All(attribute => _attributes.Any(existing => existing.Id == attribute.Id));
     }
 
     /// <summary>

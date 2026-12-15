@@ -23,7 +23,7 @@ public interface IConsentRepository
     public Task<ITransaction> BeginConsentChangeAsync(Guid userId, Guid clientId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get the Consent of a User for a Client, with its Scopes and attributes.
+    ///     Get the Consent of a User for a Client, with its Scopes.
     /// </summary>
     /// <param name="userId">Id of the User.</param>
     /// <param name="clientId">Id of the Client.</param>
@@ -32,7 +32,7 @@ public interface IConsentRepository
     public Task<Consent?> GetConsent(Guid userId, Guid clientId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get all Consents of a User with their Client, Scopes and attributes, ordered by the Name of the Client. Not tracked.
+    ///     Get all Consents of a User with their Client and Scopes, ordered by the Name of the Client. Not tracked.
     /// </summary>
     /// <param name="userId">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

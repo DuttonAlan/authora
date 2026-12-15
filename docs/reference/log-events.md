@@ -9,7 +9,6 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 1001 – 1017 | Users (1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, 1015: an administrator was recovered on the server, see below; 1016: an invitation was sent; 1017: an administrator ended a single Session) |
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
-| 3101 – 3103 | User attributes, see below |
 | 4001 – 4025 | Clients |
 | 5001 – 5041 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035), setup links used without a password (5036), other devices signed out by the User at `/account/security` (5037: one Session, 5038: all other Sessions), a User who deleted their account at `/account/delete` (5039; 5040, a warning: the notice email was not queued because the queue was full) and a User who downloaded their data at `/account/data` (5041) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
@@ -21,7 +20,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 12001 – 12002 | Admin interface sign-in and refresh |
 | 13001 | Admin API changes denied because they exceed the caller's rights |
 | 14001 – 14006, 14011 – 14014, 14021 – 14035 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops |
-| 15001 – 15002 | Consents granted on the consent screen (with the number of further User attributes) and revoked by the User or an administrator |
+| 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
 | 18001, 18011 – 18015 | Back-channel logout: Sessions ended explicitly, and the delivery of Logout Tokens, see below |
@@ -229,16 +228,6 @@ See [Add an external identity provider](../how-to/add-an-external-identity-provi
 | 20016 | Information | An administrator removed identity … of User … at identity provider … | |
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched or read | With the exception. Network, TLS, timeout or an invalid document. |
 | 20022 | Warning | The token endpoint of Issuer … could not be reached | With the exception. |
-
-## User attributes
-
-See [User attributes](admin-api.md#user-attributes). Each event names the attribute by Id and Name; values are never logged.
-
-| Event Id | Level | Message (shortened) | Meaning |
-|---|---|---|---|
-| 3101 | Information | User attribute … (…) was created | `POST /api/user-attributes`. |
-| 3102 | Information | User attribute … (…) was updated | |
-| 3103 | Warning | User attribute … (…) was deleted and its value removed from … Users | Applications no longer get the claim. |
 
 ## API Roles
 

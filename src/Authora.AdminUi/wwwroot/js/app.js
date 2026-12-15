@@ -20,7 +20,6 @@ import * as roles from './views/roles.js';
 import * as scopes from './views/scopes.js';
 import * as signInPolicy from './views/sign-in-policy.js';
 import * as signingKeys from './views/signing-keys.js';
-import * as userAttributes from './views/user-attributes.js';
 import * as users from './views/users.js';
 
 const id = '([0-9a-fA-F-]{36})';
@@ -35,8 +34,6 @@ const routes = [
     { pattern: new RegExp(`^/groups/${id}$`), view: groups.detail, permission: 'groups.read' },
     { pattern: /^\/scopes$/, view: scopes.list, permission: 'scopes.read' },
     { pattern: new RegExp(`^/scopes/${id}$`), view: scopes.detail, permission: 'scopes.read' },
-    { pattern: /^\/user-attributes$/, view: userAttributes.list, permission: 'user-attributes.read' },
-    { pattern: new RegExp(`^/user-attributes/${id}$`), view: userAttributes.detail, permission: 'user-attributes.read' },
     { pattern: /^\/clients$/, view: clients.list, permission: 'clients.read' },
     { pattern: new RegExp(`^/clients/${id}$`), view: clients.detail, permission: 'clients.read' },
     { pattern: /^\/identity-providers$/, view: identityProviders.list, permission: 'identity-providers.read' },
@@ -76,7 +73,6 @@ const navigation = [
     {
         label: 'Settings', items: [
             { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
-            { path: '/user-attributes', label: 'User attributes', icon: 'users', permission: 'user-attributes.read' },
             { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
         ]
     }

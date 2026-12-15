@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Text.Json;
-
 using Authora.Core.Application.Oidc;
 using Authora.Core.Domain.Entities;
 
@@ -11,8 +9,7 @@ namespace Authora.Core.Application.OAuth.Claims;
 
 /// <summary>
 ///     The claims an Access Token carries for the authorization of applications: the User's API Roles for the API it
-///     is meant for (<see cref="Roles"/>), the User's released Groups (<see cref="Groups"/>) and the custom User
-///     attributes its Scopes release (<see cref="Attributes"/>).
+///     is meant for (<see cref="Roles"/>) and the User's released Groups (<see cref="Groups"/>).
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -25,14 +22,7 @@ namespace Authora.Core.Application.OAuth.Claims;
 /// </remarks>
 /// <param name="RoleNames">The Names of the User's API Roles for the API, ordered by Name.</param>
 /// <param name="GroupNames">The Names of the User's released Groups, ordered by Name.</param>
-/// <param name="Attributes">
-///     The values of the custom User attributes that the token's Scopes for the API release, by claim name. Their
-///     Names never collide with other claims, see <see cref="UserAttribute.ReservedNames"/>.
-/// </param>
-public sealed record ApplicationClaims(
-    IReadOnlyList<string> RoleNames,
-    IReadOnlyList<string> GroupNames,
-    IReadOnlyDictionary<string, JsonElement> Attributes)
+public sealed record ApplicationClaims(IReadOnlyList<string> RoleNames, IReadOnlyList<string> GroupNames)
 {
     /// <summary>
     ///     The Names of the User's API Roles for the API in the audience of the token, as an array. Only in tokens
@@ -49,7 +39,7 @@ public sealed record ApplicationClaims(
     /// <summary>
     ///     No claims, e.g. for a token without a User.
     /// </summary>
-    public static readonly ApplicationClaims None = new([], [], new Dictionary<string, JsonElement>());
+    public static readonly ApplicationClaims None = new([], []);
 
     /// <summary>
     ///     Whether a Grant releases <see cref="Groups"/>: it was approved with the Scope <see cref="OidcScopes.Groups"/>,
@@ -86,11 +76,6 @@ public sealed record ApplicationClaims(
         if (GroupNames.Count > 0)
         {
             claims[Groups] = GroupNames;
-        }
-
-        foreach (var (name, value) in Attributes)
-        {
-            claims[name] = value;
         }
     }
 }

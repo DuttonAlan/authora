@@ -135,6 +135,47 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             AuditEvent.Create("email-template.reset", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "email-template", "password-reset", "Language en"));
     }
 
+    [Fact]
+    public async Task RemovedUserAttributes_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
+    {
+        await using var context = await CreateDatabaseAsync("authora_user_attributes");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+        await AddUserAsync(context);
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO identity.user_attributes ("Id", "Name", "DisplayName", "Type", "IsUserEditable", "CreatedAt")
+            VALUES (gen_random_uuid(), 'department', 'Department', 0, false, now());
+
+            INSERT INTO identity.scopes ("Id", "Name", "DisplayName", "IsSystem", "CreatedAt")
+            VALUES (gen_random_uuid(), 'orders.read', 'Read your orders', false, now());
+
+            INSERT INTO identity.scope_released_attributes ("ScopeId", "UserAttributeId")
+            SELECT s."Id", a."Id" FROM identity.scopes s CROSS JOIN identity.user_attributes a;
+
+            UPDATE identity.users SET "Attributes" = jsonb_build_object('department', 'Sales');
+            """,
+            Cancellation);
+        await AddRoleAsync(context, "audit.read", "user-attributes.read", "user-attributes.manage");
+
+        var attributeId = Guid.NewGuid().ToString();
+        var occurredAt = DateTime.UtcNow.AddMinutes(-5);
+
+        await AssertRemovedFeatureAsync(
+            context,
+            "user-attribute",
+            "user-attributes.",
+            "%_attributes",
+            AuditEvent.Create("user-attribute.created", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "user-attribute", attributeId, "Name 'department'"),
+            AuditEvent.Create("user-attribute.deleted", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "user-attribute", attributeId, "Name 'department'"));
+
+        // The User and the Scope stay, only the values and the release are gone.
+        Assert.Equal(1, await context.Users.CountAsync(Cancellation));
+        Assert.True(await context.Scopes.AnyAsync(scope => scope.Name == "orders.read", Cancellation));
+        Assert.Equal(0, await context.Database
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.columns WHERE table_schema = 'identity' AND table_name = 'users' AND column_name = 'Attributes'")
+            .SingleAsync(Cancellation));
+    }
+
     /// <summary>
     ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables and
     ///     Permissions are gone, while the events can still be searched, exported and verified.

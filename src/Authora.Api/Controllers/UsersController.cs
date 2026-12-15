@@ -263,8 +263,6 @@ public sealed class UsersController(
     ///     A different Email is no longer verified, and a verification link is sent to it in the background (see
     ///     <c>Authora:EmailVerification:SendAutomatically</c>); a change of upper and lower case only keeps the verification.
     ///     A User who is still invited gets a new invitation at the different Email instead.
-    ///     Custom attributes are set by Name and validated against their definition; null removes a value, and attributes
-    ///     that are not listed stay unchanged. The audit event names the changed attributes, never their values.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="request">The request to update the User.</param>
@@ -272,8 +270,8 @@ public sealed class UsersController(
     /// <returns>204 No Content if the User was updated, or 200 OK if that needed a new invitation.</returns>
     /// <response code="200">Responds with whether the new invitation was sent, if the Email of an invited User was changed.</response>
     /// <response code="204">Responds with no content once the User was updated.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid, or an attribute does not exist or its value does not fit it.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold, or the caller changes their own attributes that Users may not edit. Administrators are exempt.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or the new Email is already used by another User.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>

@@ -21,11 +21,7 @@ namespace Authora.Core.Application.Oidc.UserInfo;
 /// </remarks>
 /// <param name="resourceAccessValidator">The validator of the Access Token and its DPoP proof.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
-/// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to read the attributes the Scopes release.</param>
-public sealed class GetUserInfoService(
-    ResourceAccessValidator resourceAccessValidator,
-    IUserRepository userRepository,
-    IUserAttributeRepository userAttributeRepository)
+public sealed class GetUserInfoService(ResourceAccessValidator resourceAccessValidator, IUserRepository userRepository)
 {
     /// <summary>
     ///     Returns the claims of the User of an Access Token.
@@ -67,8 +63,6 @@ public sealed class GetUserInfoService(
         var user = await userRepository.GetUserById(userId, cancellationToken)
             ?? throw new OAuthException(OAuthErrors.InvalidToken, "The Access Token is invalid, expired or revoked.");
 
-        var releasedAttributes = await userAttributeRepository.GetAttributesReleasedToClient(token.Scopes, userId, token.ClientId, cancellationToken);
-
-        return IdentityClaims.Get(user, token.Scopes, releasedAttributes);
+        return IdentityClaims.Get(user, token.Scopes);
     }
 }
