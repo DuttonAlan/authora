@@ -9,7 +9,7 @@ One container, one PostgreSQL database, no per-user pricing.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 [![OpenID conformance](https://github.com/DuttonAlan/Authora/actions/workflows/conformance.yml/badge.svg)](docs/reference/standards.md#conformance-testing)
 
-[**Website**](https://authora.alandutton.de/) ·
+[**Website**](https://get.authora.dev/) ·
 [**Get started**](docs/tutorials/getting-started.md) ·
 [**Documentation**](docs/README.md) ·
 [**Changelog**](CHANGELOG.md) ·
