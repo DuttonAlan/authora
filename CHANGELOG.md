@@ -6,57 +6,54 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 ### Upgrading
 
-- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. Authora generates a new key at the first start. See [Switch from a key file](docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
-- **`Authora:DataProtection:KeysPath` is required outside `Development`.** The container image sets it to `/var/lib/authora/keys`; mount a volume there and back it up, because these keys now always encrypt the signing keys.
-- Apply the new migration `RemoveBrandingDesignAndPattern`. If you used the design **Box** or the grid background, the pages and the admin interface return to the default design on a plain background, with the greys and corners chosen under **Settings** → **Appearance**.
-- Apply the new migrations `AddSelfRegistration` and `AddUserSelfRegistered` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
-- The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
+- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. See [Switch from a key file](docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
+- **`Authora:DataProtection:KeysPath` is required outside `Development`.** The container image sets it to `/var/lib/authora/keys`; mount a volume there and back it up, because these keys encrypt the signing keys.
+- **Stop all instances before you apply the eleven new migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.6.0 does not work with the new schema.
+- **`users.update` now also covers User attributes**, which applications get as claims. Check who holds it, e.g. a helpdesk Role, before you define attributes.
+- Pages and emails follow the language of the browser or User, so German ones can appear. Set `Authora:Localization:Languages` to `["en"]` to keep everything English.
+- Self-registration and account deletion by Users are off after the upgrade. In new installations, account deletion is on.
+- Sessions now store the IP address, browser and operating system of the sign-in; mention it in your privacy notice. See [Security model](docs/explanation/security-model.md#users-see-where-they-are-signed-in).
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
-- Apply the new migrations `AddEmailTemplates` and `AddEmailTemplateConcurrencyToken`. The new Permissions `email-templates.read` and `email-templates.update` are given to the `admin` Role. Emails keep their built-in texts until an administrator changes them. Only if you ran a build of `main` before this release and customized the email *Registration*: remove `{{user.firstName}}` and `{{user.lastName}}` from its texts in every language, or reset it. This email no longer offers them, so they would be sent as typed.
-- Apply the new migration `Localization`. The pages and emails now follow the browser's language: a German browser gets German pages, and Users who chose German get German emails. Set `Authora:Localization:Languages` to `["en"]` to keep everything English. Customized email texts are now per language; the existing ones are the English texts and are also used for other languages until those are customized.
-- Apply the new migration `SessionDevices`. It adds the browser, operating system and IP address of the sign-in to `auth.sessions`; existing Sessions show *Unknown device*. The IP address of each sign-in is now stored with the Session until the cleanup deletes it; mention it in your privacy notice (see [Security model](docs/explanation/security-model.md#users-see-where-they-are-signed-in)).
-- Apply the new migration `AccountDeletionSetting`. Users can delete their own account, also those created by an administrator, if you turn it on under **Security** → **Registration** (*Let Users delete their account*) or with `allowAccountDeletion: true` in `PUT /api/registration-policy`. It is **off after the upgrade** (migration `AccountDeletionOffForUpgrades`, also to be applied) and on for new installations. The audit details of `registration-policy.updated` now end with `account deletion by Users on|off`.
-- Apply the new migration `UserAttributes`. It adds the column `Attributes` (`jsonb`, empty for existing Users) to `identity.users` and the tables `identity.user_attributes` and `identity.scope_released_attributes`. The new Permissions `user-attributes.read` and `user-attributes.manage` are given to the `admin` Role. Nothing is released until an administrator defines attributes and lets a Scope release them. **`users.update` now also covers User attributes**: holders of it, e.g. a helpdesk Role, can set the attributes of other Users (not of those with more Permissions), which applications get as claims. Only administrators can change their own ones that Users may not edit.
-- Apply the new migration `ConsentAttributes`. It adds the table `auth.consent_attributes` with the User attributes each Consent covers.
-- First and last names with control characters such as line breaks are refused (`400`); names from identity providers have them replaced.
+- New Permissions for registration, email templates and User attributes are given to the `admin` Role.
 
 ### Added
 
-- Check of new passwords against known data breaches ([#128](https://github.com/DuttonAlan/Authora/issues/128)): with `Authora:Passwords:BreachCheck:Enabled`, passwords chosen at registration, invitation, password reset and `/account/password` or set through the admin API are looked up in Have I Been Pwned *Pwned Passwords*, or a mirror of it (`Endpoint`), and refused if they are known. Only the first 5 characters of the SHA-1 hash leave Authora. Off by default. If the service cannot be reached, the password is accepted and log event 9006 is written; at startup Authora tries it once and logs error 9007 if that fails; the metric `authora.password.breach_checks` counts the results. See [Configuration](docs/reference/configuration.md#breached-passwords).
-- Custom User attributes released as claims ([#127](https://github.com/DuttonAlan/Authora/issues/127)): administrators define up to 100 attributes such as `department` or `employee_number` (type Text, Number, Yes or no, Date or List of texts, optionally with a pattern and a maximum length) under **Settings** → **User attributes** or `/api/user-attributes`, and set their values on the User's page or with `attributes` at `PUT /api/users/{id}`. A Scope releases attributes (`releasedAttributes` at `POST`/`PUT /api/scopes`, also for `profile`) as claims in ID Tokens and UserInfo, and for the APIs that serve the Scope in JWT Access Tokens and at introspection. Attributes that Users may edit appear under **More information** on `/account`; the others are shown read-only. Names of registered JWT, OpenID Connect and Authora claims are refused, and those that applications commonly use for authorization, e.g. `role`, `permissions` or `scp`. The consent screen lists the released attributes, and if a Scope releases another one later, a third-party Client gets it only after the User approved it (`consent_required` for `prompt=none`); `GET /api/users/{id}/consents` returns the approved `attributes`. When Users may no longer edit an attribute, `clearValues` removes the values they entered. Only administrators can give out `user-attributes.manage`. New audit events `user-attribute.created`, `user-attribute.updated` and `user-attribute.deleted`; `user.updated` and `account.profile-updated` list the Names of changed attributes, never their values. The data export at `/account/data` includes them. The `phone` and `address` Scopes are still not supported.
-- Self-service account deletion and data export ([#126](https://github.com/DuttonAlan/Authora/issues/126)): the new section **Your data** on `/account` links to `/account/data`, where a User downloads a JSON file with their profile, the addresses Authora sent links to, Roles, Groups, API Roles, Consents, linked accounts (provider and subject), passkeys and authenticator app (names and dates, no secrets), active Sessions and the audit events about them or by them; and to `/account/delete`, where they delete their account after a recent sign-in, a step-up if they have a second factor, and typing their Email. The deletion is the one of `DELETE /api/users/{id}` (anonymized, Sessions, Grants and Consents revoked with back-channel logout, linked accounts and second factors removed); the last administrator cannot delete themselves (`409`), and a notice goes to the address the account had (new email *Account deleted*, placeholder `{{deletedAt}}`). Both need a recent sign-in and, if the User has one, the second factor. `allowAccountDeletion` on the registration policy turns the deletion on or off. Downloads are limited per User (`Authora:RateLimiting:DataExportPermitsPerMinute`, 3). New audit events `user.self-deleted` and `user.data-exported`, log events 5039 – 5041. See [Answer data protection requests](docs/how-to/manage-users-and-access.md#answer-data-protection-requests).
-- Users manage their own Sessions ([#125](https://github.com/DuttonAlan/Authora/issues/125)): the new section **Devices** on `/account/security` lists every active Session with its device (browser and operating system from the `User-Agent`), IP address, sign-in time, last activity, sign-in methods and the applications that received tokens in it, the current one marked. *Sign out* ends another Session and *Sign out all other devices* all but the current one; like a sign-out there, their Grants are revoked and back-channel logout is sent. Administrators list and end single Sessions with `GET /api/users/{id}/sessions` and `DELETE /api/users/{id}/sessions/{sessionId}` (`users.manage-access`) and in the new **Sessions** panel of the User page. New audit event `session.revoked`, log events 1017, 5037 and 5038.
-- Localization of the sign-in, consent, sign-out and account pages and of the emails, in English and German ([#124](https://github.com/DuttonAlan/Authora/issues/124)). The language is taken from `ui_locales` (authorization and end-session requests, also pushed ones), then the language a User chooses on their account page, then `Accept-Language`, then `Authora:Localization:DefaultLanguage`; `Authora:Localization:Languages` sets the offered ones, published as `ui_locales_supported`. The chosen language is released as the `locale` claim with `profile` and returned as `locale` by `GET /api/users/{id}`. Emails are written in the recipient's language (a registration in the language of its page); the email template endpoints take `?language=`, with a fallback to the customized texts of the default language, then to the built-in texts. `<html lang>`, dates and durations follow the language.
-- Self-registration: people can create their own account on the sign-in page, confirmed by a link to their email address, optionally waiting for approval by an administrator (`POST /api/users/{id}/approve`). Off by default; needs email delivery. The page does not reveal which addresses have an account, and the email with the link does not contain the entered name, so it cannot carry a stranger's text. See [Allow self-registration](docs/how-to/allow-self-registration.md).
-- Customizable email templates ([#123](https://github.com/DuttonAlan/Authora/issues/123)): administrators change the subject and texts of each of the twelve emails, with placeholders such as `{{user.firstName}}` and `{{validFor}}`, on the new page **Settings › Emails** with a live preview, a test email to themselves and a reset to the built-in texts. Only administrators can give out `email-templates.update`. Admin API `/api/email-templates`, audit events `email-template.updated` and `email-template.reset`. See [Customize the emails](docs/how-to/customize-the-emails.md).
+- Self-registration, confirmed by email and optionally approved by an administrator. See [Allow self-registration](docs/how-to/allow-self-registration.md).
+- Customizable email templates with placeholders, a live preview and a test email ([#123](https://github.com/DuttonAlan/Authora/issues/123)). See [Customize the emails](docs/how-to/customize-the-emails.md).
+- Sign-in, consent, sign-out and account pages and emails in English and German ([#124](https://github.com/DuttonAlan/Authora/issues/124)). See [Languages](docs/reference/configuration.md#languages).
+- Users see the devices they are signed in on and can sign them out; administrators can do the same for a User ([#125](https://github.com/DuttonAlan/Authora/issues/125)).
+- Users can download their data and, if allowed, delete their account ([#126](https://github.com/DuttonAlan/Authora/issues/126)). See [Answer data protection requests](docs/how-to/manage-users-and-access.md#answer-data-protection-requests).
+- Custom User attributes such as `department`, released as claims through Scopes ([#127](https://github.com/DuttonAlan/Authora/issues/127)). See [Store more about Users](docs/how-to/manage-users-and-access.md#store-more-about-users).
+- Check of new passwords against known data breaches with Have I Been Pwned or a mirror of it, off by default ([#128](https://github.com/DuttonAlan/Authora/issues/128)). See [Breached passwords](docs/reference/configuration.md#breached-passwords).
 
 ### Changed
 
-- The website (https://getauthora.dev/) is redesigned as a product site with the documentation: dark by default, in the colours and font of the admin interface, navigation links next to the wordmark, and a homepage with screenshots of the admin interface and the sign-in page, a drawing of how Authora runs on your own server, a grid of features (connecting an app, the audit chain, two-step verification, Refresh Token reuse detection), the quickstart as steps, the conformance results, answers to common questions and a footer with links. The documentation pages keep their structure.
-- Audit details of `email-template.updated` and `email-template.reset` start with the language, e.g. `Language en, subject …`.
-- Error messages on the account pages no longer end with the name of the invalid parameter, e.g. `(Parameter 'firstName')`.
-- `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.
-- New Authora logo in the admin interface and on the documentation website.
-- Emails show the logo, or the product name, of the Branding at the top, and their button has its accent color.
-- The sign-in code is shown on a line of its own in the email, below the text, instead of inside a sentence.
+- Authora always generates and rotates its signing keys itself.
+- `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval.
+- First and last names with control characters such as line breaks are refused (`400`); names from identity providers have them replaced.
+- Emails show the logo or product name and the accent color of the Branding, and the sign-in code on a line of its own.
+- New Authora logo and a redesigned website.
 
 ### Removed
 
-- Signing keys from key files: the settings `Authora:Oidc:SigningKeyPath` and `Authora:Oidc:KeyManagement`, the audit event `system.signing-keys-changed`, the log events 9001 – 9005 and 24001, and the member `keyManagement` of `GET /api/signing-keys`. Authora always generates and rotates its keys itself. `Authora:Oidc:AdditionalKeyPaths` stays.
-- The design **Box** and the grid background, with the members `design` and `backgroundPattern` of `GET` and `PUT /api/branding`.
-- The settings `Authora:Bootstrap:Client:Name` and `Authora:Bootstrap:Client:RedirectUris`, which created a Client for scripts at startup, and log event 7005. Register the Client in the admin interface, see [Call the admin API](docs/how-to/call-the-admin-api.md). Clients created this way keep working.
-- The tool `tools/audit-export-verify`. The export still contains the hash chain, and the [format of the hash](docs/reference/audit-events.md#how-the-hash-is-computed) is now documented. `GET /api/audit-events/verification` checks the log itself and, with the chain head of an export as the checkpoint, whether it changed since.
-- The second OpenAPI document at `/openapi/v1.json`, only served in `Development`. Swagger UI and its document stay at `/swagger`.
+- The settings `Authora:Oidc:SigningKeyPath` and `Authora:Oidc:KeyManagement`, the audit event `system.signing-keys-changed`, the log events 9001 – 9005 and 24001, and the member `keyManagement` of `GET /api/signing-keys`.
+- The design **Box** and the grid background, with the members `design` and `backgroundPattern` of `/api/branding`. Installations that used them return to the default design on a plain background.
+- The settings `Authora:Bootstrap:Client:Name` and `Authora:Bootstrap:Client:RedirectUris`, and log event 7005. Register the Client in the admin interface instead, see [Call the admin API](docs/how-to/call-the-admin-api.md). Existing Clients keep working.
+- The tool `tools/audit-export-verify`. The [format of the hash](docs/reference/audit-events.md#how-the-hash-is-computed) is now documented, and `GET /api/audit-events/verification` can check the log against the chain head of an export.
+- The second OpenAPI document at `/openapi/v1.json`, only served in `Development`. Swagger UI stays at `/swagger`.
 
 ### Fixed
 
-- Links to the website, also the "Powered by Authora" link at the bottom of the sign-in and account pages, point to https://getauthora.dev/.
+- Error messages on the account pages no longer end with the name of the invalid parameter.
+- Links to the website, also "Powered by Authora" on the sign-in and account pages, point to https://getauthora.dev/.
 
 ### Security
 
-- .NET packages updated to 10.0.16 for the denial-of-service advisories GHSA-jhxf-6qff-p2jg (`Microsoft.Bcl.Cryptography`) and GHSA-47j5-f64q-w7xc (`Microsoft.Extensions.Identity.Core`). The container images are built on the `10.0` .NET images and pick up the patched runtime when rebuilt.
+- .NET packages updated to 10.0.16 for the denial-of-service advisories GHSA-jhxf-6qff-p2jg (`Microsoft.Bcl.Cryptography`) and GHSA-47j5-f64q-w7xc (`Microsoft.Extensions.Identity.Core`).
 
 ## [0.6.0] - 2026-12-09
 
@@ -259,7 +256,8 @@ First public version.
 - Container images for the server and the database migrations, and a Docker Compose setup for local evaluation.
 - Documentation following Diátaxis: tutorials, how-to guides, reference and explanation.
 
-[Unreleased]: https://github.com/DuttonAlan/Authora/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/DuttonAlan/Authora/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/DuttonAlan/Authora/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DuttonAlan/Authora/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DuttonAlan/Authora/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DuttonAlan/Authora/compare/v0.3.0...v0.4.0
