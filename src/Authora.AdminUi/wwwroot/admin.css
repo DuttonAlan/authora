@@ -2592,8 +2592,8 @@ button.accent-swatch[aria-pressed="true"] {
 }
 
 /*
- * Choices as tiles (js/views/appearance.js), each with a small picture: light or dark, the greys,
- * the corners and the layout. The pictures keep their own light colors; only the accent is the current one.
+ * Choices as tiles (js/views/appearance.js), each with a small picture: light or dark, the greys
+ * and the corners. The pictures keep their own light colors; only the accent is the current one.
  * The chosen tile is framed in the accent with a check mark.
  */
 .tile-options {
@@ -2811,55 +2811,6 @@ button.accent-swatch[aria-pressed="true"] {
     border-radius: 18px 0 0;
 }
 
-/* Layout: the column in the middle, on a card over an image, or beside the image. */
-.layout-thumb {
-    display: grid;
-    grid-template-columns: 0 1fr;
-    height: 44px;
-    background: #f5f7fa;
-}
-
-.layout-thumb-column {
-    display: grid;
-    align-content: center;
-    justify-self: center;
-    gap: 3px;
-    width: 40%;
-    padding: 4px;
-}
-
-.layout-thumb-column span {
-    height: 3px;
-    border-radius: 2px;
-    background: #c9cfd9;
-}
-
-.layout-thumb-column span:last-child {
-    background: var(--accent);
-}
-
-.layout-thumb.layout-card {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, #f5f7fa), #f5f7fa);
-}
-
-.layout-thumb.layout-card .layout-thumb-column {
-    border: 1px solid #dfe3ea;
-    border-radius: 3px;
-    background: #ffffff;
-}
-
-.layout-thumb.layout-split {
-    grid-template-columns: 45% 1fr;
-}
-
-.layout-thumb.layout-split .layout-thumb-aside {
-    background: var(--accent);
-}
-
-.layout-thumb.layout-split .layout-thumb-column {
-    width: 60%;
-}
-
 .logo-current {
     display: flex;
     align-items: center;
@@ -2884,7 +2835,6 @@ button.accent-swatch[aria-pressed="true"] {
     --p-border-strong: #c9cfd9;
     --p-accent: #3451b2;
     --p-radius: 8px;
-    --p-background-image: none;
 
     display: grid;
     overflow: hidden;
@@ -2899,37 +2849,6 @@ button.accent-swatch[aria-pressed="true"] {
     display: grid;
     gap: 6px;
     padding: 24px 22px;
-}
-
-/* Card: the column on a card over the background image. */
-.preview-card {
-    padding: 28px 18px;
-    background: var(--p-background) var(--p-background-image) center / cover no-repeat;
-}
-
-.preview-card .brand-preview {
-    border: 1px solid var(--p-border);
-    border-radius: calc(var(--p-radius) * 1.5);
-    background: var(--p-background);
-}
-
-/* Split: the background image or the accent on the left. */
-.preview-split {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
-}
-
-.brand-preview-aside {
-    display: none;
-}
-
-.preview-split .brand-preview-aside {
-    display: flex;
-    align-items: flex-end;
-    padding: 16px;
-    background: var(--p-accent) var(--p-background-image) center / cover no-repeat;
-    color: #ffffff;
-    font-size: 16px;
-    font-weight: 600;
 }
 
 .brand-preview-footer {

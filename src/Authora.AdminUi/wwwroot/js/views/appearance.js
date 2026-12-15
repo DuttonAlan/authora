@@ -48,26 +48,7 @@ export async function show(context) {
         h('div', { class: 'appearance' },
             h('div', { class: 'stack' },
                 stylePanel(context, branding, canUpdate, preview),
-                imagePanel(context, branding, canUpdate, {
-                    title: 'Logo',
-                    hint: 'Shown next to the product name and as the icon of the browser tab.',
-                    url: branding.logoUrl,
-                    empty: 'No logo. The product name is shown alone.',
-                    help: 'PNG, JPEG or WebP, at most 256 KiB. A wide logo about 28 pixels tall works best. SVG is not accepted, because it can contain scripts.',
-                    maxBytes: 256 * 1024,
-                    path: '/branding/logo',
-                    noun: 'logo'
-                }),
-                imagePanel(context, branding, canUpdate, {
-                    title: 'Background image',
-                    hint: 'Shown by the Card and Split layouts. The Split layout shows the accent color without one.',
-                    url: branding.backgroundUrl,
-                    empty: 'No background image.',
-                    help: 'PNG, JPEG or WebP, at most 1 MiB. A calm photo or pattern about 1600 pixels wide works best.',
-                    maxBytes: 1024 * 1024,
-                    path: '/branding/background',
-                    noun: 'background image'
-                })),
+                logoPanel(context, branding, canUpdate)),
             h('div', { class: 'appearance-preview' },
                 panel('Preview', hint('The sign-in page in its light appearance, as Users see it once you save. It follows every change.'), preview.element))));
 }
@@ -93,12 +74,6 @@ function stylePanel(context, branding, canUpdate, preview) {
         options: [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']].map(([value, label]) =>
             ({ value, label, visual: () => h('span', { class: `corner-thumb corner-${value.toLowerCase()}` }) }))
     });
-    const layout = tiles({
-        name: 'layout', legend: 'Layout', value: branding.layout, canUpdate,
-        help: 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.',
-        options: [['Centered', 'Centered'], ['Card', 'Card'], ['Split', 'Split']].map(([value, label]) =>
-            ({ value, label, visual: () => h('span', { class: `layout-thumb layout-${value.toLowerCase()}` }, h('span', { class: 'layout-thumb-aside' }), h('span', { class: 'layout-thumb-column' }, h('span'), h('span'), h('span'))) }))
-    });
     const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
     const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
     const support = link('supportUrl', branding.supportUrl, 'https://example.com/help or mailto:help@example.com', canUpdate);
@@ -121,7 +96,6 @@ function stylePanel(context, branding, canUpdate, preview) {
         neutralTone: tone.value,
         cornerStyle: corners.value,
         colorScheme: scheme.value,
-        layout: layout.value,
         privacyUrl: emptyToNull(privacy.value),
         termsUrl: emptyToNull(terms.value),
         supportUrl: emptyToNull(support.value),
@@ -151,7 +125,6 @@ function stylePanel(context, branding, canUpdate, preview) {
             accent: valid ? accent : null,
             tone: tone.value,
             corners: corners.value,
-            layout: layout.value,
             links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label),
             showTarget: showTarget.checked
         });
@@ -174,7 +147,7 @@ function stylePanel(context, branding, canUpdate, preview) {
         update();
     });
 
-    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, layout.element, privacy, terms, support, showTarget]) {
+    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, privacy, terms, support, showTarget]) {
         input.addEventListener('input', update);
     }
 
@@ -189,8 +162,7 @@ function stylePanel(context, branding, canUpdate, preview) {
         section('Look', 'The accent color and the greys apply to the admin interface too; the rest only to the sign-in, consent and account pages.',
             scheme.element,
             h('div', { class: 'tile-row' }, tone.element, corners.element)),
-        section('Sign-in pages', null,
-            layout.element,
+        section('Application on the sign-in page', null,
             checkField(showTarget, 'Name the application on the sign-in page',
                 'When a User comes from an application, the sign-in and two-step verification pages show its logo, name and address. The consent screen always names it, because the User decides there.')),
         section('Links at the bottom of every page', null,
@@ -222,38 +194,37 @@ function section(title, text, ...children) {
         children);
 }
 
-// The logo or the background image: the current one, a file field to replace it, and a button to remove it.
-function imagePanel(context, branding, canUpdate, { title, hint: text, url, empty, help, maxBytes, path, noun }) {
-    const current = url
-        ? h('div', { class: 'logo-current' }, h('img', { src: `${basePath()}${url}`, alt: `Current ${noun}` }))
-        : h('p', { class: 'empty', text: empty });
+// The logo: the current one, a file field to replace it, and a button to remove it.
+function logoPanel(context, branding, canUpdate) {
+    const current = branding.logoUrl
+        ? h('div', { class: 'logo-current' }, h('img', { src: `${basePath()}${branding.logoUrl}`, alt: 'Current logo' }))
+        : h('p', { class: 'empty', text: 'No logo. The product name is shown alone.' });
 
-    return panel(title,
-        hint(text),
+    return panel('Logo',
+        hint('Shown next to the product name and as the icon of the browser tab.'),
         current,
         canUpdate ? imageField({
-            id: `branding-${noun.replace(' ', '-')}`,
-            label: url ? `Replace ${noun}` : `Upload ${noun}`,
-            help,
-            maxBytes,
-            onImage: image => run(() => api('PUT', path, { image }), `The ${noun} was saved.`, context)
+            id: 'branding-logo',
+            label: branding.logoUrl ? 'Replace logo' : 'Upload logo',
+            help: 'PNG, JPEG or WebP, at most 256 KiB. A wide logo about 28 pixels tall works best. SVG is not accepted, because it can contain scripts.',
+            maxBytes: 256 * 1024,
+            onImage: image => run(() => api('PUT', '/branding/logo', { image }), 'The logo was saved.', context)
         }) : null,
-        canUpdate && url ? h('div', { class: 'button-row panel-actions' },
-            button(`Remove ${noun}`, async () => {
-                if (await confirmed('Remove', `Remove the ${noun}?`)) {
-                    run(() => api('DELETE', path), `The ${noun} was removed.`, context);
+        canUpdate && branding.logoUrl ? h('div', { class: 'button-row panel-actions' },
+            button('Remove logo', async () => {
+                if (await confirmed('Remove', 'Remove the logo?')) {
+                    run(() => api('DELETE', '/branding/logo'), 'The logo was removed.', context);
                 }
             }, 'destructive')) : null);
 }
 
 /**
- * A small sign-in page in the colors and layout being edited. The colors are set as custom properties through the
+ * A small sign-in page in the colors being edited. The colors are set as custom properties through the
  * CSS object model, which the Content Security Policy allows, unlike style attributes.
  */
 function previewCard(branding) {
     const name = h('span', { text: branding.productName });
     const logo = branding.logoUrl ? h('img', { src: `${basePath()}${branding.logoUrl}`, alt: '' }) : null;
-    const asideName = h('span', { text: branding.productName });
     const footerLinks = h('span');
     // "Powered by Authora" is always shown, whatever the name at the top.
     const footer = h('p', { class: 'brand-preview-footer' },
@@ -279,23 +250,15 @@ function previewCard(branding) {
         h('span', { class: 'brand-preview-link', text: 'Forgot password?' }),
         footer);
 
-    const element = h('div', { class: 'brand-preview-frame', 'aria-hidden': 'true' },
-        h('div', { class: 'brand-preview-aside' }, branding.backgroundUrl ? null : asideName),
-        card);
-
-    if (branding.backgroundUrl) {
-        element.style.setProperty('--p-background-image', `url("${basePath()}${branding.backgroundUrl}")`);
-    }
+    const element = h('div', { class: 'brand-preview-frame', 'aria-hidden': 'true' }, card);
 
     return {
         element,
-        update({ productName, accent, tone, corners, layout, links, showTarget }) {
+        update({ productName, accent, tone, corners, links, showTarget }) {
             name.textContent = productName;
-            asideName.textContent = productName;
             replace(footerLinks, links.join(' · '));
             footerLinks.hidden = links.length === 0;
             target.hidden = !showTarget;
-            element.className = `brand-preview-frame preview-${layout.toLowerCase()}`;
 
             const greys = tones[tone] ?? tones.Cool;
 
@@ -338,7 +301,7 @@ function showContrast(element, accent, apply) {
  * A choice as tiles with a small picture each, like the theme picker of a developer portal, instead of a list. The
  * tiles are labels of radio buttons, so arrow keys move between them and screen readers name the choice.
  * @param {object} options The choice.
- * @param {string} options.name The name of the value, e.g. "layout".
+ * @param {string} options.name The name of the value, e.g. "colorScheme".
  * @param {string} options.legend The label of the choice.
  * @param {string} [options.help] A sentence below the tiles.
  * @param {string} options.value The current value.

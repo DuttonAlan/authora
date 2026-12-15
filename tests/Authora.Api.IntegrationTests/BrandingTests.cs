@@ -73,11 +73,9 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
-    public async Task LayoutFooterAndBackground_AreShownOnThePages()
+    public async Task FooterLinks_AreShownOnThePages()
     {
-        using var background = await SendAsync(HttpMethod.Put, "/api/branding/background", new { image = Convert.ToBase64String(Png) }, PermissionNames.Branding.Update);
-        Assert.Equal(HttpStatusCode.NoContent, background.StatusCode);
-
+        // Clients of version 0.7 may still send the layout, which is ignored.
         using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
         {
             productName = "Acme Login",
@@ -93,22 +91,10 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
-        Assert.Contains("<body class=\"flow-shell layout-split\">", login, StringComparison.Ordinal);
-        Assert.Contains("<div class=\"flow-aside\" aria-hidden=\"true\">", login, StringComparison.Ordinal);
+        Assert.Contains("<body class=\"flow-shell\">", login, StringComparison.Ordinal);
         Assert.Contains("<a href=\"https://example.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy</a>", login, StringComparison.Ordinal);
         Assert.Contains("<a href=\"mailto:help@example.com\" target=\"_blank\" rel=\"noopener noreferrer\">Help</a>", login, StringComparison.Ordinal);
         Assert.DoesNotContain(">Terms</a>", login, StringComparison.Ordinal);
-
-        // The stylesheet points to the background image, which Authora serves itself.
-        var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
-        Assert.Matches("--background-image: url\\(\"/branding/background\\?v=[0-9a-f]{16}\"\\);", css);
-
-        using var image = await _client.GetAsync("/branding/background", TestContext.Current.CancellationToken);
-        Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
-
-        using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/background", null, PermissionNames.Branding.Update);
-        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
-        Assert.Contains("--background-image: none;", await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,7 +157,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
             neutralTone = "Cool",
             cornerStyle = "Rounded",
             colorScheme = "System",
-            layout = "Centered",
             privacyUrl
         }, PermissionNames.Branding.Update);
 

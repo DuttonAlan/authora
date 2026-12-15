@@ -67,7 +67,7 @@ sequenceDiagram
 - **Users, Groups and Roles** with fine-grained Permissions, plus API Roles and Groups as claims for your applications
 - **Two-step verification** with authenticator apps (TOTP), recovery codes and passkeys (WebAuthn): required for administrators by default, for everyone or per application if you like
 - **External identity providers**: sign in with Google or any OpenID Connect provider, with safe account linking
-- **Your sign-in pages**: your name, logo, colors and layout on the sign-in, consent and account pages, in English and German
+- **Your sign-in pages**: your name, logo and colors on the sign-in, consent and account pages, in English and German
 
 **For operators**
 

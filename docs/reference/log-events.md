@@ -28,7 +28,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
-| 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
+| 23001 – 23003 | Branding: changed appearance and logo, see below |
 | 25001 – 25006, 25011 – 25016 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
@@ -264,8 +264,6 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 23001 | Information | The Branding was changed: product name …, accent color … | `PUT /api/branding`. |
 | 23002 | Information | A logo (…, … bytes) was set for the Branding | `PUT /api/branding/logo`. |
 | 23003 | Information | The logo of the Branding was removed | `DELETE /api/branding/logo`. |
-| 23004 | Information | A background image (…, … bytes) was set for the Branding | `PUT /api/branding/background`. |
-| 23005 | Information | The background image of the Branding was removed | `DELETE /api/branding/background`. |
 
 ## Several instances
 

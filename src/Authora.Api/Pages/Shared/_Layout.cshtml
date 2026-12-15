@@ -1,21 +1,14 @@
 @using Authora.Api.Appearance
 @using Authora.Api.Authentication
-@using Authora.Core.Domain.Enums
 @inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
     // Pages that set ViewData["Shell"] = "account" are account settings for a signed-in User: they get a top bar with
-    // the User, a sidebar with the account navigation, and their content in a panel (or own cards). Every other page is a step of a flow (sign-in, consent, sign-out) and gets the layout of
-    // the Branding: one column, a card, or split with the background image.
+    // the User, a sidebar with the account navigation, and their content in a panel (or own cards). Every other page
+    // is a step of a flow (sign-in, consent, sign-out) and gets one column in the middle.
     var isAccount = ViewData["Shell"] as string == "account";
     var path = Context.Request.Path;
     var branding = await BrandingCache.GetAsync(Context.RequestAborted);
     var logoUrl = BrandingEndpoints.GetLogoUrl(branding);
-    var layoutClass = branding.Layout switch
-    {
-        PageLayout.Card => "layout-card",
-        PageLayout.Split => "layout-split",
-        _ => "layout-centered"
-    };
 }
 <!DOCTYPE html>
 <html lang="@System.Globalization.CultureInfo.CurrentUICulture.Name">
@@ -89,17 +82,7 @@
 }
 else
 {
-    <body class="flow-shell @layoutClass">
-        @if (branding.Layout == PageLayout.Split)
-        {
-            @* The background image, or the accent color with the product name; decoration only. *@
-            <div class="flow-aside" aria-hidden="true">
-                @if (!branding.HasBackground)
-                {
-                    <p class="flow-aside-name">@branding.ProductName</p>
-                }
-            </div>
-        }
+    <body class="flow-shell">
         <div class="flow-column">
             <main class="flow-main">
                 <p class="brand">

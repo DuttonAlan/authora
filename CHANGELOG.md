@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Remove `requireApproval` from scripts that call `PUT /api/registration-policy`. It is ignored, so a script that turns registration on now opens it without approval.
 - **Stop all instances before you apply the migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
 - The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read`, `email-templates.update`, `user-attributes.read` and `user-attributes.manage` are removed from all Roles. Other Permissions of these Roles stay.
+- **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, colors, corners and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 
 ### Removed
@@ -23,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The editor for email texts, with its page **Emails** in the admin interface, the endpoints under `/api/email-templates`, the test email (also as the `purpose` `test` of the metric `authora.email.sent`) and the log events 30001 – 30003. Emails still show your logo or product name and accent color. Audit events `email-template.*` of earlier versions can still be searched, exported and verified.
 - User attributes, with their page in the admin interface, **More information** on the account page, the endpoints under `/api/user-attributes` and the log events 3101 – 3103. The API no longer has `attributes` at Users and Consents or `releasedAttributes` at Scopes, and the data export no longer has `attributes` in `profile`. The consent screen lists only Scopes. Audit events `user-attribute.*` of earlier versions can still be searched, exported and verified.
 - Approval of self-registered Users by an administrator. Registration is on or off, still confirmed by email. The API no longer has `POST /api/users/{id}/approve`, the User state `PendingApproval` and `requireApproval` in the registration policy; the email about the approval (the `purpose` `account_approved` of the metric `authora.email.sent`) and the log events 29007 and 29008 are gone too. Audit events `user.approved` of earlier versions can still be searched, exported and verified.
+- The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`. Audit events `branding.background-changed` and `branding.background-removed` of earlier versions can still be searched, exported and verified.
 
 ## [0.7.0] - 2026-12-15
 
