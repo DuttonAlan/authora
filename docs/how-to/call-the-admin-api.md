@@ -19,8 +19,6 @@ In the admin interface, **Clients** → **Register Client**:
 
 Only allow `authora.admin` for Clients you control. Users still have to approve it on the consent screen (*Manage Authora*).
 
-Alternatively, let Authora create such a Client at startup with `Authora__Bootstrap__Client__RedirectUris__0=http://127.0.0.1:8080/callback` (see [Bootstrap](../reference/configuration.md#bootstrap)). Its Client Id is logged as event 7005.
-
 ## 2. Get an Access Token
 
 Run the Authorization Code flow with PKCE, with `scope=authora.admin`. A command-line tool or library that supports it works; by hand, follow steps 2 to 5 of [Your first application](../tutorials/first-application.md#_2-create-a-pkce-pair), with your new Client Id and `scope=authora.admin`.

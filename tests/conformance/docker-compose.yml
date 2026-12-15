@@ -61,7 +61,6 @@ services:
       AllowedHosts: authora
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=conformance
       Authora__OAuth__Issuer: https://authora:9443
-      Authora__Oidc__SigningKeyPath: /run/authora/signing-key.pem
       Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-}
       Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
       # The suite signs in once or more per test, all from one IP address.

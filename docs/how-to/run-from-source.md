@@ -6,7 +6,6 @@ This guide shows how to build and run Authora directly with the .NET SDK, e.g. t
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
 - PostgreSQL 18, e.g. `docker run -d --name authora-db -p 5432:5432 -e POSTGRES_PASSWORD=12345 postgres:18-alpine`
-- OpenSSL
 - Docker, only to run the tests
 
 ## 1. Configure the database
@@ -26,15 +25,7 @@ dotnet tool install --global dotnet-ef
 dotnet ef database update --project src/Authora.Infrastructure --startup-project src/Authora.Api
 ```
 
-## 3. Create a signing key
-
-```sh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out src/Authora.Api/signing-key.pem
-```
-
-Git ignores `*.pem` files.
-
-## 4. Run
+## 3. Run
 
 ```sh
 dotnet run --project src/Authora.Api --launch-profile https
@@ -50,7 +41,7 @@ Use the `https` profile: sign-in needs HTTPS. Trust the .NET development certifi
 
 `appsettings.Development.json` creates a first administrator, `admin@example.com` with the password `AuthoraAdmin123!`. These credentials are for local development only; never use that file outside your computer.
 
-## 5. Build and test
+## 4. Build and test
 
 ```sh
 dotnet build Authora.slnx

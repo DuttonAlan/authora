@@ -2,7 +2,7 @@
 # deployment with several instances. Guide: docs/how-to/run-several-instances.md.
 #
 # Uses the .env and secrets/ of the repository root, created as in docs/tutorials/getting-started.md
-# (signing-key.pem, tls.crt, tls.key). Email is not configured. From the repository root:
+# (tls.crt, tls.key). Email is not configured. From the repository root:
 #
 #   docker compose -f examples/several-instances/compose.yaml --env-file .env up --build
 #
@@ -27,14 +27,11 @@ x-authora: &authora
     ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
     Authora__OAuth__Issuer: https://localhost:8443
     Authora__ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
-    # The same signing keys on every instance.
-    Authora__Oidc__SigningKeyPath: /run/authora/signing-key.pem
-    # The same Data Protection keys on every instance; the image sets
+    # The same Data Protection keys on every instance, which also encrypt the signing keys in the database; the image sets
     # Authora__DataProtection__KeysPath=/var/lib/authora/keys, which both mount from one volume.
     Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
     Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
   volumes:
-    - ../../secrets/signing-key.pem:/run/authora/signing-key.pem:ro
     - dataprotection-keys:/var/lib/authora/keys
   # Longer than the shutdown timeout of 30 seconds, so an instance can finish its requests and send its queued emails.
   stop_grace_period: 40s

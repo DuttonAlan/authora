@@ -19,7 +19,7 @@ namespace Authora.Core.Application.OAuth.PushedAuthorization.Push;
 ///     <c>request_uri</c>.
 /// </summary>
 /// <remarks>
-///     Only the parameters of an authorization request are stored (<see cref="AuthorizationRequest.ParameterNames"/>),
+///     Only the parameters of an authorization request are stored (<see cref="AuthorizationRequest.ToParameters"/>),
 ///     never the credentials of the Client, and the <c>request_uri</c> only as a hash.
 /// </remarks>
 /// <param name="clientAuthenticator">Authenticates the Client like at the token endpoint.</param>

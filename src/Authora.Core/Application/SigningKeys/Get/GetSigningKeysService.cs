@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace Authora.Core.Application.SigningKeys.Get;
 
 /// <summary>
-///     The Service to get the signing keys, in both modes of key management.
+///     The Service to get the signing keys.
 /// </summary>
 /// <param name="repository">An Instance of a ISigningKeyRepository to load the keys Authora manages.</param>
 /// <param name="provider">The keys in use, for the key files.</param>
@@ -30,30 +30,23 @@ public sealed class GetSigningKeysService(
     /// <returns>The keys Authora manages, newest first, including removed ones, then the key files.</returns>
     public async Task<SigningKeysResponse> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        var settings = options.Value;
-        var responses = new List<SigningKeyResponse>();
+        var keys = await repository.GetKeys(includeRemoved: true, cancellationToken);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        if (settings.KeyManagement == KeyManagementMode.Automatic)
-        {
-            var keys = await repository.GetKeys(includeRemoved: true, cancellationToken);
-            var now = timeProvider.GetUtcNow().UtcDateTime;
+        var responses = keys
+            .OrderByDescending(key => key.ActivatesAt)
+            .ThenByDescending(key => key.CreatedAt)
+            .Select(key => ToResponse(key, keys, options.Value.AutomaticKeys, now))
+            .ToList();
 
-            responses.AddRange(keys
-                .OrderByDescending(key => key.ActivatesAt)
-                .ThenByDescending(key => key.CreatedAt)
-                .Select(key => ToResponse(key, keys, settings.AutomaticKeys, now)));
-        }
-
-        var signingKey = settings.KeyManagement == KeyManagementMode.Files ? TryGetSigningKeyId() : null;
-
-        // Key files: in Files mode all keys, in Automatic mode those of AdditionalKeyPaths.
+        // The key files of AdditionalKeyPaths.
         responses.AddRange(provider.PublishedKeys
             .Where(key => responses.All(response => response.KeyId != key.KeyId))
             .Select(key => new SigningKeyResponse(
                 null,
                 key.KeyId,
                 SigningKey.Algorithm,
-                key.KeyId == signingKey ? SigningKeyState.Active : SigningKeyState.Published,
+                SigningKeyState.Published,
                 SigningKeySource.File,
                 null,
                 null,
@@ -62,7 +55,7 @@ public sealed class GetSigningKeysService(
                 null,
                 null)));
 
-        return new SigningKeysResponse(settings.KeyManagement, responses);
+        return new SigningKeysResponse(responses);
     }
 
     /// <summary>
@@ -103,17 +96,5 @@ public sealed class GetSigningKeysService(
             state == SigningKeyState.Retired ? retiresAt + settings.RetainFor : null,
             key.RemovedAt,
             key.RevokedAt);
-    }
-
-    private string? TryGetSigningKeyId()
-    {
-        try
-        {
-            return provider.SigningKey.KeyId;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
     }
 }

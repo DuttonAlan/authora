@@ -11,12 +11,11 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] `AllowedHosts` lists the public host names, e.g. `auth.example.com`.
 - [ ] TLS is terminated by Kestrel, or by a reverse proxy that Authora trusts ([Configure a reverse proxy](configure-a-reverse-proxy.md)).
 - [ ] The connection string comes from a secret store, and its database user has only the permissions below.
-- [ ] The signing key is a mounted secret, readable only by Authora, and backed up separately from the database; or `Authora:Oidc:KeyManagement` is `Automatic` and the Data Protection keys are backed up separately from the database, see [Rotate signing keys](rotate-signing-keys.md#let-authora-rotate-keys).
 - [ ] Migrations ran before the server started.
 - [ ] After the first sign-in of the bootstrap administrator: a new password is set and `Authora__Bootstrap__Administrator__Password` is removed.
 - [ ] Health checks are wired to the orchestrator, and the logs are shipped to a separate log system.
 - [ ] Multi-factor authentication is still required for administrators (the default, see [Require multi-factor authentication](require-multi-factor-authentication.md#require-it-for-administrators)), and a second person has the `admin` Role. If the only administrator is locked out, [recover them on the server](require-multi-factor-authentication.md#recover-the-only-administrator).
-- [ ] Data Protection keys are persisted, encrypted and backed up ([Persist Data Protection keys](persist-data-protection-keys.md)): they encrypt the secrets of authenticator apps, so losing them breaks every User's second factor.
+- [ ] Data Protection keys are persisted, encrypted and backed up separately from the database ([Persist Data Protection keys](persist-data-protection-keys.md)): they encrypt the signing keys and the secrets of authenticator apps, so losing them breaks every User's second factor.
 - [ ] Database backups run and a restore was tested ([Back up and restore](back-up-and-restore.md)).
 - [ ] If Authora sends email: the SMTP server is reached over TLS (`StartTls` or `Implicit`), its password comes from a secret store, and the sender domain has SPF and DKIM records, so the emails are not marked as spam. With email, the sign-in page offers a password reset by email and Users get links to verify their address; set `Authora__PasswordReset__SelfServiceEnabled=false` if Users' mailboxes are less protected than their passwords.
 
@@ -72,17 +71,9 @@ The server user cannot `UPDATE` the audit tables, so it can only add audit event
 
 Use TLS for the connection whenever the database is on another host (`SSL Mode=VerifyFull`).
 
-## 3. Create the keys
+## 3. Prepare the Data Protection keys
 
-**Signing key** for ID Tokens (RSA, at least 2048 bits, PEM, unencrypted):
-
-```sh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem
-```
-
-Store it as a secret (Docker or Kubernetes secret, or a file readable only by the user that runs Authora, `chmod 600`). The image runs as the non-root user `app` (UID `1654`), so the file must be readable by that user. Authora logs event 9004 when other users can read or write the file. Never put the key into the image or the database, and back it up separately from the database; together they would allow forging ID Tokens.
-
-**Data Protection certificate**, so the keys that encrypt the admin cookies and the secrets of authenticator apps are encrypted at rest: see [Persist Data Protection keys](persist-data-protection-keys.md).
+Authora generates and [rotates its signing keys](rotate-signing-keys.md) itself and stores them in the database, encrypted with the Data Protection keys, like the secrets of authenticator apps. Keep the Data Protection keys on a persistent volume, encrypted with a certificate, and back them up separately from the database: see [Persist Data Protection keys](persist-data-protection-keys.md).
 
 ## 4. Configure Authora
 
@@ -94,7 +85,6 @@ AllowedHosts=auth.example.com
 ConnectionStrings__Database=Host=db.internal;Database=authora;Username=authora_app;Password=…;SSL Mode=VerifyFull
 
 Authora__OAuth__Issuer=https://auth.example.com
-Authora__Oidc__SigningKeyPath=/run/secrets/authora-signing-key.pem
 
 # Only for the first start; remove it afterwards (step 6).
 Authora__Bootstrap__Administrator__Email=you@example.com
@@ -131,7 +121,7 @@ Turn on the check of new passwords against known data breaches if your servers m
 Authora__Passwords__BreachCheck__Enabled=true
 ```
 
-Only the first 5 characters of a password's hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them). For a mirror inside your network, also set `Authora__Passwords__BreachCheck__Endpoint` and `Authora__Passwords__BreachCheck__AllowPrivateNetworks=true`. While the service cannot be reached, passwords are accepted without the check; alert on log event 9006.
+Only the first 5 characters of a password's hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them). For a mirror inside your network, also set `Authora__Passwords__BreachCheck__Endpoint` and `Authora__Passwords__BreachCheck__AllowPrivateNetworks=true`. While the service cannot be reached, passwords are accepted without the check; alert on log event 9006. Authora also tries the service once at startup: check the log for event 9007 after you turned the check on.
 
 ### Outgoing traffic
 

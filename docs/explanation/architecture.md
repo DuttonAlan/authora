@@ -7,7 +7,7 @@ Authora is a single ASP.NET Core application backed by one PostgreSQL database. 
 ```mermaid
 flowchart TD
     accTitle: Architecture of Authora
-    accDescr: Browsers reach the Razor Pages. Client applications, resource servers and the backend for frontend of the admin interface reach the controllers. Pages and controllers call Core, Core calls Infrastructure, and Infrastructure uses PostgreSQL and the PEM key files.
+    accDescr: Browsers reach the Razor Pages. Client applications, resource servers and the backend for frontend of the admin interface reach the controllers. Pages and controllers call Core, Core calls Infrastructure, and Infrastructure uses PostgreSQL and the Data Protection keys.
     Browser -- "sign-in, consent" --> Pages["Razor Pages<br/>/account/*, /oauth/authorize"]
     App["Client application"] -- "/oauth/token, /oauth/revoke,<br/>/oauth/userinfo" --> Controllers
     API["Resource server"] -- "/oauth/introspect" --> Controllers
@@ -16,10 +16,10 @@ flowchart TD
     Controllers["Controllers"] --> Core["Core: domain and use cases"]
     Core --> Infra["Infrastructure: EF Core, keys, background services"]
     Infra --> DB[("PostgreSQL<br/>identity · auth · audit")]
-    Infra --> Keys[/"PEM key files"/]
+    Infra --> Keys[/"Data Protection keys"/]
 ```
 
-One process serves everything: the OAuth and OpenID Connect endpoints, the sign-in and consent pages, the admin API and the admin interface. Background services in the same process clean up expired data, seal audit events and reload signing keys. Several instances can run side by side; they coordinate through the database.
+One process serves everything: the OAuth and OpenID Connect endpoints, the sign-in and consent pages, the admin API and the admin interface. Background services in the same process clean up expired data, seal audit events and rotate signing keys. Several instances can run side by side; they coordinate through the database.
 
 ## Four projects
 
@@ -50,7 +50,7 @@ PostgreSQL holds all state, in three schemas:
 | Schema | Content |
 |---|---|
 | `identity` | Users, Groups, Roles, Permissions, Scopes, Clients with their Redirect URIs and Secret hashes. |
-| `auth` | Sessions, Authorization Codes, Grants, Access and Refresh Tokens, as hashes only; also Consents, automatic signing keys, and the webhooks with their queue and deliveries. |
+| `auth` | Sessions, Authorization Codes, Grants, Access and Refresh Tokens, as hashes only; also Consents, signing keys, and the webhooks with their queue and deliveries. |
 | `audit` | Audit events and their hash chain. |
 
 The schemas separate data by how it is used and protected. `auth` changes constantly; its Sessions, codes, Grants and tokens can be wiped [after restoring a backup](../how-to/back-up-and-restore.md#restore) without losing configuration. `audit` is append-only for the application user, which is why the webhooks, whose rows change with every delivery, are not in it.
@@ -61,7 +61,7 @@ Authora never changes its schema at startup. Migrations are a separate, explicit
 
 ## What is not in the database
 
-- **Signing keys** live in files. A stolen database copy then cannot be used to forge ID Tokens.
+- **Signing keys** are encrypted with the Data Protection keys, which are not in the database. A stolen database copy then cannot be used to forge ID Tokens.
 - **Plain-text secrets** are never stored. Passwords are hashed with PBKDF2; Client Secrets, codes and tokens with SHA-256. A database copy cannot be used to call APIs.
 - **Data Protection keys**, which encrypt cookies and the secrets of authenticator apps, live in a separate directory and must be backed up separately from the database.
 
@@ -82,7 +82,7 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 |---|---|
 | Cleanup | Deletes expired and revoked codes, tokens, Grants and Sessions after a retention period, and old audit events. |
 | Audit chain sealer | Seals new audit events into the hash chain every few seconds. |
-| Signing key reload | Re-reads the key files, so keys can be rotated without a restart, and records changed keys in the audit log. |
+| Signing key maintenance | Creates, promotes, retires and removes signing keys on schedule, and reads them again on every instance. |
 | Back-channel logout delivery | Sends the Logout Tokens of ended Sessions to the Clients. |
 | Email delivery | Sends emails queued in memory, e.g. verification links, and handles password reset requests. |
 
@@ -90,7 +90,7 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 
 Authora runs as one or several identical instances against one database. There is no leader: every instance runs every background service, and work that must happen once is coordinated in PostgreSQL rather than in the instances.
 
-- **Advisory locks** make the work wait or skip: seeding at startup waits for the instance that seeds first; the sealing of the audit log runs under one lock, so the chain has no gaps or forks; a cleanup run holds a lock for its whole duration, and an instance that finds it held skips its run; recording a change of the signing keys runs under a lock, so it is recorded once.
+- **Advisory locks** make the work wait or skip: seeding at startup waits for the instance that seeds first; the sealing of the audit log runs under one lock, so the chain has no gaps or forks; a cleanup run holds a lock for its whole duration, and an instance that finds it held skips its run; the maintenance of the signing keys runs under a lock, so only one instance changes them at a time.
 - **`FOR UPDATE SKIP LOCKED`** spreads the back-channel logout outbox over the instances: each instance claims a batch of due notifications, and a notification claimed by one is invisible to the others until its claim expires.
 - **Per instance** are the in-memory rate limits, the email queues (an instance sends what it queued, and sends the rest before it stops), the loaded signing keys, and short-lived caches of the Branding and of the CORS origins.
 
@@ -109,7 +109,7 @@ Telemetry leaves Authora, so it carries no personal data: metric tags take value
 At startup, Authora:
 
 1. validates every setting and refuses to start with an insecure or invalid configuration;
-2. loads the signing keys;
-3. seeds what it needs to work: the Permissions, the `admin` Role, the System Scopes, the admin interface's Client and, if configured, the first administrator.
+2. seeds what it needs to work: the Permissions, the `admin` Role, the System Scopes, the admin interface's Client and, if configured, the first administrator;
+3. creates the first signing key if there is none, and loads the signing keys.
 
 Seeding is idempotent and never overwrites changes an administrator made.

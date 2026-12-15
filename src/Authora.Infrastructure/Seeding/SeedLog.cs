@@ -23,9 +23,6 @@ internal static partial class SeedLog
     [LoggerMessage(EventId = 7004, Level = LogLevel.Warning, Message = "Created the first administrator, User {UserId}. Sign in and set a new password, then remove the bootstrap password from the configuration.")]
     public static partial void AdministratorBootstrapped(this ILogger logger, Guid userId);
 
-    [LoggerMessage(EventId = 7005, Level = LogLevel.Warning, Message = "Created the Public Client {ClientId} ({ClientName}) for the admin API.")]
-    public static partial void AdminClientBootstrapped(this ILogger logger, Guid clientId, string clientName);
-
     [LoggerMessage(EventId = 7006, Level = LogLevel.Warning, Message = "No administrator who can sign in exists, so nobody can use the admin API. Set 'Authora:Bootstrap:Administrator' to create one.")]
     public static partial void NoAdministrator(this ILogger logger);
 

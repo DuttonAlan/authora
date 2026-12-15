@@ -5,6 +5,7 @@
 import { api } from '../api.js';
 import { badge, button, details, entityHeader, form, formatDate, formDialog, h, initials, pageHeader, panel } from '../dom.js';
 import { auditLink, confirmed, emptyToNull, filteredTable, run } from './common.js';
+import { selfAssertedWarning } from './user-attributes.js';
 
 /**
  * The list of Scopes.
@@ -71,6 +72,8 @@ export async function detail(context, id) {
         context.can('user-attributes.read') ? api('GET', '/user-attributes') : Promise.resolve(null)
     ]);
 
+    const selfAsserted = (attributes ?? []).filter(attribute => attribute.isUserEditable && scope.releasedAttributes.includes(attribute.name));
+
     return h('div', { class: 'stack' },
         entityHeader({
             kind: scope.isSystem ? 'System Scope' : 'Scope',
@@ -90,6 +93,9 @@ export async function detail(context, id) {
                 ['Created', formatDate(scope.createdAt)],
                 ['Modified', formatDate(scope.modifiedAt)]
             ]),
+            selfAsserted.length > 0
+                ? h('p', { class: 'panel-warning', role: 'note', text: selfAssertedWarning(selfAsserted.map(attribute => attribute.displayName)) })
+                : null,
             context.can('scopes.delete') && !scope.isSystem ? deleteActions(context, scope) : null),
             context.can('scopes.update') ? panel('Edit', form([
                 { name: 'displayName', label: 'Display name', required: true, value: scope.displayName, maxLength: 100 },
@@ -99,8 +105,8 @@ export async function detail(context, id) {
                     label: 'Released User attributes',
                     type: 'checks',
                     value: scope.releasedAttributes,
-                    options: attributes.map(attribute => ({ value: attribute.name, label: `${attribute.displayName} (${attribute.name})` })),
-                    help: 'Tokens with this Scope carry these claims: ID Tokens and UserInfo, and Access Tokens for APIs that serve the Scope.'
+                    options: attributes.map(attribute => ({ value: attribute.name, label: `${attribute.displayName} (${attribute.name})${attribute.isUserEditable ? ', edited by Users' : ''}` })),
+                    help: 'Tokens with this Scope carry these claims: ID Tokens and UserInfo, and Access Tokens for APIs that serve the Scope. Users who allowed an application this Scope before are asked again before it gets an attribute you add.'
                 }
             ].filter(field => field !== null), 'Save', values => run(() => api('PUT', `/scopes/${id}`, {
                 displayName: values.displayName,

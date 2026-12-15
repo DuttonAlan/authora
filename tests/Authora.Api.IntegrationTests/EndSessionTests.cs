@@ -6,7 +6,6 @@ using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -258,7 +257,7 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
 
         using var response = await LogoutAsync(sessionToken, new()
         {
-            ["id_token_hint"] = await ResignAsync(idToken, type)
+            ["id_token_hint"] = Resign(idToken, type)
         });
 
         await AssertErrorAsync(response, "id_token_hint");
@@ -275,7 +274,7 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
 
         using var response = await LogoutAsync(sessionToken, new()
         {
-            ["id_token_hint"] = await ResignAsync(idToken, "JWT")
+            ["id_token_hint"] = Resign(idToken, "JWT")
         });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -437,7 +436,7 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
     ///     Signs the claims of <paramref name="token"/> again with the current signing key, with the
     ///     <c>typ</c> header <paramref name="type"/>, or without one if it is <see langword="null"/>.
     /// </summary>
-    private async Task<string> ResignAsync(string token, string? type)
+    private string Resign(string token, string? type)
     {
         var parts = token.Split('.');
         var header = JsonNode.Parse(Base64Url.DecodeFromChars(parts[0]))!.AsObject();
@@ -451,10 +450,7 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
 
         var signingInput = $"{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(header.ToJsonString()))}.{parts[1]}";
 
-        using var rsa = RSA.Create();
-        rsa.ImportFromPem(await File.ReadAllTextAsync(factory.SigningKeyPath, TestContext.Current.CancellationToken));
-
-        var signature = rsa.SignData(Encoding.ASCII.GetBytes(signingInput), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var signature = factory.Services.GetRequiredService<ISigningKeyProvider>().SigningKey.Sign(Encoding.ASCII.GetBytes(signingInput));
 
         return $"{signingInput}.{Base64Url.EncodeToString(signature)}";
     }

@@ -634,8 +634,7 @@ public static class AuditEventTypes
     }
 
     /// <summary>
-    ///     The lifecycle of the signing keys Authora manages itself (<c>Authora:Oidc:KeyManagement</c> set to
-    ///     <c>Automatic</c>). The Target is the key by its <c>kid</c>; the Details name the reason: <c>Scheduled</c>,
+    ///     The lifecycle of the signing keys. The Target is the key by its <c>kid</c>; the Details name the reason: <c>Scheduled</c>,
     ///     <c>Manual</c> (an administrator started a rotation), <c>Revoked</c> or <c>Recovery</c> (the active key could not
     ///     be decrypted). Scheduled changes have no actor.
     /// </summary>
@@ -721,14 +720,8 @@ public static class AuditEventTypes
         /// </summary>
         public const string AdministratorRecovered = "system.administrator-recovered";
 
-        /// <summary>A Client was created from the configuration, for the admin API or the admin interface.</summary>
+        /// <summary>The Client of the admin interface was created.</summary>
         public const string ClientBootstrapped = "system.client-bootstrapped";
-
-        /// <summary>
-        ///     The signing key or the published keys changed. The Target is the new signing key, the Details
-        ///     list all published keys. Only recorded for key files; automatic keys record <see cref="SigningKeys"/>.
-        /// </summary>
-        public const string SigningKeysChanged = "system.signing-keys-changed";
 
         /// <summary>
         ///     The cleanup deletes the start of the audit chain after the retention. The Target is the

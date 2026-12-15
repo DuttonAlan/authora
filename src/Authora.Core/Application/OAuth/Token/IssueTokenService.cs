@@ -226,7 +226,6 @@ public sealed class IssueTokenService(
     /// </summary>
     private static string GetTokenIssuedDetails(Grant grant, TokenAudience audience, string? dpopKey)
     {
-        const string Shortened = "…' (shortened)";
         const int MaxListedAudience = 10;
 
         var audienceText = audience.Audience.Count <= MaxListedAudience
@@ -237,9 +236,7 @@ public sealed class IssueTokenService(
 
         var details = $"Grant {grant.Id}, expires at {grant.ExpiresAt:O}, {binding}, {audienceText}, {audience.Scopes.Count} Scopes '{grant.Scope}'";
 
-        return details.Length <= AuditEvent.DetailsMaxLength
-            ? details
-            : string.Concat(details.AsSpan(0, AuditEvent.DetailsMaxLength - Shortened.Length), Shortened);
+        return TextCut.Shorten(details, AuditEvent.DetailsMaxLength, "…' (shortened)");
     }
 
     /// <summary>
@@ -463,7 +460,7 @@ public sealed class IssueTokenService(
             return tokens.Response;
         }
 
-        var releasedAttributes = await userAttributeRepository.GetReleasedAttributes(scopes, cancellationToken);
+        var releasedAttributes = await userAttributeRepository.GetAttributesReleasedToClient(scopes, user.Id, client.Id, cancellationToken);
 
         var response = tokens.Response with
         {
@@ -657,6 +654,7 @@ public sealed class IssueTokenService(
 
         return await applicationClaimsReader.ReadAsync(
             grant.UserId,
+            client.Id,
             api.Id,
             ApplicationClaims.AreGroupsGranted(grant.Scopes, client),
             audience.Scopes,

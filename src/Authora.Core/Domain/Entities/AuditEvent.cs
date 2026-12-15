@@ -148,16 +148,11 @@ public sealed class AuditEvent
             OccurredAt = occurredAt,
             ActorUserId = actorUserId,
             ActorClientId = actorClientId,
-            IpAddress = Truncate(ipAddress, IpAddressMaxLength),
+            IpAddress = TextCut.Cut(ipAddress, IpAddressMaxLength),
             TargetType = targetType,
             TargetId = targetId,
             // An event must never be lost because of a long Name in its description.
-            Details = Truncate(details, DetailsMaxLength)
+            Details = TextCut.Cut(details, DetailsMaxLength)
         };
-    }
-
-    private static string? Truncate(string? value, int maxLength)
-    {
-        return value is null || value.Length <= maxLength ? value : value[..maxLength];
     }
 }

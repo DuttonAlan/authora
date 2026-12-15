@@ -39,17 +39,11 @@ public sealed class RotateSigningKeyService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The new key.</returns>
     /// <exception cref="ConflictException">
-    ///     Thrown when the keys are key files, or a next key is already waiting.
+    ///     Thrown when a next key is already waiting.
     /// </exception>
     public async Task<SigningKeyResponse> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        var settings = options.Value;
-
-        if (settings.KeyManagement != KeyManagementMode.Automatic)
-        {
-            throw new ConflictException(
-                "The signing keys are key files. Rotate them by replacing the files, or set 'Authora:Oidc:KeyManagement' to Automatic.");
-        }
+        var settings = options.Value.AutomaticKeys;
 
         await using var transaction = await repository.BeginKeyChangeAsync(cancellationToken);
 
@@ -62,8 +56,8 @@ public sealed class RotateSigningKeyService(
                 $"Key {waiting.KeyId} is already waiting to sign from {waiting.ActivatesAt:O}. Revoke it first to start over.");
         }
 
-        var activatesAt = now + settings.AutomaticKeys.PublishLead;
-        var key = generator.Generate(settings.AutomaticKeys.KeySize, now, activatesAt);
+        var activatesAt = now + settings.PublishLead;
+        var key = generator.Generate(settings.KeySize, now, activatesAt);
 
         repository.AddKey(key);
         keys.Add(key);
@@ -76,6 +70,6 @@ public sealed class RotateSigningKeyService(
 
         await reloader.ReloadAsync(cancellationToken);
 
-        return GetSigningKeysService.ToResponse(key, keys, settings.AutomaticKeys, now);
+        return GetSigningKeysService.ToResponse(key, keys, settings, now);
     }
 }

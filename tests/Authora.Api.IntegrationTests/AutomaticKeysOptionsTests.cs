@@ -10,7 +10,7 @@ using Microsoft.Extensions.Configuration;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that the settings of automatic key management are validated at startup. Needs no database.
+///     Checks that the settings of the signing keys are validated at startup. Needs no database.
 /// </summary>
 public sealed class AutomaticKeysOptionsTests
 {
@@ -19,29 +19,21 @@ public sealed class AutomaticKeysOptionsTests
     [Fact]
     public void Defaults_AreValid()
     {
-        var result = _validator.Validate(null, new OidcOptions { KeyManagement = KeyManagementMode.Automatic });
+        var result = _validator.Validate(null, new OidcOptions());
 
         Assert.True(result.Succeeded, result.FailureMessage);
     }
 
     [Fact]
-    public void SigningKeyPath_IsNotAllowed_ButAdditionalKeyPathsAre()
+    public void SigningKeyPathOfEarlierVersions_IsRejectedWithTheWayToKeepTheKeyPublished()
     {
-        var withSigningKey = _validator.Validate(null, new OidcOptions { KeyManagement = KeyManagementMode.Automatic, SigningKeyPath = "signing-key.pem" });
-        var withAdditionalKey = _validator.Validate(null, new OidcOptions { KeyManagement = KeyManagementMode.Automatic, AdditionalKeyPaths = ["previous-key.pem"] });
+        var withSigningKey = _validator.Validate(null, new OidcOptions { SigningKeyPath = "signing-key.pem" });
+        var withAdditionalKey = _validator.Validate(null, new OidcOptions { AdditionalKeyPaths = ["previous-key.pem"] });
 
         Assert.True(withSigningKey.Failed);
         Assert.Contains("SigningKeyPath", withSigningKey.FailureMessage, StringComparison.Ordinal);
+        Assert.Contains("AdditionalKeyPaths", withSigningKey.FailureMessage, StringComparison.Ordinal);
         Assert.True(withAdditionalKey.Succeeded, withAdditionalKey.FailureMessage);
-    }
-
-    [Fact]
-    public void FilesMode_StillNeedsSigningKeyPath()
-    {
-        var result = _validator.Validate(null, new OidcOptions());
-
-        Assert.True(result.Failed);
-        Assert.Contains("SigningKeyPath", result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -55,7 +47,7 @@ public sealed class AutomaticKeysOptionsTests
         var keys = new AutomaticKeysOptions();
         typeof(AutomaticKeysOptions).GetProperty(setting)!.SetValue(keys, TimeSpan.Parse(value, System.Globalization.CultureInfo.InvariantCulture));
 
-        var result = _validator.Validate(null, new OidcOptions { KeyManagement = KeyManagementMode.Automatic, AutomaticKeys = keys });
+        var result = _validator.Validate(null, new OidcOptions { AutomaticKeys = keys });
 
         Assert.True(result.Failed);
         Assert.Contains(setting, result.FailureMessage, StringComparison.Ordinal);
@@ -67,7 +59,7 @@ public sealed class AutomaticKeysOptionsTests
         // JWT Access Tokens live up to a day, the JWKS is cached for an hour.
         var keys = new AutomaticKeysOptions { RetainFor = TimeSpan.FromHours(25) };
 
-        var result = _validator.Validate(null, new OidcOptions { KeyManagement = KeyManagementMode.Automatic, AutomaticKeys = keys });
+        var result = _validator.Validate(null, new OidcOptions { AutomaticKeys = keys });
 
         Assert.True(result.Succeeded, result.FailureMessage);
     }
@@ -79,7 +71,7 @@ public sealed class AutomaticKeysOptionsTests
     {
         var result = _validator.Validate(null, new OidcOptions
         {
-            KeyManagement = KeyManagementMode.Automatic,
+           
             AutomaticKeys = new AutomaticKeysOptions { KeySize = keySize }
         });
 
@@ -90,17 +82,11 @@ public sealed class AutomaticKeysOptionsTests
     [Fact]
     public void ProductionCheck_RequiresSharedDataProtectionKeys()
     {
-        var without = ProductionSettingsCheck.Validate(Configuration(new() { ["Authora:Oidc:KeyManagement"] = "Automatic" }));
-        var with = ProductionSettingsCheck.Validate(Configuration(new()
-        {
-            ["Authora:Oidc:KeyManagement"] = "Automatic",
-            ["Authora:DataProtection:KeysPath"] = "/var/lib/authora/keys"
-        }));
-        var files = ProductionSettingsCheck.Validate(Configuration(new()));
+        var without = ProductionSettingsCheck.ValidateServer(Configuration([]));
+        var with = ProductionSettingsCheck.ValidateServer(Configuration(new() { ["Authora:DataProtection:KeysPath"] = "/var/lib/authora/keys" }));
 
-        Assert.Contains(without, failure => failure.Contains("Authora:DataProtection:KeysPath", StringComparison.Ordinal));
-        Assert.DoesNotContain(with, failure => failure.Contains("Authora:DataProtection:KeysPath", StringComparison.Ordinal));
-        Assert.DoesNotContain(files, failure => failure.Contains("Authora:DataProtection:KeysPath", StringComparison.Ordinal));
+        Assert.Contains("Authora:DataProtection:KeysPath", without, StringComparison.Ordinal);
+        Assert.Null(with);
     }
 
     private static IConfiguration Configuration(Dictionary<string, string?> values)

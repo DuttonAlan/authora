@@ -76,7 +76,11 @@ Administrators define their own [User attributes](admin-api.md#user-attributes),
 | UserInfo | If the Access Token has the Scope | At every call |
 | Introspection, JWT Access Tokens | Only for an API in the token's audience, and only for Scopes the API serves | At every introspection; when a JWT is issued |
 
-An attribute released by several of the token's Scopes appears once. A new value, or a change to what a Scope releases, therefore reaches ID Tokens and JWT Access Tokens when they are renewed. Attribute Names cannot be those of registered JWT, OpenID Connect or Authora claims, so an attribute never overwrites `sub`, `email` or `roles`. `claims_supported` is not published, so the names of the attributes stay private to the Clients that get them.
+An attribute released by several of the token's Scopes appears once. A new value, or a change to what a Scope releases, therefore reaches ID Tokens and JWT Access Tokens when they are renewed. Attribute Names cannot be those of registered JWT, OpenID Connect or Authora claims, so an attribute never overwrites `sub`, `email` or `roles`, nor names that applications commonly use for authorization, see [the list](admin-api.md#user-attributes).
+
+A third-party Client gets only the attributes the User approved, in all of the places above. The consent screen lists every attribute the requested Scopes release. If a Scope releases another one later, the Client does not get it until the User approves it at the next authorization request, see [Consent](oauth-endpoints.md#consent). First-party Clients get every released attribute.
+
+An attribute that Users may edit themselves holds what the User typed. Do not use it for authorization. `claims_supported` is not published, so the names of the attributes stay private to the Clients that get them.
 
 ## Authorization request
 
@@ -94,7 +98,7 @@ In addition to the [OAuth parameters](oauth-endpoints.md#authorization-request):
 
 | `prompt` | Behavior |
 |---|---|
-| `none` | No page is shown. `login_required` if the User is not signed in or must sign in again; `interaction_required` if the Session lacks a factor the request needs (see [Step-up](#step-up-and-required-mfa)). Otherwise the code is sent if no consent is needed: the Client is first-party, or the User's Consent contains every requested Scope. If not, `consent_required`. |
+| `none` | No page is shown. `login_required` if the User is not signed in or must sign in again; `interaction_required` if the Session lacks a factor the request needs (see [Step-up](#step-up-and-required-mfa)). Otherwise the code is sent if no consent is needed: the Client is first-party, or the User's Consent contains every requested Scope and every [User attribute](#user-attributes) these release. If not, `consent_required`. |
 | `login` | The User signs in again, even if signed in. |
 | `select_account` | Same as `login`; there is no account chooser. |
 | `consent` | The consent screen is shown, also for a first-party Client and when the User's Consent already contains the requested Scopes. |
@@ -162,11 +166,11 @@ ID Tokens are never stored and are never accepted as Access Tokens.
 
 ## Signing keys and JWKS
 
-ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits). By default it comes from the PEM file at `Authora:Oidc:SigningKeyPath` and is never stored in the database. With `Authora:Oidc:KeyManagement` set to `Automatic`, Authora generates its keys (3072 bits by default), stores them in the database with the private part encrypted with the Data Protection keys, and rotates them on a schedule: a new key is published `PublishLead` before it signs, and a retired key stays published for `RetainFor`.
+ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits). Authora generates its keys (3072 bits by default), stores them in the database with the private part encrypted with the Data Protection keys, and rotates them on a schedule: a new key is published `PublishLead` before it signs, and a retired key stays published for `RetainFor`.
 
-- The JWKS contains the signing key and the keys of `Authora:Oidc:AdditionalKeyPaths`, and with automatic keys the next and the retired keys, with only `kty`, `use`, `alg`, `kid`, `n` and `e`. The signing key comes first.
+- The JWKS contains the signing key, the next and the retired keys, and the keys of `Authora:Oidc:AdditionalKeyPaths`, with only `kty`, `use`, `alg`, `kid`, `n` and `e`. The signing key comes first.
 - The `kid` of each key is its JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), so it is the same on every instance and after restarts.
-- Key files, and automatic keys from the database, are re-read every `Authora:Oidc:KeyReloadInterval`. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
+- Every instance reads the keys again every `Authora:Oidc:KeyReloadInterval`. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
 
 ## UserInfo
 

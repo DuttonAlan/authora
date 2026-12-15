@@ -1,7 +1,7 @@
 name: Docs
 
 # Builds the website from docs/ with VitePress and publishes it to GitHub Pages:
-#   https://authora.alandutton.de/
+#   https://getauthora.dev/
 # The website shows the latest release: release.yml calls this workflow after it published the images of a version
 # tag. Pull requests only build it, so dead links fail the check before they reach main. To publish the website again
 # without a new release, e.g. after a failed deployment, run this workflow by hand on the release tag; run on a branch,

@@ -80,6 +80,14 @@ public sealed class PwnedPasswordsChecker(
         return breached;
     }
 
+    /// <summary>
+    ///     Requests one fixed range, which belongs to no password, to check that the service answers as expected.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>Why the service cannot be used, or null if it answered with a list of hashes.</returns>
+    internal async Task<string?> ProbeAsync(CancellationToken cancellationToken = default)
+        => (await GetBreachCountAsync(new string('0', PrefixLength), new string('0', SuffixLength), cancellationToken)).Failure;
+
     [SuppressMessage("Security", "CA5350:Do Not Use Weak Cryptographic Algorithms", Justification = "The range API is keyed by SHA-1. The hash is only used for the lookup and never stored.")]
     private static string Hash(string password) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));
 

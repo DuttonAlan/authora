@@ -545,6 +545,7 @@ function consentsPanel(context, user, consents) {
         table([
             { label: 'Client', render: consent => consent.clientName },
             { label: 'Scopes', render: consent => h('span', { class: 'badge-row' }, consent.scopes.map(scope => h('code', { class: 'token', text: scope.name }))) },
+            { label: 'Attributes', class: 'secondary', render: consent => consent.attributes.map(attribute => attribute.name).join(', ') },
             { label: 'Allowed', render: consent => formatDate(consent.createdAt) },
             {
                 label: '', class: 'actions-cell', render: consent => canRevoke

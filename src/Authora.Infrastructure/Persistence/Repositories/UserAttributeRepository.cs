@@ -131,8 +131,42 @@ public sealed class UserAttributeRepository(AuthoraContext context) : IUserAttri
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<UserAttribute>> GetAttributesReleasedToClient(
+        IReadOnlyCollection<string> scopeNames,
+        Guid userId,
+        Guid clientId,
+        CancellationToken cancellationToken = default)
+    {
+        if (scopeNames.Count == 0)
+        {
+            return [];
+        }
+
+        return await context.UserAttributes
+            .AsNoTracking()
+            .Where(attribute => context.Scopes.Any(scope =>
+                scopeNames.Contains(scope.Name) && scope.ReleasedAttributes.Any(released => released.Id == attribute.Id)))
+            .Where(attribute =>
+                context.Clients.Any(client => client.Id == clientId && client.IsFirstParty)
+                || context.Consents.Any(consent =>
+                    consent.UserId == userId
+                    && consent.ClientId == clientId
+                    && consent.Attributes.Any(approved => approved.Id == attribute.Id)))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> CountUsersWithValue(string name, CancellationToken cancellationToken = default)
+    {
+        return await context.Database
+            .SqlQuery<int>($"""SELECT COUNT(*)::int AS "Value" FROM identity.users WHERE "Attributes" ? {name}""")
+            .SingleAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyDictionary<string, JsonElement>> GetReleasedValuesOfUser(
         Guid userId,
+        Guid clientId,
         IReadOnlyCollection<string> scopeNames,
         CancellationToken cancellationToken = default)
     {
@@ -147,7 +181,7 @@ public sealed class UserAttributeRepository(AuthoraContext context) : IUserAttri
             return new Dictionary<string, JsonElement>(StringComparer.Ordinal);
         }
 
-        var attributes = await GetReleasedAttributes(scopeNames, cancellationToken);
+        var attributes = await GetAttributesReleasedToClient(scopeNames, userId, clientId, cancellationToken);
         var released = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
         foreach (var attribute in attributes)

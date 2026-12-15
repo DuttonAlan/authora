@@ -616,7 +616,17 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         var match = SecretPattern().Match(html);
         Assert.True(match.Success, "The page shows no secret.");
 
-        return Base32.Decode(match.Groups["secret"].Value.Replace(" ", string.Empty, StringComparison.Ordinal));
+        return DecodeBase32(match.Groups["secret"].Value.Replace(" ", string.Empty, StringComparison.Ordinal));
+    }
+
+    private static byte[] DecodeBase32(string text)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+        var bits = string.Concat(text.Select(character =>
+            Convert.ToString(alphabet.IndexOf(character, StringComparison.Ordinal), 2).PadLeft(5, '0')));
+
+        return [.. bits.Chunk(8).Where(chunk => chunk.Length == 8).Select(chunk => Convert.ToByte(new string(chunk), 2))];
     }
 
     private static string CurrentCode(byte[] secret) => Totp.ComputeCode(secret, Totp.GetTimeStep(DateTimeOffset.UtcNow));

@@ -12,7 +12,7 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 |---|---|
 | `ConnectionStrings:Database` | PostgreSQL connection string, e.g. `Host=db;Database=authora;Username=authora_app;Password=…`. |
 | `Authora:OAuth:Issuer` | The public URL of Authora, e.g. `https://auth.example.com`. HTTPS; HTTP only for loopback hosts in `Development`. No query, no fragment, no trailing `/`. All endpoint URLs and the `iss` claim are built from it. Use a dedicated host without a path: Authora serves its endpoints at the root, so a path prefix is not supported. Its host is the WebAuthn relying party Id: passkeys stop working when it changes. |
-| `Authora:Oidc:SigningKeyPath` | PEM file with the RSA private key (at least 2048 bits, unencrypted) that signs ID Tokens. Relative paths are resolved against the content root. Not needed, and not allowed, with `Authora:Oidc:KeyManagement` set to `Automatic`. |
+| `Authora:DataProtection:KeysPath` | Directory for the keys that encrypt the signing keys and other secrets, see [Data Protection](#data-protection). Not required in `Development`. The container image sets it; mount a volume there. |
 | `AllowedHosts` | Host names Authora answers to, separated by `;`, e.g. `auth.example.com`. Outside `Development`, it must be set and must not contain `*`. |
 
 ## OAuth
@@ -39,17 +39,17 @@ Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/r
 
 ## OpenID Connect
 
+Authora generates and rotates its signing keys itself, see [Rotate signing keys](../how-to/rotate-signing-keys.md).
+
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Oidc:KeyManagement` | `Files` | `Files` or `Automatic` | Where the signing keys come from: PEM files you create and replace (`Files`), or keys Authora generates, rotates and retires itself and keeps in the database, encrypted with the Data Protection keys (`Automatic`), see [Let Authora rotate keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). With `Automatic`, `Authora:DataProtection:KeysPath` must be set outside `Development`. Changing it needs a restart. |
-| `Authora:Oidc:SigningKeyPath` | – (required with `Files`) | not set with `Automatic` | See above. Startup fails if the file is missing, unreadable, encrypted, not RSA, shorter than 2048 bits or only a public key. |
-| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys that are only published in the JWKS, for key rotation. Public keys are enough. Also allowed with `Automatic`, to keep the last key file published after switching. |
+| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys (at least 2048 bits, unencrypted) that are published in the JWKS but never sign, e.g. the key file of version 0.6 or earlier, see [Switch from a key file](../how-to/rotate-signing-keys.md#switch-from-a-key-file). Public keys are enough. Startup fails if a file is missing or invalid. |
 | `Authora:Oidc:IdTokenLifetime` | `00:05:00` | at most 1 hour | Lifetime of ID Tokens. |
-| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often the key files are checked for changes. With `Automatic`, how often every instance maintains the keys and reads them again from the database, so a new active key reaches every instance within one interval. Changing it needs a restart. |
-| `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | With `Automatic`: how long a key signs before the next one takes over. |
-| `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | With `Automatic`: how long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
-| `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | With `Automatic`: how long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |
-| `Authora:Oidc:AutomaticKeys:KeySize` | `3072` | `2048`, `3072` or `4096` | With `Automatic`: the size in bits of new RSA keys. Existing keys keep their size. |
+| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often every instance maintains the signing keys and reads them and the files of `AdditionalKeyPaths` again, so a new active key reaches every instance within one interval. Changing it needs a restart. |
+| `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | How long a key signs before the next one takes over. |
+| `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | How long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
+| `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | How long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |
+| `Authora:Oidc:AutomaticKeys:KeySize` | `3072` | `2048`, `3072` or `4096` | The size in bits of new RSA keys. Existing keys keep their size. |
 
 ## Back-channel logout
 
@@ -130,7 +130,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers, the DPoP server nonces and, with `Authora:Oidc:KeyManagement` set to `Automatic`, the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and automatic signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development` with automatic signing keys. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory, and outside `Development` Authora logs the warning 24001 at startup, because several instances cannot share them. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers, the DPoP server nonces and the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and the signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development`; there, keys are otherwise kept in the home directory of the user that runs Authora. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 
@@ -181,7 +181,9 @@ New passwords can be checked against known data breaches with the range API of H
 | `Authora:Passwords:BreachCheck:Endpoint` | `https://api.pwnedpasswords.com/range` | absolute HTTPS URL without credentials, query and fragment | The URL of the range API, e.g. of a self-hosted mirror. Authora requests `{Endpoint}/{first 5 characters}` with `Add-Padding: true` and expects lines of the form `SUFFIX:COUNT`. |
 | `Authora:Passwords:BreachCheck:AllowPrivateNetworks` | `false` | | Whether `Endpoint` may be at a loopback, private, link-local or other non-public address. Set it to `true` for a mirror inside your network. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. |
 | `Authora:Passwords:BreachCheck:Timeout` | `00:00:03` | 1 to 10 seconds | How long the check may take, including reading the whole response. After that, the password is accepted without the check and log event 9006 is written, like for any other failure of the service. |
-| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | at least 1 | How often a password must appear in breaches to be refused. |
+| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | 1 to 1000 | How often a password must appear in breaches to be refused. |
+
+If the check is on, Authora requests one range at startup. If that fails, it logs an error (event 9007) with the reason and starts all the same: until the service answers, passwords are accepted without the check.
 
 ## Password reset
 
@@ -222,8 +224,6 @@ Used when Authora starts. Nothing is created a second time.
 | `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters and not a common one. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
 | `Authora:Bootstrap:Administrator:FirstName` | `Authora` | |
 | `Authora:Bootstrap:Administrator:LastName` | `Administrator` | |
-| `Authora:Bootstrap:Client:Name` | `Authora Admin` | Name of an optional Public Client for the admin API. |
-| `Authora:Bootstrap:Client:RedirectUris` | `[]` | If set, Authora creates that Client, allowed the Scope `authora.admin`, as long as no enabled Client other than the admin interface's own is allowed `authora.admin`. Useful for scripts, see [Call the admin API](../how-to/call-the-admin-api.md). |
 
 ## Admin interface
 

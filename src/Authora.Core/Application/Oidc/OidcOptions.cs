@@ -20,30 +20,21 @@ public sealed class OidcOptions
     public static readonly TimeSpan MaxIdTokenLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
-    ///     Where the signing keys come from: <see cref="KeyManagementMode.Files"/> (the default) or
-    ///     <see cref="KeyManagementMode.Automatic"/>. Changing it needs a restart.
-    /// </summary>
-    public KeyManagementMode KeyManagement { get; set; } = KeyManagementMode.Files;
-
-    /// <summary>
-    ///     Path of a PEM file with the RSA private key (at least 2048 bits) that signs ID Tokens. Relative paths are
-    ///     resolved against the content root. Required with <see cref="KeyManagementMode.Files"/>, not allowed with
-    ///     <see cref="KeyManagementMode.Automatic"/>. The key is kept out of the database, so a copy of the
-    ///     database cannot be used to forge ID Tokens. The file is reloaded when it changes, see
-    ///     <see cref="KeyReloadInterval"/>.
+    ///     Removed: the path of a PEM file with the signing key. Authora generates its signing keys itself, see
+    ///     <see cref="AutomaticKeys"/>. Only read to stop the start with an explanation while it is still set, because
+    ///     ignoring it would silently stop publishing the key that signed the tokens still in use.
     /// </summary>
     public string SigningKeyPath { get; set; } = string.Empty;
 
     /// <summary>
-    ///     Paths of PEM files with further RSA keys that are published in the JWKS but never sign, for key rotation:
-    ///     the next key before it signs, and the previous key until the ID Tokens it signed have expired.
-    ///     Public keys are enough, of private keys only the public part is published. Also allowed with
-    ///     <see cref="KeyManagementMode.Automatic"/>, to keep the last key file published after switching.
+    ///     Paths of PEM files with further RSA keys (at least 2048 bits) that are published in the JWKS but never sign,
+    ///     e.g. the key file of an earlier version until the tokens it signed have expired. Relative paths are resolved
+    ///     against the content root. Public keys are enough, of private keys only the public part is published.
     /// </summary>
     public List<string> AdditionalKeyPaths { get; set; } = [];
 
     /// <summary>
-    ///     The settings of <see cref="KeyManagementMode.Automatic"/>. Ignored with <see cref="KeyManagementMode.Files"/>.
+    ///     The schedule and size of the signing keys. They are stored in the database, encrypted with Data Protection.
     /// </summary>
     public AutomaticKeysOptions AutomaticKeys { get; set; } = new();
 
@@ -64,11 +55,9 @@ public sealed class OidcOptions
     public static readonly TimeSpan MaxKeyReloadInterval = TimeSpan.FromHours(1);
 
     /// <summary>
-    ///     How often the key files are checked for changes. A changed file or path is used from the next
-    ///     check on, without a restart. With <see cref="KeyManagementMode.Automatic"/>, how often every instance
-    ///     maintains the keys and reads them again from the database. Defaults to 1 minute, between
-    ///     <see cref="MinKeyReloadInterval"/> and <see cref="MaxKeyReloadInterval"/>. Changing the interval itself
-    ///     needs a restart.
+    ///     How often every instance maintains the signing keys and reads them and the files of
+    ///     <see cref="AdditionalKeyPaths"/> again. Defaults to 1 minute, between <see cref="MinKeyReloadInterval"/> and
+    ///     <see cref="MaxKeyReloadInterval"/>. Changing the interval itself needs a restart.
     /// </summary>
     public TimeSpan KeyReloadInterval { get; set; } = TimeSpan.FromMinutes(1);
 }

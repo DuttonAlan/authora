@@ -2,7 +2,7 @@
 
 Webhooks send each audit event to an HTTPS endpoint you run, e.g. a SIEM or a log pipeline, as soon as Authora has recorded it. Every request is signed, failed deliveries are retried, and a webhook whose endpoint stays down is disabled instead of filling the queue. This guide sets one up. The exact settings and events are in the reference: [Admin API](../reference/admin-api.md#webhooks), [Audit events](../reference/audit-events.md#webhook-payload) and [Configuration](../reference/configuration.md#webhooks).
 
-For archiving and for proving that nothing was changed, use the export instead, see [Check the integrity of the audit log](verify-the-audit-log.md#export-and-verify-offline).
+For archiving and for proving that nothing was changed, use the export instead, see [Check the integrity of the audit log](verify-the-audit-log.md#archive-an-export).
 
 ## 1. Create the webhook
 

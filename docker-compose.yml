@@ -74,7 +74,6 @@ services:
       AllowedHosts: localhost
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
       Authora__OAuth__Issuer: https://localhost:8443
-      Authora__Oidc__SigningKeyPath: /run/authora/signing-key.pem
       Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
       # Only needed until the first administrator exists. Remove it from .env afterwards.
       Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}

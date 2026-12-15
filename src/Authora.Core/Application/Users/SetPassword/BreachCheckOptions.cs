@@ -26,6 +26,12 @@ public sealed class BreachCheckOptions
     public static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
+    ///     Largest allowed <see cref="MinimumBreachCount"/>. A larger one would accept passwords that are in every list
+    ///     attackers use, and so turn the check off without saying so.
+    /// </summary>
+    public const int MaxMinimumBreachCount = 1000;
+
+    /// <summary>
     ///     Whether new passwords are checked. Defaults to <see langword="false"/>, so Authora sends nothing to another
     ///     service unless the operator decides so.
     /// </summary>
@@ -50,7 +56,8 @@ public sealed class BreachCheckOptions
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
-    ///     How often a password must appear in breaches to be refused. Defaults to 1: every known password.
+    ///     How often a password must appear in breaches to be refused. Defaults to 1: every known password. At
+    ///     most <see cref="MaxMinimumBreachCount"/>.
     /// </summary>
     public int MinimumBreachCount { get; set; } = 1;
 }

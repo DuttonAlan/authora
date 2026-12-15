@@ -54,8 +54,7 @@ public static class AuditChainHash
     }
 
     /// <summary>
-    ///     Computes the hash of a link from the stored fields of its event. Used by <see cref="Compute(long, string, AuditEvent)"/>
-    ///     and by the offline verification of an export (<c>tools/audit-export-verify</c>), so both compute the same hash.
+    ///     Computes the hash of a link from the stored fields of its event.
     /// </summary>
     /// <param name="sequence">The Sequence of the link.</param>
     /// <param name="previousHash">The hash of the previous link, or <see cref="Genesis"/>.</param>

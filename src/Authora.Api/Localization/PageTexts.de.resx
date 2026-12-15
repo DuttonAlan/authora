@@ -1192,6 +1192,12 @@
   <data name="We sent a confirmation to your email address." xml:space="preserve">
     <value>Wir haben eine Bestätigung an Ihre E-Mail-Adresse gesendet.</value>
   </data>
+  <data name="It also receives this information about you:" xml:space="preserve">
+    <value>Außerdem erhält sie diese Angaben über Sie:</value>
+  </data>
+  <data name="To download your data, first confirm it is you with your second factor." xml:space="preserve">
+    <value>Um Ihre Daten herunterzuladen, bestätigen Sie zuerst mit Ihrem zweiten Faktor, dass Sie es sind.</value>
+  </data>
   <data name="To delete your account, first confirm it is you with your second factor." xml:space="preserve">
     <value>Um Ihr Konto zu löschen, bestätigen Sie zuerst mit Ihrem zweiten Faktor, dass Sie es sind.</value>
   </data>

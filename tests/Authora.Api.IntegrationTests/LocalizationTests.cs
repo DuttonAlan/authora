@@ -537,7 +537,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
 
         Assert.Equal(definition.HasButton, texts.ButtonText is not null);
         Assert.NotEqual(definition.Defaults.Subject, texts.Subject);
-        Assert.StartsWith("Hallo {{user.firstName}},\n\n", texts.Intro, StringComparison.Ordinal);
+        Assert.StartsWith(type == EmailType.Registration ? "Guten Tag,\n\n" : "Hallo {{user.firstName}},\n\n", texts.Intro, StringComparison.Ordinal);
     }
 
     [Theory]

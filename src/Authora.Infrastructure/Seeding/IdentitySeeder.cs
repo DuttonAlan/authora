@@ -23,7 +23,7 @@ namespace Authora.Infrastructure.Seeding;
 /// <summary>
 ///     Seeds the data Authora needs at startup: the Permissions of <see cref="PermissionNames"/>, the administrator
 ///     Role with all Permissions, the <see cref="AdminApiScope"/>, the <see cref="OidcScopes"/>, the first
-///     administrator, and the Clients for the admin API and the admin interface.
+///     administrator, and the Client of the admin interface.
 /// </summary>
 /// <remarks>
 ///     Idempotent: only what is missing is created, so it runs on every start. It runs at runtime instead of
@@ -73,7 +73,6 @@ public sealed class IdentitySeeder(
         await context.SaveChangesAsync(cancellationToken);
 
         await BootstrapAdministratorAsync(administratorRole, cancellationToken);
-        await BootstrapAdminClientAsync(adminApiScope, cancellationToken);
         await SeedAdminUiClientAsync(adminApiScope, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -212,44 +211,6 @@ public sealed class IdentitySeeder(
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.System.AdministratorBootstrapped, user.Id));
         logger.AdministratorBootstrapped(user.Id);
-    }
-
-    // Independent of the administrator, so a Client configured after the administrator was created is still created.
-    // Registering a Client through the API needs an admin token, which in turn needs a Client.
-    private async Task BootstrapAdminClientAsync(Scope adminApiScope, CancellationToken cancellationToken)
-    {
-        var settings = options.Value.Client;
-
-        if (settings.RedirectUris.Count == 0)
-        {
-            return;
-        }
-
-        // The Client of the admin interface does not count: it only works from the admin interface.
-        var adminUiRedirectUri = AdminUiOptions.GetRedirectUri(oauthOptions.Value.Issuer);
-
-        var adminClientExists = await context.Clients
-            .Where(client => client.Status == ClientStatus.Enabled)
-            .Where(client => !client.RedirectUris.Any(redirectUri => redirectUri.Value == adminUiRedirectUri))
-            .AnyAsync(client => client.AllowedScopes.Any(scope => scope.Id == adminApiScope.Id), cancellationToken);
-
-        if (adminClientExists)
-        {
-            return;
-        }
-
-        var client = Client.Create(settings.Name, ClientType.Public);
-
-        foreach (var redirectUri in settings.RedirectUris)
-        {
-            client.AddRedirectUri(redirectUri);
-        }
-
-        client.AllowScope(adminApiScope);
-        context.Clients.Add(client);
-
-        auditLog.Record(AuditEntry.ForClient(AuditEventTypes.System.ClientBootstrapped, client.Id, $"Name '{client.Name}'"));
-        logger.AdminClientBootstrapped(client.Id, client.Name);
     }
 
     // The Client is found by its Redirect URI. If any Client has it, nothing is created, so an administrator can

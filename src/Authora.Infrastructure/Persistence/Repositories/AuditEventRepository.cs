@@ -153,18 +153,6 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
     }
 
     /// <inheritdoc/>
-    public async Task<AuditEventResponse?> GetLatest(string type, CancellationToken cancellationToken = default)
-    {
-        return await Project(context.AuditEvents
-                .AsNoTracking()
-                .Where(auditEvent => auditEvent.Type == type)
-                .OrderByDescending(auditEvent => auditEvent.OccurredAt)
-                .ThenByDescending(auditEvent => auditEvent.Id)
-                .Take(1))
-            .FirstOrDefaultAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
     public async IAsyncEnumerable<AuditEvent> GetEventsOfUser(
         Guid userId,
         DateTime until,

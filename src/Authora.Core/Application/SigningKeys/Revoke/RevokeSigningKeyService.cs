@@ -40,15 +40,10 @@ public sealed class RevokeSigningKeyService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the key is revoked.</returns>
     /// <exception cref="NotFoundException">Thrown when the key does not exist.</exception>
-    /// <exception cref="ConflictException">Thrown when the keys are key files, or the key is already removed.</exception>
+    /// <exception cref="ConflictException">Thrown when the key is already removed.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var settings = options.Value;
-
-        if (settings.KeyManagement != KeyManagementMode.Automatic)
-        {
-            throw new ConflictException("The signing keys are key files. Remove a key by removing its file from the configuration.");
-        }
+        var settings = options.Value.AutomaticKeys;
 
         await using var transaction = await repository.BeginKeyChangeAsync(cancellationToken);
 
@@ -74,7 +69,7 @@ public sealed class RevokeSigningKeyService(
 
             if (replacement is null)
             {
-                replacement = generator.Generate(settings.AutomaticKeys.KeySize, now, now);
+                replacement = generator.Generate(settings.KeySize, now, now);
                 repository.AddKey(replacement);
                 SigningKeyAudit.Record(auditLog, AuditEventTypes.SigningKeys.Created, replacement, SigningKeyChangeReason.Revoked, $"signs from {now:O}");
             }

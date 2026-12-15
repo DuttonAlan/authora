@@ -1,8 +1,8 @@
 # Persist Data Protection keys
 
-Authora uses ASP.NET Core Data Protection to encrypt the antiforgery tokens of its forms, the cookies of the admin interface, which hold the administrator's Access and Refresh Token, the secrets of the Users' authenticator apps, and the Client Secrets of external identity providers. This guide shows how to store its keys durably and encrypted.
+Authora uses ASP.NET Core Data Protection to encrypt the antiforgery tokens of its forms, the cookies of the admin interface, which hold the administrator's Access and Refresh Token, the private signing keys, the secrets of the Users' authenticator apps, and the Client Secrets of external identity providers. This guide shows how to store its keys durably and encrypted.
 
-You need this as soon as Users set up an authenticator app or you add an identity provider with a Client Secret, and whenever you run more than one instance or the container has no persistent home directory. Without it, the keys live in memory or in the container, so every restart signs all administrators out and makes every authenticator app unusable (Users then need a recovery code or an administrator's reset) and every identity provider fail until its Client Secret is set again, and with several instances a cookie set by one instance cannot be read by another.
+Outside `Development`, Authora does not start without a directory for these keys (`Authora:DataProtection:KeysPath`); the container image sets one, where you mount a volume. If the keys were lost, all administrators would be signed out, every authenticator app would be unusable (Users then need a recovery code or an administrator's reset), every identity provider would fail until its Client Secret is set again, and Authora would replace its signing key. With several instances that do not share the keys, a cookie set by one instance cannot be read by another.
 
 ## 1. Create a certificate
 

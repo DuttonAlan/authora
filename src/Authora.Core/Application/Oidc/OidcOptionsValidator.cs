@@ -39,26 +39,12 @@ public sealed class OidcOptionsValidator : IValidateOptions<OidcOptions>
         var failures = new List<string>();
         var section = OidcOptions.SectionName;
 
-        if (!Enum.IsDefined(options.KeyManagement))
-        {
-            failures.Add($"'{section}:{nameof(OidcOptions.KeyManagement)}' must be {nameof(KeyManagementMode.Files)} or {nameof(KeyManagementMode.Automatic)}.");
-        }
-
-        if (options.KeyManagement == KeyManagementMode.Files && string.IsNullOrWhiteSpace(options.SigningKeyPath))
+        if (!string.IsNullOrWhiteSpace(options.SigningKeyPath))
         {
             failures.Add(
-                $"'{section}:{nameof(OidcOptions.SigningKeyPath)}' must be the path of a PEM file with an RSA "
-                + "private key, e.g. via the environment variable 'Authora__Oidc__SigningKeyPath'. Create one with "
-                + "'openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out signing-key.pem', or let Authora "
-                + $"manage its keys with '{section}:{nameof(OidcOptions.KeyManagement)}' set to {nameof(KeyManagementMode.Automatic)}.");
-        }
-
-        if (options.KeyManagement == KeyManagementMode.Automatic && !string.IsNullOrWhiteSpace(options.SigningKeyPath))
-        {
-            failures.Add(
-                $"'{section}:{nameof(OidcOptions.SigningKeyPath)}' must not be set while '{section}:{nameof(OidcOptions.KeyManagement)}' "
-                + $"is {nameof(KeyManagementMode.Automatic)}: Authora generates its signing keys itself. To keep the last key file "
-                + $"published after switching, list it in '{section}:{nameof(OidcOptions.AdditionalKeyPaths)}'.");
+                $"'{section}:{nameof(OidcOptions.SigningKeyPath)}' is no longer supported: Authora generates its signing keys itself. "
+                + $"Remove the setting, and list the file in '{section}:{nameof(OidcOptions.AdditionalKeyPaths)}' until the tokens it "
+                + "signed have expired.");
         }
 
         if (options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
@@ -80,10 +66,7 @@ public sealed class OidcOptionsValidator : IValidateOptions<OidcOptions>
                 + $"{OidcOptions.MinKeyReloadInterval} and {OidcOptions.MaxKeyReloadInterval}.");
         }
 
-        if (options.KeyManagement == KeyManagementMode.Automatic)
-        {
-            ValidateAutomaticKeys(options, failures);
-        }
+        ValidateAutomaticKeys(options, failures);
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;
     }

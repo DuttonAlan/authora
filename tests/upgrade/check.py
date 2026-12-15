@@ -152,12 +152,12 @@ def key_ids():
 
 
 def check_data(state):
-    """Password, authenticator app, Client Secret, User Id, rights, signing key and audit log are intact."""
+    """Password, authenticator app, Client Secret, User Id, rights, published keys and audit log are intact."""
     tokens = sign_in_to_client(state)
     claims = httpx.get(f"{ISSUER}/oauth/userinfo", verify=False,
                        headers={"Authorization": f"Bearer {tokens['access_token']}"}).json()
     expect(claims.get("sub") == state["user_id"] and claims.get("email") == USER_EMAIL, f"Wrong UserInfo: {claims}")
-    expect(key_ids() == state["key_ids"], "The signing keys changed.")
+    expect(set(state["key_ids"]) <= set(key_ids()), "A key that signed tokens before is no longer published.")
 
     api = administrator()
     permissions = {permission["name"] for permission in api("GET", f"/users/{state['user_id']}/permissions")}

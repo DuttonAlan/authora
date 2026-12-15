@@ -16,6 +16,9 @@
   <data name="Greeting" xml:space="preserve">
     <value>Hallo {{user.firstName}},</value>
   </data>
+  <data name="Greeting.WithoutName" xml:space="preserve">
+    <value>Guten Tag,</value>
+  </data>
   <data name="Duration.Minute" xml:space="preserve">
     <value>{0} Minute</value>
   </data>

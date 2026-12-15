@@ -10,8 +10,8 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Loads the key files of the <see cref="OidcOptions"/> at startup and whenever the settings change, so a missing
-///     or invalid key is reported right away instead of on the first sign-in.
+///     Loads the files of <see cref="OidcOptions.AdditionalKeyPaths"/> at startup and whenever the settings change, so a
+///     missing or invalid key is reported right away.
 /// </summary>
 /// <param name="environment">The host environment, whose content root relative paths are resolved against.</param>
 public sealed class OidcSigningKeysValidator(IHostEnvironment environment) : IValidateOptions<OidcOptions>
@@ -21,27 +21,17 @@ public sealed class OidcSigningKeysValidator(IHostEnvironment environment) : IVa
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var automatic = options.KeyManagement == KeyManagementMode.Automatic;
-
         // Reported by OidcOptionsValidator.
-        if ((!automatic && string.IsNullOrWhiteSpace(options.SigningKeyPath)) || options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
+        if (options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
         {
             return ValidateOptionsResult.Skip;
         }
 
         try
         {
-            if (automatic)
+            foreach (var key in AdditionalKeyFiles.Parse(AdditionalKeyFiles.Read(options, environment.ContentRootPath)))
             {
-                // Only the published key files; the signing keys are in the database.
-                foreach (var key in SigningKeySet.ParsePublishedOnly(SigningKeySet.ReadAdditionalFiles(options, environment.ContentRootPath)))
-                {
-                    key.Dispose();
-                }
-            }
-            else
-            {
-                using var _ = SigningKeySet.Parse(SigningKeySet.ReadFiles(options, environment.ContentRootPath));
+                key.Dispose();
             }
         }
         catch (InvalidOperationException exception)

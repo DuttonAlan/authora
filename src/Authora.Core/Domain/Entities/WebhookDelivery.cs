@@ -127,7 +127,7 @@ public sealed class WebhookDelivery
         ArgumentException.ThrowIfNullOrEmpty(error);
 
         Attempts++;
-        LastError = error.Length > LastErrorMaxLength ? error[..LastErrorMaxLength] : error;
+        LastError = TextCut.Cut(error, LastErrorMaxLength);
         LastStatusCode = statusCode;
     }
 
@@ -167,7 +167,7 @@ public sealed class WebhookDelivery
         UtcGuard.EnsureUtc(now);
         ArgumentException.ThrowIfNullOrEmpty(error);
 
-        LastError = error.Length > LastErrorMaxLength ? error[..LastErrorMaxLength] : error;
+        LastError = TextCut.Cut(error, LastErrorMaxLength);
         GivenUpAt = now;
     }
 }

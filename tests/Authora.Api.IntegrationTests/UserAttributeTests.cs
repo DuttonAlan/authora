@@ -15,6 +15,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Domain.Exceptions;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -119,6 +120,21 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
     [InlineData("groups")]
     [InlineData("client_id")]
     [InlineData("nonce")]
+    [InlineData("role")]
+    [InlineData("Role")]
+    [InlineData("group")]
+    [InlineData("permission")]
+    [InlineData("permissions")]
+    [InlineData("scp")]
+    [InlineData("scopes")]
+    [InlineData("is_admin")]
+    [InlineData("nameid")]
+    [InlineData("unique_name")]
+    [InlineData("upn")]
+    [InlineData("oid")]
+    [InlineData("tid")]
+    [InlineData("http://schemas.microsoft.com/ws/2008/06/identity/claims/role")]
+    [InlineData("http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name")]
     public async Task Create_WithReservedClaimName_IsRejected(string name)
     {
         var adminToken = await GetAdminTokenAsync();
@@ -191,6 +207,9 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
     [Theory]
     [InlineData("String", "42")]
     [InlineData("String", "\"tab\\there\"")]
+    [InlineData("String", "\"half an emoji \\ud83d\"")]
+    [InlineData("Date", "\"\\ud800\"")]
+    [InlineData("StringList", "[\"valid\", \"\\ud800\"]")]
     [InlineData("Number", "\"42\"")]
     [InlineData("Boolean", "\"yes\"")]
     [InlineData("Date", "\"28.02.1990\"")]
@@ -231,6 +250,165 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
         }
 
         Assert.Equal(["AB-1", "CD-2345"], (await GetUserAsync(userId)).Attributes[name].EnumerateArray().Select(entry => entry.GetString()));
+    }
+
+    [Fact]
+    public void List_IsLimitedInEntriesAndLength_BeforeItIsMatched()
+    {
+        // Fails for every entry, so the other messages show that the limits are checked first.
+        var attribute = UserAttribute.Create("codes", "Codes", UserAttributeType.StringList);
+        attribute.SetPattern("never");
+
+        var tooMany = JsonSerializer.SerializeToElement(Enumerable.Repeat("a", UserAttribute.MaxListEntries + 1));
+        Assert.Contains("more than 100 entries", Assert.Throws<DomainValidationException>(() => attribute.Normalize(tooMany)).Message, StringComparison.Ordinal);
+
+        var tooLong = JsonSerializer.SerializeToElement(Enumerable.Repeat(new string('a', 1000), 11));
+        Assert.Contains("10000 characters in total", Assert.Throws<DomainValidationException>(() => attribute.Normalize(tooLong)).Message, StringComparison.Ordinal);
+
+        attribute.SetPattern(null);
+        Assert.Equal(10, attribute.Normalize(JsonSerializer.SerializeToElement(Enumerable.Repeat(new string('a', 1000), 10)))!.Value.GetArrayLength());
+    }
+
+    [Fact]
+    public void List_HasOneTimeBudgetForItsPattern()
+    {
+        // Every entry matches in the end, after the first alternative tried an exponential number of ways.
+        var attribute = UserAttribute.Create("codes", "Codes", UserAttributeType.StringList);
+        attribute.SetPattern("(?:a|aa)+b|a+");
+
+        var list = JsonSerializer.SerializeToElement(Enumerable.Repeat(new string('a', 28), UserAttribute.MaxListEntries));
+
+        Assert.Contains("could not be checked", Assert.Throws<DomainValidationException>(() => attribute.Normalize(list)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SetOwnValue_WithoutBeingAdministrator_IsDenied_UnlessUsersMayEditTheAttribute()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var limit = UniqueName("approval_limit");
+        var nickname = UniqueName("nickname");
+        await CreateAttributeAsync(adminToken, limit, "Number");
+        await CreateAttributeAsync(adminToken, nickname, "String", isUserEditable: true);
+
+        var helpdeskId = await factory.CreateUserAsync(PermissionNames.Users.Update);
+        var helpdeskToken = await factory.IssueAccessTokenAsync(helpdeskId, [AdminApiScope.Name]);
+
+        using (var denied = await SetAttributesAsync(helpdeskToken, helpdeskId, $"{{\"{limit}\": 100000, \"{nickname}\": \"Ada\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        }
+
+        Assert.Empty((await GetUserAsync(helpdeskId)).Attributes);
+
+        var failed = Assert.Single(await GetEventsAsync(helpdeskId.ToString(), AuditEventTypes.Users.Updated));
+        Assert.Equal(AuditOutcome.Failed, failed.Outcome);
+        Assert.Equal(helpdeskId, failed.ActorUserId);
+        Assert.Contains(limit, failed.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("100000", failed.Details, StringComparison.Ordinal);
+
+        using (var editable = await SetAttributesAsync(helpdeskToken, helpdeskId, $"{{\"{nickname}\": \"Ada\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, editable.StatusCode);
+        }
+
+        // Someone else sets it, and a form that sends it back unchanged is fine.
+        using (var byAdmin = await SetAttributesAsync(adminToken, helpdeskId, $"{{\"{limit}\": 100}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, byAdmin.StatusCode);
+        }
+
+        using (var unchanged = await SetAttributesAsync(helpdeskToken, helpdeskId, $"{{\"{limit}\": 100, \"{nickname}\": \"Grace\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, unchanged.StatusCode);
+        }
+
+        using (var removed = await SetAttributesAsync(helpdeskToken, helpdeskId, $"{{\"{limit}\": null}}"))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, removed.StatusCode);
+        }
+
+        // For others it stays part of the Permission, and administrators may set their own.
+        using (var other = await SetAttributesAsync(helpdeskToken, await factory.CreateUserAsync(), $"{{\"{limit}\": 5}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, other.StatusCode);
+        }
+
+        var administratorId = await factory.CreateAdministratorAsync();
+        using var own = await SetAttributesAsync(await factory.IssueAccessTokenAsync(administratorId, [AdminApiScope.Name]), administratorId, $"{{\"{limit}\": 5}}");
+        Assert.Equal(HttpStatusCode.NoContent, own.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClearValues_RemovesTheValueFromEveryUser_OnceUsersMayNoLongerEditIt()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var name = UniqueName("title");
+        var other = UniqueName("other");
+        var id = await CreateAttributeAsync(adminToken, name, "String", isUserEditable: true);
+        await CreateAttributeAsync(adminToken, other, "String");
+        var userIds = new[] { await factory.CreateUserAsync(), await factory.CreateUserAsync() };
+
+        foreach (var userId in userIds)
+        {
+            using var set = await SetAttributesAsync(adminToken, userId, $"{{\"{name}\": \"Boss\", \"{other}\": \"kept\"}}");
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        }
+
+        Assert.Equal(2, (await GetJsonAsync($"/api/user-attributes/{id}", adminToken)).GetProperty("userCount").GetInt32());
+
+        // While Users may edit it, they could enter it again right away.
+        using (var refused = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { clearValues = true }))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+
+        using (var cleared = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { isUserEditable = false, clearValues = true }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        }
+
+        Assert.Equal(0, (await GetJsonAsync($"/api/user-attributes/{id}", adminToken)).GetProperty("userCount").GetInt32());
+
+        foreach (var userId in userIds)
+        {
+            var attributes = (await GetUserAsync(userId)).Attributes;
+            Assert.False(attributes.ContainsKey(name));
+            Assert.Equal("kept", attributes[other].GetString());
+        }
+
+        var updated = Assert.Single(await GetEventsAsync(id.ToString(), AuditEventTypes.UserAttributes.Updated));
+        Assert.Contains("value removed from 2 User(s)", updated.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClearValues_AfterEditingWasTurnedOffEarlier_RemovesTheValue()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var name = UniqueName("title");
+        var id = await CreateAttributeAsync(adminToken, name, "String", isUserEditable: true);
+        var userId = await factory.CreateUserAsync();
+
+        using (var set = await SetAttributesAsync(adminToken, userId, $"{{\"{name}\": \"Boss\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        }
+
+        using (var turnedOff = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { isUserEditable = false }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, turnedOff.StatusCode);
+        }
+
+        // The value stays and is still counted, so the admin interface can offer to remove it.
+        var attribute = await GetJsonAsync($"/api/user-attributes/{id}", adminToken);
+        Assert.False(attribute.GetProperty("isUserEditable").GetBoolean());
+        Assert.Equal(1, attribute.GetProperty("userCount").GetInt32());
+
+        using (var cleared = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { isUserEditable = false, clearValues = true }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        }
+
+        Assert.False((await GetUserAsync(userId)).Attributes.ContainsKey(name));
     }
 
     [Fact]
@@ -476,6 +654,9 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
         {
             Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
         }
+
+        // A third-party Client needs the User's approval, see AttributeConsentTests.
+        await SetFirstPartyAsync(apiId);
 
         // The API requested a token for itself with a Scope it does not serve: it sees that Scope, but not its attributes.
         var otherScope = (await GetJsonAsync($"/api/scopes/{profileReleases}", adminToken)).GetProperty("name").GetString()!;
@@ -757,15 +938,19 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
     private async Task<(Guid ClientId, string RedirectUri)> CreateFirstPartyClientAsync(params string[] scopeNames)
     {
         var (clientId, redirectUri) = await factory.CreatePublicClientAsync(scopeNames);
+        await SetFirstPartyAsync(clientId);
 
+        return (clientId, redirectUri);
+    }
+
+    private async Task SetFirstPartyAsync(Guid clientId)
+    {
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
         var client = await context.Clients.SingleAsync(client => client.Id == clientId, TestContext.Current.CancellationToken);
 
         client.SetFirstParty(true);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        return (clientId, redirectUri);
     }
 
     private async Task<string> GetCodeAsync(Guid clientId, string redirectUri, string scope, IReadOnlyList<string> resources, string sessionToken)

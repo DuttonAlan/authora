@@ -24,6 +24,15 @@ export function typeLabel(type) {
     return types.find(candidate => candidate.value === type)?.label ?? type;
 }
 
+/**
+ * The warning for an attribute that Users may edit and a Scope releases: applications must not trust its value.
+ * @param {string[]} names The Display Names or Names of the attributes.
+ * @returns {string} The warning.
+ */
+export function selfAssertedWarning(names) {
+    return `Users choose the value of ${names.join(', ')} themselves, and applications receive it as a claim. Make sure that no application uses it to decide what a User may do.`;
+}
+
 const isText = type => type === 'String' || type === 'StringList';
 
 /**
@@ -67,12 +76,12 @@ function openCreate(context) {
         content: close => form([
             {
                 name: 'name', label: 'Claim name', required: true, maxLength: 100,
-                help: 'The name of the claim, e.g. department. Not a standard claim such as email or roles. It cannot be changed later.'
+                help: 'The name of the claim, e.g. department. Not a standard claim such as email, or one that applications use for authorization such as role. It cannot be changed later.'
             },
             { name: 'displayName', label: 'Display name', required: true, maxLength: 100, help: 'Shown on the account page and here.' },
             { name: 'type', label: 'Type', type: 'select', value: 'String', options: types, help: 'It cannot be changed later.' },
             { name: 'description', label: 'Description', type: 'textarea', maxLength: 500, help: 'Shown as help on the account page.' },
-            { name: 'isUserEditable', label: 'Users may change it on their account page', type: 'checkbox', value: false },
+            { name: 'isUserEditable', label: 'Users may change it on their account page', type: 'checkbox', value: false, help: 'Applications must not use such an attribute to decide what a User may do.' },
             { name: 'pattern', label: 'Pattern', maxLength: 500, advanced: true, help: 'Only for texts: a regular expression (.NET) the whole value must match, e.g. [A-Z]{2}-\\d{4}.' },
             { name: 'maxLength', label: 'Maximum length', type: 'number', min: 1, max: 1000, advanced: true, help: 'Only for texts: at most 1000 characters.' }
         ], 'Create attribute', async values => {
@@ -121,6 +130,7 @@ export async function detail(context, id) {
                 ['Edited by', attribute.isUserEditable ? 'Users and administrators' : 'Only administrators'],
                 text ? ['Pattern', attribute.pattern ? h('code', { text: attribute.pattern }) : 'None'] : null,
                 text ? ['Maximum length', String(attribute.maxLength ?? 1000)] : null,
+                ['Users with a value', String(attribute.userCount ?? 0)],
                 ['Released by', attribute.scopes.length === 0
                     ? 'No Scope'
                     : h('span', { class: 'badge-row' }, attribute.scopes.map(scope => badge(scope)))],
@@ -128,20 +138,38 @@ export async function detail(context, id) {
                 ['Modified', formatDate(attribute.modifiedAt)]
             ].filter(entry => entry !== null)),
             hint('Choose which Scopes release the attribute on the page of each Scope.'),
+            attribute.isUserEditable && attribute.scopes.length > 0
+                ? h('p', { class: 'panel-warning', role: 'note', text: selfAssertedWarning([attribute.displayName]) })
+                : null,
             canManage ? deleteActions(context, attribute) : null),
             canManage ? panel('Edit', form([
                 { name: 'displayName', label: 'Display name', required: true, value: attribute.displayName, maxLength: 100 },
                 { name: 'description', label: 'Description', type: 'textarea', value: attribute.description ?? '', maxLength: 500 },
-                { name: 'isUserEditable', label: 'Users may change it on their account page', type: 'checkbox', value: attribute.isUserEditable },
+                { name: 'isUserEditable', label: 'Users may change it on their account page', type: 'checkbox', value: attribute.isUserEditable, help: 'Applications must not use such an attribute to decide what a User may do.' },
+                attribute.userCount > 0 ? {
+                    name: 'clearValues', label: `Remove the current value from ${attribute.userCount} User(s)`, type: 'checkbox', value: false,
+                    help: 'Only while Users may not change it. Also removes values an administrator set. Values that Users entered earlier and that stay look as if an administrator had set them, to Users and to applications.'
+                } : null,
                 text ? { name: 'pattern', label: 'Pattern', value: attribute.pattern ?? '', maxLength: 500, help: 'Applies to values set from now on.' } : null,
                 text ? { name: 'maxLength', label: 'Maximum length', type: 'number', value: attribute.maxLength ?? '', min: 1, max: 1000, help: 'Empty for 1000. Applies to values set from now on.' } : null
-            ].filter(field => field !== null), 'Save', values => run(() => api('PUT', `/user-attributes/${id}`, {
-                displayName: values.displayName,
-                description: values.description.trim(),
-                isUserEditable: values.isUserEditable,
-                pattern: text ? values.pattern.trim() : null,
-                maxLength: text ? values.maxLength ?? 0 : null
-            }), 'The attribute was saved.', context))) : null));
+            ].filter(field => field !== null), 'Save', async values => {
+                // The server refuses to remove the values while Users may still enter new ones.
+                const clearValues = values.clearValues === true;
+
+                if (clearValues && !values.isUserEditable
+                    && !await confirmed('Remove values', `Remove the value of ${attribute.displayName} from ${attribute.userCount} User(s)? This cannot be undone.`)) {
+                    return;
+                }
+
+                await run(() => api('PUT', `/user-attributes/${id}`, {
+                    displayName: values.displayName,
+                    description: values.description.trim(),
+                    isUserEditable: values.isUserEditable,
+                    pattern: text ? values.pattern.trim() : null,
+                    maxLength: text ? values.maxLength ?? 0 : null,
+                    clearValues
+                }), 'The attribute was saved.', context);
+            })) : null));
 }
 
 function deleteActions(context, attribute) {

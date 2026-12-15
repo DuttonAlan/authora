@@ -118,7 +118,7 @@ The Grant's lifetime is absolute. Refreshing does not extend it, so a stolen Ref
 
 ID Tokens, Logout Tokens and JWT Access Tokens are signed; an application checks them with the public keys of the JWKS, which it may cache for an hour. A rotation must therefore never sign with a key an application cannot know yet, and never drop a key while tokens it signed are still valid.
 
-With [automatic key management](../how-to/rotate-signing-keys.md#let-authora-rotate-keys), every key goes through four states that follow from its timestamps:
+Authora [rotates its keys itself](../how-to/rotate-signing-keys.md). Every key goes through four states that follow from its timestamps:
 
 | State | Published in the JWKS | Signs | How long |
 |---|---|---|---|

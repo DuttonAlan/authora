@@ -142,7 +142,7 @@ public static class EmailRenderer
 
         return new EmailMessage(
             content.ToAddress,
-            $"{content.FirstName} {content.LastName}",
+            content.FirstName is null ? null : $"{content.FirstName} {content.LastName}".Trim(),
             subject,
             text.ToString(),
             html.ToString(),

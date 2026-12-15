@@ -85,28 +85,6 @@ public sealed record AuthorizationRequest(
     public const string UiLocalesParameter = "ui_locales";
 
     /// <summary>
-    ///     Names of all parameters of an authorization request that Authora reads.
-    /// </summary>
-    public static readonly IReadOnlyList<string> ParameterNames =
-    [
-        "client_id",
-        "redirect_uri",
-        "response_type",
-        "scope",
-        "state",
-        "code_challenge",
-        "code_challenge_method",
-        "response_mode",
-        "nonce",
-        "prompt",
-        "max_age",
-        "acr_values",
-        DpopJktParameter,
-        UiLocalesParameter,
-        ResourceParameter
-    ];
-
-    /// <summary>
     ///     OpenID Connect parameters Authora does not support. They change the meaning of the request, so OpenID
     ///     Connect Core 1.0, Section 3.1.2.6, requires an error instead of ignoring them.
     /// </summary>
@@ -163,8 +141,8 @@ public sealed record AuthorizationRequest(
     public bool IsPushedReference => RequestUri?.StartsWith(PushedAuthorizationRequest.RequestUriPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>
-    ///     The parameters of <see cref="ParameterNames"/> that were sent, without <c>request_uri</c> and the other
-    ///     unsupported ones: the single-valued ones first, then every <c>resource</c>.
+    ///     The parameters Authora reads that were sent, without <c>request_uri</c> and the other unsupported ones:
+    ///     the single-valued ones first, then every <c>resource</c>.
     /// </summary>
     /// <returns>The names and values, to send the request again or to store it.</returns>
     public List<KeyValuePair<string, string>> ToParameters()

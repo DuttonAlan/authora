@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -63,14 +64,28 @@ public sealed class UserAttribute
     /// </summary>
     public const string DateFormat = "yyyy-MM-dd";
 
-    // A badly written Pattern must not block a request for long.
+    /// <summary>
+    ///     Maximum length of all entries of a <see cref="UserAttributeType.StringList"/> value together: the list is
+    ///     loaded with the User and copied into every token that releases it.
+    /// </summary>
+    public const int ListMaxLength = 10_000;
+
+    // A badly written Pattern must not block a request for long: the limit for one text, and the one after which no
+    // further entry of a list is matched.
     private static readonly TimeSpan PatternTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan ListPatternBudget = TimeSpan.FromMilliseconds(250);
+
+    // The claim types of WS-Federation and .NET as full names, e.g. ".../identity/claims/role", which .NET
+    // applications read without any mapping.
+    private static readonly string[] ReservedPrefixes = ["http://schemas.microsoft.com/", "http://schemas.xmlsoap.org/"];
 
     /// <summary>
     ///     Claim names a custom attribute cannot have, compared case-insensitively: the registered claims of JWTs
     ///     (RFC 7519) and ID Tokens, the standard claims of OpenID Connect (OpenID Connect Core 1.0, Section 5.1),
     ///     the members of introspection responses (RFC 7662) and the claims Authora adds itself, e.g. <c>roles</c>
-    ///     and <c>groups</c>. A custom attribute must never override or impersonate them.
+    ///     and <c>groups</c>. A custom attribute must never override or impersonate them. Also the names that
+    ///     applications commonly treat as identity or authorization although no standard defines them, e.g.
+    ///     <c>role</c>, which .NET maps to the same claim as <c>roles</c>.
     /// </summary>
     public static readonly IReadOnlySet<string> ReservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -92,7 +107,12 @@ public sealed class UserAttribute
         // RFC 7662 (introspection), RFC 9068 (JWT Access Tokens), RFC 9449 (DPoP), RFC 8693 (token exchange),
         // RFC 9396 (rich authorization requests) and the claims Authora adds for applications.
         "active", "token_type", "username", "client_id", "scope", "cnf", "act", "may_act", "authorization_details",
-        "roles", "groups", "entitlements"
+        "roles", "groups", "entitlements",
+
+        // Read as authorization or identity by common frameworks, e.g. the default claim mapping of .NET, and the
+        // tokens of Microsoft Entra ID. No list can cover every application.
+        "role", "group", "permission", "permissions", "scp", "scopes", "is_admin",
+        "nameid", "unique_name", "upn", "oid", "tid"
     };
 
     private UserAttribute()
@@ -182,10 +202,10 @@ public sealed class UserAttribute
                 nameof(name));
         }
 
-        if (ReservedNames.Contains(trimmed))
+        if (ReservedNames.Contains(trimmed) || ReservedPrefixes.Any(prefix => trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
         {
             throw new DomainValidationException(
-                $"The Name '{trimmed}' is reserved for a claim of OpenID Connect, OAuth or Authora.",
+                $"The Name '{trimmed}' is reserved: it is a claim of OpenID Connect, OAuth or Authora, or applications commonly use it for authorization.",
                 nameof(name));
         }
 
@@ -335,7 +355,7 @@ public sealed class UserAttribute
             case UserAttributeType.String:
             {
                 var text = value.ValueKind == JsonValueKind.String
-                    ? CheckText(value.GetString()!)
+                    ? CheckText(GetText(value))
                     : throw Invalid("must be a text");
 
                 return text is null ? null : JsonSerializer.SerializeToElement(text);
@@ -361,7 +381,7 @@ public sealed class UserAttribute
                     throw Invalid($"must be a date in the format {DateFormat.ToUpperInvariant()}");
                 }
 
-                var text = value.GetString()!.Trim();
+                var text = GetText(value).Trim();
 
                 if (text.Length == 0)
                 {
@@ -380,24 +400,17 @@ public sealed class UserAttribute
                     throw Invalid("must be a list of texts");
                 }
 
-                var entries = new List<string>();
+                var entries = ReadEntries(value);
+                var started = Stopwatch.GetTimestamp();
 
-                foreach (var entry in value.EnumerateArray())
+                foreach (var entry in entries)
                 {
-                    if (entry.ValueKind != JsonValueKind.String)
+                    if (Stopwatch.GetElapsedTime(started) > ListPatternBudget)
                     {
-                        throw Invalid("must be a list of texts");
+                        throw Invalid(PatternTooSlow);
                     }
 
-                    if (CheckText(entry.GetString()!) is { } text)
-                    {
-                        entries.Add(text);
-                    }
-                }
-
-                if (entries.Count > MaxListEntries)
-                {
-                    throw Invalid($"must not have more than {MaxListEntries} entries");
+                    CheckText(entry);
                 }
 
                 return entries.Count == 0 ? null : JsonSerializer.SerializeToElement(entries);
@@ -460,6 +473,61 @@ public sealed class UserAttribute
         };
     }
 
+    /// <summary>
+    ///     Reads the entries of a list, trimmed and without the empty ones. Checks the limits of the whole list first,
+    ///     so a list that is too long is never matched against the <see cref="Pattern"/>.
+    /// </summary>
+    private List<string> ReadEntries(JsonElement list)
+    {
+        var entries = new List<string>();
+        var length = 0;
+
+        foreach (var entry in list.EnumerateArray())
+        {
+            if (entry.ValueKind != JsonValueKind.String)
+            {
+                throw Invalid("must be a list of texts");
+            }
+
+            var text = GetText(entry).Trim();
+
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            entries.Add(text);
+            length += text.Length;
+
+            if (entries.Count > MaxListEntries)
+            {
+                throw Invalid($"must not have more than {MaxListEntries} entries");
+            }
+
+            if (length > ListMaxLength)
+            {
+                throw Invalid($"must not be longer than {ListMaxLength} characters in total");
+            }
+        }
+
+        return entries;
+    }
+
+    /// <summary>
+    ///     Reads a JSON text. An escaped half of a surrogate pair, e.g. <c>"\ud800"</c>, is valid JSON but no text.
+    /// </summary>
+    private string GetText(JsonElement value)
+    {
+        try
+        {
+            return value.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            throw Invalid("contains an invalid character");
+        }
+    }
+
     private string? CheckText(string text)
     {
         var trimmed = text.Trim();
@@ -492,7 +560,7 @@ public sealed class UserAttribute
             }
             catch (RegexMatchTimeoutException)
             {
-                throw Invalid("could not be checked against its pattern");
+                throw Invalid(PatternTooSlow);
             }
 
             if (!matches)
@@ -503,6 +571,8 @@ public sealed class UserAttribute
 
         return trimmed;
     }
+
+    private const string PatternTooSlow = "could not be checked against its pattern";
 
     private static string WholeValue(string pattern) => $@"\A(?:{pattern})\z";
 

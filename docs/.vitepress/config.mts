@@ -30,7 +30,7 @@ export default defineConfig({
     ['meta', { property: 'og:site_name', content: 'Authora' }],
     ['meta', { property: 'og:title', content: 'Authora: self-hosted OAuth 2.1 and OpenID Connect' }],
     ['meta', { property: 'og:description', content: 'Sign-in for your apps, on your own server.' }],
-    ['meta', { property: 'og:image', content: 'https://authora.alandutton.de/og-image.png' }],
+    ['meta', { property: 'og:image', content: 'https://getauthora.dev/og-image.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
 

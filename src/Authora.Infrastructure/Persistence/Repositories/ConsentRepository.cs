@@ -28,7 +28,9 @@ public sealed class ConsentRepository(AuthoraContext context) : IConsentReposito
     public async Task<Consent?> GetConsent(Guid userId, Guid clientId, CancellationToken cancellationToken = default)
     {
         return await context.Consents
+            .AsSplitQuery()
             .Include(consent => consent.Scopes)
+            .Include(consent => consent.Attributes)
             .FirstOrDefaultAsync(consent => consent.UserId == userId && consent.ClientId == clientId, cancellationToken);
     }
 
@@ -40,6 +42,7 @@ public sealed class ConsentRepository(AuthoraContext context) : IConsentReposito
             .AsSplitQuery()
             .Include(consent => consent.Client)
             .Include(consent => consent.Scopes)
+            .Include(consent => consent.Attributes)
             .Where(consent => consent.UserId == userId)
             .OrderBy(consent => consent.Client!.Name)
             .ThenBy(consent => consent.ClientId)
@@ -61,7 +64,7 @@ public sealed class ConsentRepository(AuthoraContext context) : IConsentReposito
     /// <inheritdoc/>
     public async Task<int> DeleteConsentsOfUser(Guid userId, CancellationToken cancellationToken = default)
     {
-        // The Scopes of the Consents are deleted by the database (ON DELETE CASCADE).
+        // The Scopes and attributes of the Consents are deleted by the database (ON DELETE CASCADE).
         return await context.Consents
             .Where(consent => consent.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);

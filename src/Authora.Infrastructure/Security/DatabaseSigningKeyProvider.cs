@@ -19,8 +19,7 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Provides the signing keys Authora manages itself (<see cref="KeyManagementMode.Automatic"/>): reads them from
-///     the database, decrypts the private part of the active key, and adds the key files of
+///     Provides the signing keys: reads them from the database, decrypts the private part of the active key, and adds the key files of
 ///     <see cref="OidcOptions.AdditionalKeyPaths"/> to the published keys.
 /// </summary>
 /// <remarks>
@@ -281,12 +280,12 @@ public sealed class DatabaseSigningKeyProvider(
     {
         try
         {
-            var files = SigningKeySet.ReadAdditionalFiles(options.CurrentValue, environment.ContentRootPath);
-            var fingerprint = SigningKeySet.ComputeFingerprint(files);
+            var files = AdditionalKeyFiles.Read(options.CurrentValue, environment.ContentRootPath);
+            var fingerprint = AdditionalKeyFiles.ComputeFingerprint(files);
 
             if (fingerprint != _fileFingerprint)
             {
-                var fileKeys = SigningKeySet.ParsePublishedOnly(files);
+                var fileKeys = AdditionalKeyFiles.Parse(files);
                 _discarded.AddRange(_fileKeys);
                 _fileKeys = fileKeys;
                 _fileFingerprint = fingerprint;

@@ -61,7 +61,6 @@ var builder = WebApplication.CreateBuilder(args);
 // Without the manifest of the build output, as in a publish, this does nothing.
 builder.WebHost.UseStaticWebAssets();
 
-builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(options =>
 {
     foreach (var xmlFile in Directory.EnumerateFiles(AppContext.BaseDirectory, "Authora.*.xml"))
@@ -133,7 +132,7 @@ builder.Services.AddSingleton<ExternalLinkCookie>();
 // DPoP server nonces are protected with the same keys, so every instance that shares the key ring accepts them.
 builder.Services.AddSingleton<IDpopNonceIssuer, DataProtectionDpopNonceIssuer>();
 
-// So are the private signing keys Authora generates with 'Authora:Oidc:KeyManagement' set to Automatic.
+// So are the private signing keys.
 builder.Services.AddSingleton<ISigningKeyProtector, DataProtectionSigningKeyProtector>();
 
 builder.Services.AddHsts(options =>
@@ -268,16 +267,13 @@ if (isRecovery)
     return;
 }
 
+if (ProductionSettingsCheck.AppliesTo(app.Environment) && ProductionSettingsCheck.ValidateServer(app.Configuration) is { } failure)
+{
+    throw new InvalidOperationException($"Authora is not configured securely:{Environment.NewLine}{failure}");
+}
+
 // Creates the instruments of the Meter "Authora" now, so the gauges exist before the first request.
 app.Services.GetRequiredService<AuthoraMetrics>();
-
-// Not a startup failure, so a single instance that keeps its keys in the home directory still starts.
-if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(dataProtection.KeysPath))
-{
-    app.Services.GetRequiredService<ILoggerFactory>()
-        .CreateLogger(typeof(DataProtectionSettings).FullName!)
-        .DataProtectionKeysNotShared();
-}
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
@@ -340,8 +336,6 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-
     app.UseSwagger();
     app.UseSwaggerUI();
 }

@@ -44,7 +44,7 @@ public sealed class UpdateUserService(
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the new Email is already used by another User.</exception>
     /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is empty, only whitespace, too long, the Email is not valid, or an attribute does not exist or its value does not fit it.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User, or would change their own value of an attribute that Users may not edit.</exception>
     public async Task<UpdateUserResponse?> ExecuteAsync(
         Guid id,
         UpdateUserRequest request,
@@ -111,7 +111,16 @@ public sealed class UpdateUserService(
             {
                 // Joins the transaction above and holds the lock on the definitions until it is committed.
                 await using var attributeTransaction = await userAttributeValues.BeginChangeAsync(cancellationToken);
-                changedAttributes = await userAttributeValues.SetAsync(user, request.Attributes, cancellationToken);
+                var changed = await userAttributeValues.SetAsync(user, request.Attributes, cancellationToken);
+
+                // Checked with the changed values only, because a form sends all of them. Nothing is saved yet.
+                await privilegeGuard.EnsureCanChangeAttributesAsync(
+                    user.Id,
+                    changed,
+                    AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged: false)),
+                    cancellationToken);
+
+                changedAttributes = [.. changed.Select(attribute => attribute.Name)];
             }
 
             auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged, changedAttributes)));

@@ -36,7 +36,7 @@ Placeholders insert the values of each email. Select one in the **Placeholders**
 
 | Placeholder | Value | Emails |
 |---|---|---|
-| `{{user.firstName}}`, `{{user.lastName}}` | The name of the recipient. | All |
+| `{{user.firstName}}`, `{{user.lastName}}` | The name of the recipient. | All except the one that confirms a registration, because a stranger may have entered the name |
 | `{{user.email}}` | The email address of the account. For *Email changed*, the new address. | All |
 | `{{productName}}` | The product name of the appearance. | All |
 | `{{issuer}}` | The address of Authora, e.g. `https://auth.example.com`. | All |
@@ -47,7 +47,7 @@ Placeholders insert the values of each email. Select one in the **Placeholders**
 | `{{oldEmail}}` | The previous address, which the email goes to. | *Email changed* |
 | `{{passwordResetLink}}` | The link to the "Forgot password?" page. | *Already registered* |
 
-Other placeholders are rejected when you save. `{{passwordResetLink}}` is empty while passwords are off; a paragraph that contains it is then left out, so write it in a paragraph of its own.
+Placeholders an email does not offer are rejected when you save. `{{passwordResetLink}}` is empty while passwords are off; a paragraph that contains it is then left out, so write it in a paragraph of its own.
 
 The preview on the right shows the email with sample values and follows every change. Select **Save**: the next email uses the new texts, on every instance. Saving is recorded in the audit log as `email-template.updated`, with the texts.
 

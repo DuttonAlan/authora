@@ -35,9 +35,9 @@ public sealed class BreachCheckOptionsValidator : IValidateOptions<BreachCheckOp
         }
 
         // Padding entries have the count 0, so 0 would refuse passwords at random.
-        if (options.MinimumBreachCount < 1)
+        if (options.MinimumBreachCount is < 1 or > BreachCheckOptions.MaxMinimumBreachCount)
         {
-            failures.Add($"'{section}:{nameof(BreachCheckOptions.MinimumBreachCount)}' must be at least 1.");
+            failures.Add($"'{section}:{nameof(BreachCheckOptions.MinimumBreachCount)}' must be between 1 and {BreachCheckOptions.MaxMinimumBreachCount}.");
         }
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;

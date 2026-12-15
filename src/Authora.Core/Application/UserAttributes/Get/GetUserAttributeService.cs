@@ -29,6 +29,9 @@ public sealed class GetUserAttributeService(IUserAttributeRepository userAttribu
 
         var scopes = await userAttributeRepository.GetReleasingScopeNames(cancellationToken);
 
-        return UserAttributeResponse.From(attribute, scopes.GetValueOrDefault(attribute.Id, []));
+        return UserAttributeResponse.From(attribute, scopes.GetValueOrDefault(attribute.Id, [])) with
+        {
+            UserCount = await userAttributeRepository.CountUsersWithValue(attribute.Name, cancellationToken)
+        };
     }
 }

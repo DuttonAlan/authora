@@ -223,6 +223,40 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
+    public async Task Request_WithALinkAsName_IsNotInTheEmail()
+    {
+        await SetPoliciesAsync(enabled: true);
+        using var browser = CreateBrowser();
+        var email = NewEmail();
+
+        var (_, html) = await RegisterAsync(browser, email, firstName: "Win https://evil.example/w");
+        Assert.Contains(RegisterModel.SentMessage, html, StringComparison.Ordinal);
+
+        var message = Assert.Single(await factory.EmailSender.WaitForAsync(email));
+
+        Assert.Null(message.ToName);
+        Assert.DoesNotContain("evil.example", message.Subject + message.TextBody + message.HtmlBody, StringComparison.Ordinal);
+        Assert.StartsWith("Hello,\r\n", message.TextBody, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Ada\r\n\r\nYou won")]
+    [InlineData("Ada\u2028You won")]
+    [InlineData("Ada\tYou won")]
+    public async Task Request_WithControlCharactersInTheName_ShowsTheError_AndSendsNothing(string firstName)
+    {
+        await SetPoliciesAsync(enabled: true);
+        using var browser = CreateBrowser();
+        var email = NewEmail();
+
+        var (status, html) = await RegisterAsync(browser, email, firstName: firstName);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("must not contain control characters", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        Assert.Empty(factory.EmailSender.SentTo(email));
+    }
+
+    [Fact]
     public async Task FullFlow_WithPassword_StartedAtAuthorize_SignsIn_AndReturnsToTheClient()
     {
         await SetPoliciesAsync(enabled: true);
@@ -678,7 +712,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         return token;
     }
 
-    private async Task<(HttpStatusCode Status, string Html)> RegisterAsync(HttpClient browser, string email, string? returnUrl = null)
+    private async Task<(HttpStatusCode Status, string Html)> RegisterAsync(HttpClient browser, string email, string? returnUrl = null, string firstName = "Ada")
     {
         var page = returnUrl is null ? RegistrationLink.RegisterPath : $"{RegistrationLink.RegisterPath}?returnUrl={Uri.EscapeDataString(returnUrl)}";
 
@@ -687,7 +721,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
             page,
             RegistrationLink.RegisterPath,
             ("Email", email),
-            ("FirstName", "Ada"),
+            ("FirstName", firstName),
             ("LastName", "Lovelace"),
             ("ReturnUrl", returnUrl ?? string.Empty));
 

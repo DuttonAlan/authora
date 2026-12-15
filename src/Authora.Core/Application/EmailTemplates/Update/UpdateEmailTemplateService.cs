@@ -9,6 +9,7 @@ using Authora.Core.Application.EmailTemplates.Get;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Localization;
 using Authora.Core.Application.OAuth;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Exceptions;
 
@@ -36,8 +37,6 @@ public sealed class UpdateEmailTemplateService(
     IAuditLog auditLog,
     ILogger<UpdateEmailTemplateService> logger)
 {
-    private const string Shortened = "… (shortened)";
-
     /// <summary>
     ///     Replaces the texts of an email in a language. They apply to the next email sent, on every instance.
     /// </summary>
@@ -102,8 +101,6 @@ public sealed class UpdateEmailTemplateService(
 
         var details = $"Language {template.Language}, subject {Text(template.Subject)}, button {Text(template.ButtonText)}, intro {Text(template.Intro)}, outro {Text(template.Outro)}";
 
-        return details.Length <= AuditEvent.DetailsMaxLength
-            ? details
-            : string.Concat(details.AsSpan(0, AuditEvent.DetailsMaxLength - Shortened.Length), Shortened);
+        return TextCut.Shorten(details, AuditEvent.DetailsMaxLength);
     }
 }
