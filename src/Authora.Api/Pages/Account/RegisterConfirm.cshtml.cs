@@ -22,7 +22,7 @@ namespace Authora.Api.Pages.Account;
 
 /// <summary>
 ///     The page the link of a registration opens, where the person confirms it, choosing a password if the sign-in
-///     policy uses passwords. Creates the account and signs the person in, or leaves the account waiting for approval.
+///     policy uses passwords. Creates the account and signs the person in.
 /// </summary>
 /// <remarks>
 ///     Opening the link does not use it up, so a mail scanner that follows links does not create the account; only the
@@ -48,11 +48,6 @@ public sealed class RegisterConfirmModel(
     ///     The message when an account with the address exists. Only someone who received the link sees it.
     /// </summary>
     public const string AlreadyRegisteredMessage = "An account with this email address exists already. Sign in with it instead.";
-
-    /// <summary>
-    ///     The message when the account waits for approval.
-    /// </summary>
-    public const string PendingApprovalMessage = "Your account was created and is waiting for approval by an administrator. We will email you once you can sign in.";
 
     /// <summary>
     ///     The message when something changed at the same time.
@@ -93,11 +88,6 @@ public sealed class RegisterConfirmModel(
     public bool OffersPassword { get; private set; } = true;
 
     /// <summary>
-    ///     How the confirmation ended, or null while the form is shown.
-    /// </summary>
-    public ConfirmRegistrationStatus? Status { get; private set; }
-
-    /// <summary>
     ///     The error to show, or null.
     /// </summary>
     public string? ErrorMessage { get; private set; }
@@ -118,7 +108,7 @@ public sealed class RegisterConfirmModel(
     }
 
     /// <summary>
-    ///     Uses up the link, creates the account and signs the person in, or shows that it waits for approval.
+    ///     Uses up the link, creates the account and signs the person in.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A redirect, or the page with the outcome or an error, or 404 Not Found if registration is not available.</returns>
@@ -162,15 +152,12 @@ public sealed class RegisterConfirmModel(
         }
 
         ClearInput();
-        Status = result.Status;
 
         switch (result.Status)
         {
             case ConfirmRegistrationStatus.Created:
                 return await continuation.ContinueAsync(this, result.SignIn!, SafeReturnUrl(result.ReturnUrl), cancellationToken)
                     ?? FinishedWith(InvalidLinkMessage);
-            case ConfirmRegistrationStatus.PendingApproval:
-                return Page();
             case ConfirmRegistrationStatus.AlreadyRegistered:
                 return FinishedWith(AlreadyRegisteredMessage);
             default:

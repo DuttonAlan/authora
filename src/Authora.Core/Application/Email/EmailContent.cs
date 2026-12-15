@@ -180,15 +180,6 @@ public static class EmailContents
     }
 
     /// <summary>
-    ///     The email that tells a self-registered User that an administrator approved their account.
-    /// </summary>
-    /// <param name="user">The approved User.</param>
-    /// <param name="signInLink">The link to the sign-in page.</param>
-    /// <returns>The content.</returns>
-    public static EmailContent AccountApproved(User user, Uri signInLink)
-        => ForUser(EmailType.AccountApproved, user, signInLink);
-
-    /// <summary>
     ///     The email that tells a User that they deleted their own account, so they notice if someone else did it.
     /// </summary>
     /// <remarks>

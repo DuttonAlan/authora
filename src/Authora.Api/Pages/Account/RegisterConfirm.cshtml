@@ -1,61 +1,51 @@
 @page "/account/register/confirm"
 @using Authora.Core.Application.Registration
-@using Authora.Core.Application.Registration.Confirm
 @using Authora.Core.Application.Users.SetPassword
 @model Authora.Api.Pages.Account.RegisterConfirmModel
 @{
     ViewData["Title"] = T["Create your account"];
 }
 
-@if (Model.Status == ConfirmRegistrationStatus.PendingApproval)
+<h1>@T["Create your account"]</h1>
+
+@if (Model.ErrorMessage is not null)
 {
-    <h1>@T["Almost done"]</h1>
-    <p class="success" role="status">@T[Authora.Api.Pages.Account.RegisterConfirmModel.PendingApprovalMessage]</p>
-    <p><a href="@RegistrationLink.SignInPath">@T["Back to sign-in"]</a></p>
+    <p class="error" role="alert">@T[Model.ErrorMessage]</p>
+}
+
+@if (Model.Email is not null)
+{
+    @* Posted to the page without the token in the URL; the hidden field carries it. *@
+    <form method="post" action="@RegistrationLink.PagePath" asp-antiforgery="true">
+        <input type="hidden" name="@RegistrationLink.TokenParameter" value="@Model.Token" />
+
+        @if (Model.OffersPassword)
+        {
+            <p>@H["Choose a password for <strong>{0}</strong>.", Model.Email]</p>
+
+            @* Lets password managers save the password with the right account. *@
+            <input type="email" value="@Model.Email" autocomplete="username" readonly hidden />
+
+            <label asp-for="NewPassword">@T["Password"]</label>
+            <input asp-for="NewPassword" type="password" autocomplete="new-password" required autofocus
+                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" aria-describedby="new-password-hint" />
+            <p class="muted hint" id="new-password-hint">@T["{0} to {1} characters. A few unrelated words make a strong password.", PasswordPolicy.MinLength, PasswordPolicy.MaxLength]</p>
+
+            <label asp-for="ConfirmPassword">@T["Repeat the password"]</label>
+            <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required
+                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" />
+        }
+        else
+        {
+            <p>@H["Create the account <strong>{0}</strong>. You sign in without a password, with a code sent to this address or a passkey.", Model.Email]</p>
+        }
+
+        <div class="actions">
+            <button type="submit" class="primary">@T["Create account"]</button>
+        </div>
+    </form>
 }
 else
 {
-    <h1>@T["Create your account"]</h1>
-
-    @if (Model.ErrorMessage is not null)
-    {
-        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
-    }
-
-    @if (Model.Email is not null)
-    {
-        @* Posted to the page without the token in the URL; the hidden field carries it. *@
-        <form method="post" action="@RegistrationLink.PagePath" asp-antiforgery="true">
-            <input type="hidden" name="@RegistrationLink.TokenParameter" value="@Model.Token" />
-
-            @if (Model.OffersPassword)
-            {
-                <p>@H["Choose a password for <strong>{0}</strong>.", Model.Email]</p>
-
-                @* Lets password managers save the password with the right account. *@
-                <input type="email" value="@Model.Email" autocomplete="username" readonly hidden />
-
-                <label asp-for="NewPassword">@T["Password"]</label>
-                <input asp-for="NewPassword" type="password" autocomplete="new-password" required autofocus
-                       minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" aria-describedby="new-password-hint" />
-                <p class="muted hint" id="new-password-hint">@T["{0} to {1} characters. A few unrelated words make a strong password.", PasswordPolicy.MinLength, PasswordPolicy.MaxLength]</p>
-
-                <label asp-for="ConfirmPassword">@T["Repeat the password"]</label>
-                <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required
-                       minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" />
-            }
-            else
-            {
-                <p>@H["Create the account <strong>{0}</strong>. You sign in without a password, with a code sent to this address or a passkey.", Model.Email]</p>
-            }
-
-            <div class="actions">
-                <button type="submit" class="primary">@T["Create account"]</button>
-            </div>
-        </form>
-    }
-    else
-    {
-        <p class="muted"><a href="@RegistrationLink.SignInPath">@T["Back to sign-in"]</a></p>
-    }
+    <p class="muted"><a href="@RegistrationLink.SignInPath">@T["Back to sign-in"]</a></p>
 }

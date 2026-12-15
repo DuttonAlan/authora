@@ -288,12 +288,12 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
 
         try
         {
-            using (var off = await SendAsync(token, HttpMethod.Put, new { enabled = false, requireApproval = false, allowAccountDeletion = false }))
+            using (var off = await SendAsync(token, HttpMethod.Put, new { enabled = false, allowAccountDeletion = false }))
             {
                 Assert.Equal(HttpStatusCode.NoContent, off.StatusCode);
             }
 
-            using (var unchanged = await SendAsync(token, HttpMethod.Put, new { enabled = false, requireApproval = true }))
+            using (var unchanged = await SendAsync(token, HttpMethod.Put, new { enabled = false }))
             {
                 Assert.Equal(HttpStatusCode.NoContent, unchanged.StatusCode);
             }
@@ -302,7 +302,6 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
             var policy = await get.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Cancellation);
 
             Assert.False(policy.GetProperty("allowAccountDeletion").GetBoolean());
-            Assert.True(policy.GetProperty("requireApproval").GetBoolean());
         }
         finally
         {
@@ -416,7 +415,7 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
 
         var policy = await context.RegistrationPolicies.SingleOrDefaultAsync(Cancellation)
             ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
-        policy.Update(policy.Enabled, requireApproval: false, allowed);
+        policy.Update(policy.Enabled, allowed);
 
         await context.SaveChangesAsync(Cancellation);
     }

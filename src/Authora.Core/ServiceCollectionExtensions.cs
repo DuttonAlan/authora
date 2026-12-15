@@ -163,7 +163,6 @@ using Authora.Core.Application.SigningKeys.Revoke;
 using Authora.Core.Application.SigningKeys.Rotate;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
-using Authora.Core.Application.Users.Approve;
 using Authora.Core.Application.Users.AssignApiRole;
 using Authora.Core.Application.Users.AssignRole;
 using Authora.Core.Application.Users.Create;
@@ -435,7 +434,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateScopeService>();
 
         serviceCollection.AddTransient<ActivateUserService>();
-        serviceCollection.AddTransient<ApproveUserService>();
         serviceCollection.AddTransient<AssignUserApiRoleService>();
         serviceCollection.AddTransient<AssignRoleService>();
         serviceCollection.AddTransient<CreateUserService>();

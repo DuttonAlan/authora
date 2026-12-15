@@ -24,17 +24,11 @@ internal static partial class RegistrationLog
     [LoggerMessage(EventId = 29004, Level = LogLevel.Warning, Message = "A registration email was not sent: {Reason}.")]
     public static partial void RegistrationEmailNotSent(this ILogger logger, string reason);
 
-    [LoggerMessage(EventId = 29005, Level = LogLevel.Information, Message = "User {UserId} registered themselves (waiting for approval: {PendingApproval}).")]
-    public static partial void UserRegistered(this ILogger logger, Guid userId, bool pendingApproval);
+    [LoggerMessage(EventId = 29005, Level = LogLevel.Information, Message = "User {UserId} registered themselves.")]
+    public static partial void UserRegistered(this ILogger logger, Guid userId);
 
     [LoggerMessage(EventId = 29006, Level = LogLevel.Warning, Message = "A registration link was rejected: {Reason}.")]
     public static partial void RegistrationRejected(this ILogger logger, string reason);
-
-    [LoggerMessage(EventId = 29007, Level = LogLevel.Information, Message = "User {UserId} was approved.")]
-    public static partial void UserApproved(this ILogger logger, Guid userId);
-
-    [LoggerMessage(EventId = 29008, Level = LogLevel.Warning, Message = "The email that tells User {UserId} about the approval was not queued, because the email queue is full.")]
-    public static partial void ApprovalEmailNotQueued(this ILogger logger, Guid userId);
 
     [LoggerMessage(EventId = 29009, Level = LogLevel.Information, Message = "A registration request was not stored, because registration was turned off meanwhile.")]
     public static partial void RegistrationNoLongerAvailable(this ILogger logger);

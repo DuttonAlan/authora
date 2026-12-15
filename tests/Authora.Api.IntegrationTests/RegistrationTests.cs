@@ -28,7 +28,7 @@ namespace Authora.Api.IntegrationTests;
 
 /// <summary>
 ///     Checks self-registration: the registration policy and its endpoints, the registration and confirmation pages,
-///     that they do not reveal which addresses have an account, approval by an administrator, and the limits.
+///     that they do not reveal which addresses have an account, and the limits.
 /// </summary>
 /// <remarks>
 ///     The policies apply to the whole server, so every test sets them first. The tests of a class run one after another.
@@ -87,18 +87,18 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
 
         try
         {
-            using var refused = await PutPolicyAsync(token, enabled: true, requireApproval: false);
+            using var refused = await PutPolicyAsync(token, enabled: true);
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
 
             // Only turning it on needs email.
-            using var allowed = await PutPolicyAsync(token, enabled: false, requireApproval: true);
+            using var allowed = await PutPolicyAsync(token, enabled: false);
             Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
 
             using var get = await SendAsync(token, HttpMethod.Get, "/api/registration-policy");
             var policy = await get.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
 
             Assert.False(policy.GetProperty("enabled").GetBoolean());
-            Assert.True(policy.GetProperty("requireApproval").GetBoolean());
+            Assert.False(policy.TryGetProperty("requireApproval", out _));
             Assert.False(policy.GetProperty("emailEnabled").GetBoolean());
         }
         finally
@@ -114,17 +114,17 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         var token = await CreateAdministratorTokenAsync();
         var before = await CountEventsAsync(AuditEventTypes.Registration.PolicyUpdated);
 
-        using (var changed = await PutPolicyAsync(token, enabled: true, requireApproval: false))
+        using (var changed = await PutPolicyAsync(token, enabled: true))
         {
             Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
         }
 
-        using (var unchanged = await PutPolicyAsync(token, enabled: true, requireApproval: false))
+        using (var unchanged = await PutPolicyAsync(token, enabled: true))
         {
             Assert.Equal(HttpStatusCode.NoContent, unchanged.StatusCode);
         }
 
-        using (var incomplete = await SendAsync(token, HttpMethod.Put, "/api/registration-policy", new { enabled = true }))
+        using (var incomplete = await SendAsync(token, HttpMethod.Put, "/api/registration-policy", new { allowAccountDeletion = true }))
         {
             Assert.Equal(HttpStatusCode.BadRequest, incomplete.StatusCode);
         }
@@ -136,7 +136,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
             .ToListAsync(Cancellation);
 
         Assert.Equal(before + 1, events.Count);
-        Assert.Equal("Registration on, approval by an administrator off, account deletion by Users on", events[^1].Details);
+        Assert.Equal("Registration on, account deletion by Users on", events[^1].Details);
         Assert.Equal(AuditTargetTypes.RegistrationPolicy, events[^1].TargetType);
         Assert.Equal(RegistrationPolicy.SingletonId.ToString(), events[^1].TargetId);
     }
@@ -155,20 +155,15 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         Assert.Equal(HttpStatusCode.Forbidden, await SendForStatusAsync(nobody, HttpMethod.Get, "/api/registration-policy"));
         Assert.Equal(HttpStatusCode.OK, await SendForStatusAsync(reader, HttpMethod.Get, "/api/registration-policy"));
 
-        using (var notAllowed = await PutPolicyAsync(reader, enabled: true, requireApproval: true))
+        using (var notAllowed = await PutPolicyAsync(reader, enabled: true))
         {
             Assert.Equal(HttpStatusCode.Forbidden, notAllowed.StatusCode);
         }
 
-        using (var allowed = await PutPolicyAsync(updater, enabled: true, requireApproval: true))
+        using (var allowed = await PutPolicyAsync(updater, enabled: true))
         {
             Assert.Equal(HttpStatusCode.NoContent, allowed.StatusCode);
         }
-
-        // Approving is managing access.
-        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
-
-        Assert.Equal(HttpStatusCode.Forbidden, await SendForStatusAsync(reader, HttpMethod.Post, $"/api/users/{userId}/approve"));
     }
 
     [Fact]
@@ -315,7 +310,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         var registered = Assert.Single(await GetEventsAsync(AuditEventTypes.Users.Registered, user.Id));
 
         Assert.Equal(user.Id, registered.ActorUserId);
-        Assert.Equal("Active, with a password", registered.Details);
+        Assert.Equal("With a password", registered.Details);
         Assert.DoesNotContain(token, registered.Details ?? string.Empty, StringComparison.Ordinal);
 
         // The password works for the next sign-in.
@@ -353,7 +348,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
 
             Assert.False(user.HasPassword);
             Assert.True(user.IsEmailVerified);
-            Assert.Equal("Active, without a password", Assert.Single(await GetEventsAsync(AuditEventTypes.Users.Registered, user.Id)).Details);
+            Assert.Equal("Without a password", Assert.Single(await GetEventsAsync(AuditEventTypes.Users.Registered, user.Id)).Details);
 
             // Signs in again with a code sent to the verified address.
             using var other = CreateBrowser();
@@ -516,114 +511,28 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task Approval_LeavesTheUserWaiting_AndRefusesSignIn_UntilApproved()
+    public async Task UserWithoutPasswordOrSignIn_IsNotShownAsInvited()
     {
-        await SetPoliciesAsync(enabled: true, requireApproval: true);
-        var email = NewEmail();
-        using var browser = CreateBrowser();
+        var user = User.Register(NewEmail(), "Ada", "Lovelace", passwordHash: null);
 
-        await RegisterAsync(browser, email);
-        var token = ReadToken(Assert.Single(await factory.EmailSender.WaitForAsync(email)));
-
-        using (var confirmed = await ConfirmAsync(browser, token, Password))
+        await using (var scope = factory.Services.CreateAsyncScope())
         {
-            Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
-            Assert.Contains(RegisterConfirmModel.PendingApprovalMessage, await confirmed.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
-        }
-
-        var user = await GetUserByEmailAsync(email);
-
-        Assert.Equal(UserState.PendingApproval, user.State);
-        Assert.False(user.CanSignIn);
-        Assert.False(user.IsInvitationPending);
-        Assert.Empty(await GetSessionsAsync(user.Id));
-        Assert.Equal("Waiting for approval, with a password", Assert.Single(await GetEventsAsync(AuditEventTypes.Users.Registered, user.Id)).Details);
-
-        // The same answer as for a wrong password.
-        using (var refused = await SignInAsync(email))
-        {
-            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
-            Assert.Contains(LoginModel.InvalidCredentialsMessage, WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync(Cancellation)), StringComparison.Ordinal);
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            context.Add(user);
+            await context.SaveChangesAsync(Cancellation);
         }
 
         var admin = await CreateAdministratorTokenAsync();
 
-        using (var waiting = await SendAsync(admin, HttpMethod.Get, "/api/users?state=PendingApproval&pageSize=100"))
+        // No password and no sign-in yet, like an invited User, but nobody invited them.
+        using (var details = await SendAsync(admin, HttpMethod.Get, $"/api/users/{user.Id}"))
         {
-            var list = await waiting.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+            var body = await details.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
 
-            Assert.Contains(list.GetProperty("items").EnumerateArray(), item => item.GetProperty("id").GetGuid() == user.Id);
-            Assert.All(list.GetProperty("items").EnumerateArray(), item => Assert.Equal("PendingApproval", item.GetProperty("state").GetString()));
+            Assert.Equal("Active", body.GetProperty("state").GetString());
+            Assert.False(body.GetProperty("hasPassword").GetBoolean());
+            Assert.False(body.GetProperty("invitationPending").GetBoolean());
         }
-
-        // An approval is never recorded as an activation, also not by deactivating and then activating.
-        Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/activate"));
-        Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/deactivate"));
-        Assert.Equal(UserState.PendingApproval, (await GetUserByEmailAsync(email)).State);
-        Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
-        Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
-
-        Assert.Equal(UserState.Active, (await GetUserByEmailAsync(email)).State);
-        Assert.Single(await GetEventsAsync(AuditEventTypes.Users.Approved, user.Id));
-        Assert.Empty(await GetEventsAsync(AuditEventTypes.Users.Activated, user.Id));
-        Assert.Equal("Your account was approved", (await factory.EmailSender.WaitForAsync(email, 2))[1].Subject);
-
-        using var signedIn = await SignInAsync(email);
-
-        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
-    }
-
-    [Fact]
-    public async Task Approval_WithPasswordsOff_DoesNotShowTheUserAsInvited()
-    {
-        await SetPoliciesAsync(enabled: true, requireApproval: true, password: false, emailCode: true);
-
-        try
-        {
-            var email = NewEmail();
-            using var browser = CreateBrowser();
-
-            await RegisterAsync(browser, email);
-            var token = ReadToken(Assert.Single(await factory.EmailSender.WaitForAsync(email)));
-
-            using (var confirmed = await ConfirmAsync(browser, token, password: null))
-            {
-                Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
-            }
-
-            var user = await GetUserByEmailAsync(email);
-            var admin = await CreateAdministratorTokenAsync();
-
-            Assert.True(user.IsSelfRegistered);
-            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
-
-            // No password and no sign-in yet, like an invited User, but nobody invited them.
-            using (var details = await SendAsync(admin, HttpMethod.Get, $"/api/users/{user.Id}"))
-            {
-                var body = await details.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-
-                Assert.Equal("Active", body.GetProperty("state").GetString());
-                Assert.False(body.GetProperty("hasPassword").GetBoolean());
-                Assert.False(body.GetProperty("invitationPending").GetBoolean());
-            }
-
-            Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/invitation"));
-        }
-        finally
-        {
-            await SetPoliciesAsync(enabled: false);
-        }
-    }
-
-    [Fact]
-    public async Task Approve_RefusesAUserWhoDoesNotWait()
-    {
-        await SetPoliciesAsync(enabled: false);
-        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
-        var admin = await CreateAdministratorTokenAsync();
-
-        Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{userId}/approve"));
-        Assert.Equal(HttpStatusCode.NotFound, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{Guid.NewGuid()}/approve"));
     }
 
     [Fact]
@@ -684,14 +593,14 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         });
     }
 
-    private async Task SetPoliciesAsync(bool enabled, bool requireApproval = false, bool password = true, bool emailCode = false)
+    private async Task SetPoliciesAsync(bool enabled, bool password = true, bool emailCode = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
         var registration = await context.RegistrationPolicies.SingleOrDefaultAsync(Cancellation)
             ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
-        registration.Update(enabled, requireApproval, registration.AllowAccountDeletion);
+        registration.Update(enabled, registration.AllowAccountDeletion);
 
         var signIn = await context.SignInPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(SignInPolicy.CreateDefault()).Entity;
         signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false, emailCodeAfterPassword: false);
@@ -743,13 +652,6 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         }
 
         return await PostFormAsync(browser, page, RegistrationLink.PagePath, [.. fields]);
-    }
-
-    private async Task<HttpResponseMessage> SignInAsync(string email)
-    {
-        using var browser = CreateBrowser();
-
-        return await PostFormAsync(browser, LoginPath, LoginPath, ("Email", email), ("Password", Password), ("ReturnUrl", "/account"));
     }
 
     private static async Task<HttpResponseMessage> PostFormAsync(HttpClient browser, string page, string path, params (string Name, string Value)[] fields)
@@ -852,8 +754,8 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     private async Task<string> CreateAdministratorTokenAsync()
         => await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
 
-    private Task<HttpResponseMessage> PutPolicyAsync(string token, bool enabled, bool requireApproval)
-        => SendAsync(token, HttpMethod.Put, "/api/registration-policy", new { enabled, requireApproval });
+    private Task<HttpResponseMessage> PutPolicyAsync(string token, bool enabled)
+        => SendAsync(token, HttpMethod.Put, "/api/registration-policy", new { enabled });
 
     private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string path, object? body = null)
     {

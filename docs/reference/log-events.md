@@ -32,7 +32,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 25001 – 25006, 25011 – 25016 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
-| 29001 – 29009 | Self-registration: the policy, registrations and their emails, new accounts and approvals, see below |
+| 29001 – 29009 | Self-registration: the policy, registrations and their emails, and new accounts, see below |
 
 ## Email
 
@@ -98,10 +98,8 @@ Registrations and their emails are only logged, never audited: anyone can send t
 | 29002 | Information | Sent a link to confirm registration request …, valid until … | Logged by the background handling once the mail server accepted the email. |
 | 29003 | Information | A registration was requested for the Email of User … | The address has an account, so it got the notice "You already have an account" instead of a link. Many in a row for one User suggest someone probing for accounts. |
 | 29004 | Warning | A registration email was not sent: … | The address got `Authora:Registration:MaxEmailsPerHour` emails in the last hour, or the email could not be sent (14004 has the reason). |
-| 29005 | Information | User … registered themselves (waiting for approval: …) | The link was used and the account created; also recorded as `user.registered`. |
+| 29005 | Information | User … registered themselves | The link was used and the account created; also recorded as `user.registered`. |
 | 29006 | Warning | A registration link was rejected: … | Unknown, expired or used link, or an account with the address was created meanwhile. |
-| 29007 | Information | User … was approved | Through the admin API; also recorded as `user.approved`. |
-| 29008 | Warning | The email that tells User … about the approval was not queued, because the email queue is full | The approval stands; tell the User yourself. |
 | 29009 | Information | A registration request was not stored, because registration was turned off meanwhile | It waited in the queue while registration was turned off, or email delivery stopped. |
 
 ## Email verification

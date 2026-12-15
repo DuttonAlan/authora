@@ -19,7 +19,7 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/users` | `users.read` | List; filter by `state` (`Active`, `Inactive`, `PendingApproval`, `Deactivated`, `Deleted`) and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
+| `GET /api/users` | `users.read` | List; filter by `state` (`Active`, `Inactive`, `Deactivated`, `Deleted`) and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
 | `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password), and `locale`, the language the User chose for the pages and emails (`null` for none). `hasSignInMethod` is `false` if the User has no way to sign in under the [sign-in policy](#sign-in-policy); send them a setup link with `POST /api/users/{id}/invitation`. |
 | `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and optionally an initial `password` (12 to 128 characters, not a common one, nor [known from a data breach](configuration.md#breached-passwords) if that check is on). Without `password`, the User is [invited by email](oauth-endpoints.md#invitations) to choose it (`400` if email delivery is not configured). The response has the `id` and `invitationSent`: `true`, `false` if the User was created but the mail server did not accept the email, or `null` with a password. With a password, a verification link is sent in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
 | `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. Also sends a setup link to a User who has no way to sign in anymore, e.g. after their passkey was removed. |
@@ -27,9 +27,8 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | `POST /api/users/{id}/email-verification` | `users.update` | Email the User a link to confirm their address (see [Email verification](configuration.md#email-verification)); earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or the Email is already verified; `502` if the mail server could not be reached or rejected the email. |
 | `POST /api/users/{id}/email-verified` | `users.update` | Mark the Email as verified without a link, so `email_verified` becomes `true`. Applications may trust a verified Email to belong to the User, so only mark addresses the User is known to own. Open verification links stop working. Idempotent; `409` if the User is deleted. |
 | `DELETE /api/users/{id}` | `users.delete` | Delete; ends all Sessions and tokens. |
-| `POST /api/users/{id}/deactivate` | `users.manage-access` | Block sign-in and end all Sessions and tokens. `409` for a User who waits for approval: approve them, or delete them to reject the registration. |
-| `POST /api/users/{id}/activate` | `users.manage-access` | Allow sign-in again. `409` for a User who waits for approval: approve them instead. |
-| `POST /api/users/{id}/approve` | `users.manage-access` | Approve a [self-registered](#registration) User in the state `PendingApproval`, so they can sign in. They get an email that says so, if email delivery is configured. `409` if the User does not wait for approval. To reject a registration, delete the User. |
+| `POST /api/users/{id}/deactivate` | `users.manage-access` | Block sign-in and end all Sessions and tokens. |
+| `POST /api/users/{id}/activate` | `users.manage-access` | Allow sign-in again. |
 | `POST /api/users/{id}/unlock` | `users.manage-access` | End a lockout after failed sign-ins, also in browsers that count on their own. `lockoutEndAt` of the User is the latest of these lockouts. |
 | `POST /api/users/{id}/revoke-sessions` | `users.manage-access` | Sign out everywhere: end all Sessions and tokens. |
 | `GET /api/users/{id}/sessions` | `users.manage-access` | The active Sessions of the User, the most recently used first: browser and operating system (parsed from the `User-Agent` at sign-in, `null` if unknown), IP address of the sign-in, sign-in, last authentication and last activity time, expiry, authentication methods, and the Clients that received tokens in each. Ended Sessions are not listed. |
@@ -182,10 +181,8 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/registration-policy` | `registration.read` | `enabled` and `requireApproval` (both default `false`), `allowAccountDeletion` (whether signed-in Users can delete their own account at `/account/delete`; `true` for a new installation, `false` after an upgrade from a version without this setting), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
-| `PUT /api/registration-policy` | `registration.update` | Replace `enabled` and `requireApproval`, both required; `allowAccountDeletion` is optional and keeps its value when left out. `400` if `enabled` is `true` while email delivery is not configured. |
-
-Self-registered Users who wait for approval have the state `PendingApproval`; list them with `GET /api/users?state=PendingApproval`, approve them with `POST /api/users/{id}/approve`, or delete them to reject the registration.
+| `GET /api/registration-policy` | `registration.read` | `enabled` (default `false`), `allowAccountDeletion` (whether signed-in Users can delete their own account at `/account/delete`; `true` for a new installation, `false` after an upgrade from a version without this setting), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
+| `PUT /api/registration-policy` | `registration.update` | Change the policy. `enabled` is required; `allowAccountDeletion` is optional and keeps its value when left out. `400` if `enabled` is `true` while email delivery is not configured. |
 
 ## Signing keys
 

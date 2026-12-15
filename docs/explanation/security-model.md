@@ -134,7 +134,7 @@ Self-registration is off by default and needs email delivery, because the addres
 
 The page answers every address the same way and only queues the request; the background handling sends a new address the link and an address with an account a notice that it exists, so neither the page nor its response time reveals who has an account. Only the owner of the mailbox learns it, from the email. Each address gets a few registration emails per hour at most, and the form has a rate limit per IP address. Registrations are not written to the audit log: anyone can send them, and the audit log keeps its events, so they could flood it. They are logged instead; the audit log records the account once it exists (`user.registered`).
 
-Two links for the same address create one User at most: confirming holds a lock on the address, checks again that no User has it, and removes the other registrations. With approval required, the new User is in a state of their own that every way to sign in refuses exactly like a deactivated account, so the sign-in page does not reveal that an account waits for approval.
+Two links for the same address create one User at most: confirming holds a lock on the address, checks again that no User has it, and removes the other registrations.
 
 ### Password reset proves control of the mailbox, nothing more
 

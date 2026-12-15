@@ -152,18 +152,6 @@ If you forgot your password, choose a new one at {{passwordResetLink}}.</value>
   <data name="already-registered.Outro" xml:space="preserve">
     <value>If you did not ask for an account, ignore this email. Nothing was changed.</value>
   </data>
-  <data name="account-approved.Subject" xml:space="preserve">
-    <value>Your account was approved</value>
-  </data>
-  <data name="account-approved.Intro" xml:space="preserve">
-    <value>an administrator approved your account {{user.email}} at {{issuer}}. You can sign in now:</value>
-  </data>
-  <data name="account-approved.ButtonText" xml:space="preserve">
-    <value>Sign in</value>
-  </data>
-  <data name="account-approved.Outro" xml:space="preserve">
-    <value>If you did not create an account, contact the administrator.</value>
-  </data>
   <data name="account-deleted.Subject" xml:space="preserve">
     <value>Your account was deleted</value>
   </data>

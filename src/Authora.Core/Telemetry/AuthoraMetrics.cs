@@ -549,9 +549,6 @@ public sealed class AuthoraMetrics
         /// <summary>The notice to a registration's address that an account with it exists already.</summary>
         public const string AlreadyRegistered = "already_registered";
 
-        /// <summary>The notice that an administrator approved a self-registered account.</summary>
-        public const string AccountApproved = "account_approved";
-
         /// <summary>The notice that a User deleted their own account.</summary>
         public const string AccountDeleted = "account_deleted";
 
