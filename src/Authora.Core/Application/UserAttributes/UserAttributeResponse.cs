@@ -35,6 +35,12 @@ public sealed record UserAttributeResponse(
     DateTime? ModifiedAt)
 {
     /// <summary>
+    ///     The number of Users who have a value. Only in the details of one attribute, null in the list.
+    /// </summary>
+    /// <example>42</example>
+    public int? UserCount { get; init; }
+
+    /// <summary>
     ///     Creates the response for an attribute.
     /// </summary>
     /// <param name="attribute">The attribute.</param>

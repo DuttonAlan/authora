@@ -1886,6 +1886,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("client_served_scopes", "identity");
                 });
 
+            modelBuilder.Entity("ConsentAttribute", b =>
+                {
+                    b.Property<Guid>("ConsentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserAttributeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ConsentId", "UserAttributeId");
+
+                    b.HasIndex("UserAttributeId");
+
+                    b.ToTable("consent_attributes", "auth");
+                });
+
             modelBuilder.Entity("ConsentScope", b =>
                 {
                     b.Property<Guid>("ConsentId")
@@ -2308,6 +2323,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.Scope", null)
                         .WithMany()
                         .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ConsentAttribute", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.Consent", null)
+                        .WithMany()
+                        .HasForeignKey("ConsentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Authora.Core.Domain.Entities.UserAttribute", null)
+                        .WithMany()
+                        .HasForeignKey("UserAttributeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

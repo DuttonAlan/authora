@@ -122,6 +122,7 @@ public sealed class IntrospectTokenService(
         var readsAsApi = caller.IsApi && accessToken.Audience.Contains(caller.Id);
         var applicationClaims = await applicationClaimsReader.ReadAsync(
             accessToken.UserId,
+            accessToken.ClientId,
             readsAsApi ? caller.Id : null,
             accessToken.GroupsGranted,
             readsAsApi ? [.. visibleScopes.Where(scope => IsServedBy(caller, scope))] : [],

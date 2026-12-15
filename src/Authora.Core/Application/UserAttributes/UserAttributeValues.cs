@@ -40,9 +40,9 @@ public sealed class UserAttributeValues(IUserAttributeRepository userAttributeRe
     /// <param name="user">The User to change.</param>
     /// <param name="values">The values by attribute Name; <c>null</c> removes a value.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The Names of the attributes whose value changed.</returns>
+    /// <returns>The attributes whose value changed.</returns>
     /// <exception cref="DomainValidationException">Thrown when an attribute does not exist, or a value does not fit it.</exception>
-    public async Task<IReadOnlyList<string>> SetAsync(
+    public async Task<IReadOnlyList<UserAttribute>> SetAsync(
         User user,
         IReadOnlyDictionary<string, JsonElement> values,
         CancellationToken cancellationToken = default)
@@ -52,7 +52,7 @@ public sealed class UserAttributeValues(IUserAttributeRepository userAttributeRe
 
         var attributes = await LoadAsync(values.Keys, userEditableOnly: false, cancellationToken);
 
-        return [.. values.Where(entry => user.SetAttribute(attributes[entry.Key], entry.Value)).Select(entry => entry.Key)];
+        return [.. values.Where(entry => user.SetAttribute(attributes[entry.Key], entry.Value)).Select(entry => attributes[entry.Key])];
     }
 
     /// <summary>

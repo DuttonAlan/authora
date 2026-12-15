@@ -67,7 +67,7 @@ public sealed class GetUserInfoService(
         var user = await userRepository.GetUserById(userId, cancellationToken)
             ?? throw new OAuthException(OAuthErrors.InvalidToken, "The Access Token is invalid, expired or revoked.");
 
-        var releasedAttributes = await userAttributeRepository.GetReleasedAttributes(token.Scopes, cancellationToken);
+        var releasedAttributes = await userAttributeRepository.GetAttributesReleasedToClient(token.Scopes, userId, token.ClientId, cancellationToken);
 
         return IdentityClaims.Get(user, token.Scopes, releasedAttributes);
     }

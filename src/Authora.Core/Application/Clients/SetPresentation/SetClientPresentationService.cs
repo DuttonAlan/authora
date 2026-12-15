@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Domain;
 
 using Microsoft.Extensions.Logging;
 
@@ -60,7 +61,7 @@ public sealed class SetClientPresentationService(
         {
             null => "none",
             { Length: <= MaxAuditedLinkLength } => $"'{link}'",
-            _ => $"'{link[..MaxAuditedLinkLength]}…' (shortened)"
+            _ => $"'{TextCut.Cut(link, MaxAuditedLinkLength)}…' (shortened)"
         };
     }
 }

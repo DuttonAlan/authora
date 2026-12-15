@@ -139,13 +139,15 @@ public sealed class UserAttributesController(
     ///     This is a partial update: only fields that are set in the request are changed, fields that are null or
     ///     missing are left unchanged. An empty Description or Pattern removes it, a maximum length of 0 removes it.
     ///     Name and type cannot be changed. New rules apply to values set afterwards; stored values stay.
+    ///     Values that Users entered also stay when they may no longer change the attribute, and applications cannot tell
+    ///     them from those an administrator set. Send ClearValues to remove the value from every User.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the attribute.</param>
     /// <param name="request">The request to change the attribute.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content if the attribute was changed.</returns>
     /// <response code="204">Responds with no content once the attribute was changed.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid, or a Pattern or maximum length is set for a type without texts.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid, a Pattern or maximum length is set for a type without texts, or ClearValues is set while Users may change the attribute.</response>
     /// <response code="404">Responds with problem details if no attribute with the given Id exists.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}")]

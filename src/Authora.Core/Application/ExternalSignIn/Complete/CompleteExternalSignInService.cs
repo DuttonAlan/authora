@@ -413,7 +413,8 @@ public sealed class CompleteExternalSignInService(
     // A name the provider did not report, or one Authora cannot store, becomes the local part of the Email.
     private static string NameOrFallback(string? name, string email)
     {
-        var trimmed = name?.Trim();
+        // Control characters, e.g. line breaks, are not allowed in names, see User.SetFirstName.
+        var trimmed = name is null ? null : User.ReplaceControlCharacters(name).Trim();
 
         if (string.IsNullOrEmpty(trimmed))
         {
@@ -422,7 +423,7 @@ public sealed class CompleteExternalSignInService(
             trimmed = at > 0 ? email[..at].Trim() : email;
         }
 
-        return trimmed.Length > User.NameMaxLength ? trimmed[..User.NameMaxLength].Trim() : trimmed;
+        return TextCut.Cut(trimmed, User.NameMaxLength).Trim();
     }
 
     private async Task<ExternalSignInResult> StartSessionAsync(

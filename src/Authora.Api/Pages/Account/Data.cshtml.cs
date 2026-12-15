@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Authora.Api.Authentication;
+using Authora.Api.Authorization;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account.ExportData;
 using Authora.Core.Application.Registration.Get;
@@ -23,11 +24,12 @@ namespace Authora.Api.Pages.Account;
 ///     delete their account. Users who are not signed in are sent to the sign-in page first.
 /// </summary>
 /// <remarks>
-///     Downloading is rate limited per User, because every export reads all their data.
+///     Requires a recent authentication, and a second factor in the Session if the User has one, like deleting the
+///     account. Downloading is rate limited per User, because every export reads all their data.
 /// </remarks>
 /// <param name="exportAccountDataService">The Service to collect the data.</param>
 /// <param name="getRegistrationPolicyService">Tells whether Users can delete their account.</param>
-[Authorize]
+[Authorize(Policy = AuthorizationPolicies.RecentAuthentication)]
 [EnableRateLimiting(RateLimitPolicies.DataExport)]
 public sealed class DataModel(
     ExportAccountDataService exportAccountDataService,
@@ -55,29 +57,37 @@ public sealed class DataModel(
     public bool CanDeleteAccount { get; private set; }
 
     /// <summary>
-    ///     Shows what the download contains.
+    ///     Whether the User must complete their second factor in this Session first.
+    /// </summary>
+    public bool NeedsStepUp { get; private set; }
+
+    /// <summary>
+    ///     The step-up that comes back to this page.
+    /// </summary>
+    public string StepUpUrl => $"{StepUpModel.PagePath}?returnUrl={Uri.EscapeDataString(PagePath)}";
+
+    /// <summary>
+    ///     Shows what the download contains, or what the User must do first.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>A Task that completes once the page is loaded.</returns>
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    /// <returns>The page, or a redirect to sign in again.</returns>
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        CanDeleteAccount = (await getRegistrationPolicyService.ExecuteAsync(cancellationToken)).AllowAccountDeletion;
+        return await ShowAsync(await exportAccountDataService.CheckAsync(User.GetUserId(), User.GetSessionId(), cancellationToken), cancellationToken);
     }
 
     /// <summary>
     ///     Sends the data of the User as a JSON file.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The file, or the sign-in page if the Session ended.</returns>
+    /// <returns>The file, or what the User must do first.</returns>
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var export = await exportAccountDataService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), cancellationToken);
+        var (status, export) = await exportAccountDataService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), cancellationToken);
 
         if (export is null)
         {
-            SessionCookie.Delete(Response);
-
-            return Redirect($"{Request.PathBase}{SessionAuthenticationHandler.SignInPath}?returnUrl={Uri.EscapeDataString($"{Request.PathBase}{PagePath}")}");
+            return await ShowAsync(status, cancellationToken);
         }
 
         var fileName = $"account-data-{export.ExportedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.json";
@@ -89,5 +99,26 @@ public sealed class DataModel(
         await JsonSerializer.SerializeAsync(Response.Body, export, SerializerOptions, cancellationToken);
 
         return new EmptyResult();
+    }
+
+    private async Task<IActionResult> ShowAsync(ExportAccountDataStatus status, CancellationToken cancellationToken)
+    {
+        if (status == ExportAccountDataStatus.SessionEnded)
+        {
+            SessionCookie.Delete(Response);
+
+            return Redirect($"{Request.PathBase}{SessionAuthenticationHandler.SignInPath}?returnUrl={Uri.EscapeDataString($"{Request.PathBase}{PagePath}")}");
+        }
+
+        if (status == ExportAccountDataStatus.SignInRequired)
+        {
+            // Sign in again, then come back here.
+            return Forbid();
+        }
+
+        NeedsStepUp = status == ExportAccountDataStatus.StepUpRequired;
+        CanDeleteAccount = (await getRegistrationPolicyService.ExecuteAsync(cancellationToken)).AllowAccountDeletion;
+
+        return Page();
     }
 }

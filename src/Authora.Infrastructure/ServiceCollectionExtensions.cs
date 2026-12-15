@@ -188,6 +188,8 @@ public static class ServiceCollectionExtensions
         // inside Authora's network unless allowed. Without the loggers of the factory, which would log the URL with the
         // first characters of the hash next to the User whose password it is.
         serviceCollection.AddTransient<IBreachedPasswordChecker, PwnedPasswordsChecker>();
+        serviceCollection.AddTransient<PwnedPasswordsChecker>();
+        serviceCollection.AddHostedService<BreachCheckProbeService>();
         serviceCollection.AddHttpClient(PwnedPasswordsChecker.HttpClientName)
             .RemoveAllLoggers()
             .ConfigureHttpClient((serviceProvider, http) =>

@@ -23,6 +23,7 @@ public sealed class ApplicationClaimsReader(
     ///     Reads the claims of a User for a token. A User who cannot sign in has none.
     /// </summary>
     /// <param name="userId">Id of the User, or null for a token of a Client for itself, which gets no claims.</param>
+    /// <param name="clientId">Id of the Client the token was issued to: the User's Consent for it decides which attributes are released.</param>
     /// <param name="apiId">Id of the API the token is meant for, whose API Roles are read, or null for none.</param>
     /// <param name="includeGroups">Whether to read the released Groups, see <see cref="ApplicationClaims.AreGroupsGranted"/>.</param>
     /// <param name="attributeScopes">
@@ -32,6 +33,7 @@ public sealed class ApplicationClaimsReader(
     /// <returns>The claims.</returns>
     public async Task<ApplicationClaims> ReadAsync(
         Guid? userId,
+        Guid clientId,
         Guid? apiId,
         bool includeGroups,
         IReadOnlyCollection<string> attributeScopes,
@@ -53,7 +55,7 @@ public sealed class ApplicationClaimsReader(
             : [];
 
         IReadOnlyDictionary<string, JsonElement> attributes = attributeScopes.Count > 0
-            ? await userAttributeRepository.GetReleasedValuesOfUser(user, attributeScopes, cancellationToken)
+            ? await userAttributeRepository.GetReleasedValuesOfUser(user, clientId, attributeScopes, cancellationToken)
             : ApplicationClaims.None.Attributes;
 
         return new ApplicationClaims(roles, groups, attributes);

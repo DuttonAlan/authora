@@ -15,13 +15,13 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
 | 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
-| 9001 – 9006 | Signing keys from key files; 9006: a new password could not be checked against known data breaches, see [below](#events-worth-alerting-on) |
+| 9001 – 9007 | Signing keys from key files; 9006 and 9007: new passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
 | 13001 | Admin API changes denied because they exceed the caller's rights |
 | 14001 – 14006, 14011 – 14014, 14021 – 14035 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops |
-| 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
+| 15001 – 15002 | Consents granted on the consent screen (with the number of further User attributes) and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
 | 18001, 18011 – 18015 | Back-channel logout: Sessions ended explicitly, and the delivery of Logout Tokens, see below |
@@ -375,6 +375,7 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 | 9003 | Error | The changed key files could not be loaded | The previous keys stay in use; health check `signing-keys` is `Degraded`. |
 | 9004 | Warning | The signing key file … can be read or written by other users | Restrict the file to the user that runs Authora. |
 | 9006 | Warning | A new password could not be checked against known data breaches … | The password was accepted without the check, see [Breached passwords](configuration.md#breached-passwords). Check that the host of `Authora:Passwords:BreachCheck:Endpoint` is reachable from Authora. |
+| 9007 | Error | The check of new passwords against known data breaches does not work: the request to … at startup failed: … | Logged once at startup. `Authora:Passwords:BreachCheck:Endpoint` is wrong or unreachable, or at a private address without `AllowPrivateNetworks`; passwords are accepted without the check until it answers. |
 | 25006, 25012 | Error | … signing key … cannot be decrypted … | The Data Protection key ring is missing or differs between instances. |
 | 25005 | Warning | Signing key … was revoked | Expected only after a key was compromised. |
 | 25013, 25014 | Error | The signing keys could not be loaded / The maintenance of the signing keys failed | Retried with the next run; a rotation may be stuck. |

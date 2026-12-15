@@ -96,7 +96,7 @@ public sealed record SessionDevice(string? Browser, string? OperatingSystem, str
     /// <returns>The value, at most <paramref name="maxLength"/> characters long, or null.</returns>
     internal static string? Truncate(string? value, int maxLength)
     {
-        return value is null || value.Length <= maxLength ? value : value[..maxLength];
+        return TextCut.Cut(value, maxLength);
     }
 
     private static string? ParseBrowser(string? userAgent)

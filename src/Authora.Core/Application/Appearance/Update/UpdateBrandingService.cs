@@ -6,6 +6,7 @@ using System.Globalization;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
@@ -74,7 +75,7 @@ public sealed class UpdateBrandingService(
         {
             null => "none",
             { Length: <= MaxAuditedLinkLength } => $"'{link}'",
-            _ => $"'{link[..MaxAuditedLinkLength]}…' (shortened)"
+            _ => $"'{TextCut.Cut(link, MaxAuditedLinkLength)}…' (shortened)"
         };
     }
 }

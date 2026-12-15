@@ -91,12 +91,15 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
         var definition = EmailCatalog.Get(type);
         var path = $"{BasePath}/{definition.Slug}";
 
+        // The email to confirm a registration does not offer the name, which a stranger may have entered.
+        var (placeholder, value) = type == EmailType.Registration ? ("{{user.email}}", "ada@example.com") : ("{{user.firstName}}", "Ada");
+
         try
         {
             using (var put = await SendAsync(token, HttpMethod.Put, path, new
             {
-                subject = $"{definition.Name} for {{{{user.firstName}}}}",
-                intro = "Dear {{user.firstName}},\r\n\r\nhere is your email from {{productName}}.",
+                subject = $"{definition.Name} for {placeholder}",
+                intro = $"Dear {placeholder},\r\n\r\nhere is your email from {{{{productName}}}}.",
                 buttonText = definition.HasButton ? "Continue" : null,
                 outro = "Regards"
             }))
@@ -105,13 +108,13 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
 
                 Assert.Equal(HttpStatusCode.OK, put.StatusCode);
                 Assert.True(saved.GetProperty("customized").GetBoolean());
-                Assert.Equal("Dear {{user.firstName}},\n\nhere is your email from {{productName}}.", saved.GetProperty("texts").GetProperty("intro").GetString());
+                Assert.Equal($"Dear {placeholder},\n\nhere is your email from {{{{productName}}}}.", saved.GetProperty("texts").GetProperty("intro").GetString());
             }
 
             var message = await ComposeAsync(type);
 
-            Assert.Equal($"{definition.Name} for Ada", message.Subject);
-            Assert.StartsWith("Dear Ada,\r\n\r\nhere is your email from Authora.\r\n\r\n", message.TextBody, StringComparison.Ordinal);
+            Assert.Equal($"{definition.Name} for {value}", message.Subject);
+            Assert.StartsWith($"Dear {value},\r\n\r\nhere is your email from Authora.\r\n\r\n", message.TextBody, StringComparison.Ordinal);
             Assert.EndsWith("Regards\r\n", message.TextBody, StringComparison.Ordinal);
 
             if (definition.HasButton)
@@ -124,11 +127,33 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
             var builtIn = await ComposeAsync(type);
 
             Assert.Equal(EmailText.FillLine(definition.Defaults.Subject, new Dictionary<string, string?>()), builtIn.Subject);
-            Assert.StartsWith("Hello Ada,", builtIn.TextBody, StringComparison.Ordinal);
+            Assert.StartsWith(type == EmailType.Registration ? "Hello," : "Hello Ada,", builtIn.TextBody, StringComparison.Ordinal);
         }
         finally
         {
             await ResetAsync(token, type);
+        }
+    }
+
+    [Fact]
+    public async Task Update_WithAnEmojiWhereTheAuditDetailsAreCut_IsSaved()
+    {
+        var token = await CreateAdministratorTokenAsync();
+
+        try
+        {
+            // Two lengths, so one of them has an emoji, which takes two characters, right across the cut.
+            foreach (var start in new[] { "a", "ab" })
+            {
+                using var put = await SendAsync(
+                    token, HttpMethod.Put, $"{BasePath}/password-changed", new { intro = start + string.Concat(Enumerable.Repeat("\U0001F600", 900)) });
+
+                Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+            }
+        }
+        finally
+        {
+            await ResetAsync(token, EmailType.PasswordChanged);
         }
     }
 
@@ -312,7 +337,7 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
             var message = await ComposeAsync(EmailType.Registration);
 
             Assert.Equal("First", message.Subject);
-            Assert.StartsWith("Hello Ada,", message.TextBody, StringComparison.Ordinal);
+            Assert.StartsWith("Hello,", message.TextBody, StringComparison.Ordinal);
         }
         finally
         {

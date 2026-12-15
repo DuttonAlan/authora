@@ -117,7 +117,7 @@ Authora allows cross-origin calls to `/oauth/token`, `/oauth/revoke` and `/oauth
 
 ## 3. Test it
 
-Sign in through your application. The first time, Authora shows a consent screen that lists the requested Scopes. Afterwards it remembers the approval and asks again only for Scopes the user has not approved yet, or when your application sends `prompt=consent`. Users withdraw it under *Connected applications* (`/account/consents`). In the admin interface, the **Audit log** shows the sign-in.
+Sign in through your application. The first time, Authora shows a consent screen that lists the requested Scopes and the [User attributes](../reference/openid-connect.md#user-attributes) they release. Afterwards it remembers the approval and asks again only for Scopes or attributes the user has not approved yet, or when your application sends `prompt=consent`. Users withdraw it under *Connected applications* (`/account/consents`). In the admin interface, the **Audit log** shows the sign-in.
 
 The sign-in and consent pages name your application. To show its logo, homepage, privacy policy and terms of service there too, see [Customize the sign-in pages](customize-the-sign-in-pages.md#_4-present-your-applications).
 

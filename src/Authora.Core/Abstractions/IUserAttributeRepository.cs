@@ -90,20 +90,48 @@ public interface IUserAttributeRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Reads the values of a User that the Scopes release. A User who cannot sign in has none.
+    ///     Gets the attributes that at least one of the Scopes releases and that the Client of a token may receive: all
+    ///     of them for a first-party Client, otherwise those in the Consent of the User. An attribute a Scope started to
+    ///     release after the User approved it is left out until the User approves it too.
+    /// </summary>
+    /// <param name="scopeNames">The Scope Names of a token.</param>
+    /// <param name="userId">Id of the User of the token.</param>
+    /// <param name="clientId">Id of the Client the token was issued to.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The attributes, without duplicates.</returns>
+    public Task<IReadOnlyList<UserAttribute>> GetAttributesReleasedToClient(
+        IReadOnlyCollection<string> scopeNames,
+        Guid userId,
+        Guid clientId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Counts the Users who have a value of an attribute.
+    /// </summary>
+    /// <param name="name">The Name of the attribute.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The number of Users.</returns>
+    public Task<int> CountUsersWithValue(string name, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Reads the values of a User that the Scopes release to a Client, see <see cref="GetAttributesReleasedToClient"/>.
+    ///     A User who cannot sign in has none.
     /// </summary>
     /// <param name="userId">Id of the User.</param>
+    /// <param name="clientId">Id of the Client the token was issued to.</param>
     /// <param name="scopeNames">The Scope Names of a token.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The values by claim name; attributes without a value are left out.</returns>
     public Task<IReadOnlyDictionary<string, JsonElement>> GetReleasedValuesOfUser(
         Guid userId,
+        Guid clientId,
         IReadOnlyCollection<string> scopeNames,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Removes the values stored under a Name from all Users, right away. Call it in a transaction together with
-    ///     the deletion of the attribute, or before creating one, so a new attribute never inherits old values.
+    ///     the change of the attribute, e.g. its deletion, or before creating one, so a new attribute never inherits
+    ///     old values.
     /// </summary>
     /// <param name="name">The Name of the attribute.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

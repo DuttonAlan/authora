@@ -9,11 +9,19 @@
 <p>@T["Download what we keep about you as a JSON file: your profile, the email addresses we sent links to, your groups and roles, the applications you allowed access, linked accounts, passkeys and authenticator app, the devices where you are signed in, and the activity of your account."]</p>
 <p class="muted">@T["The file contains no passwords, codes or keys. Keep it safe all the same: it shows where and when you signed in."]</p>
 
-<form method="post">
-    <div class="actions">
-        <button type="submit" class="primary">@T["Download my data"]</button>
-    </div>
-</form>
+@if (Model.NeedsStepUp)
+{
+    <p>@T["To download your data, first confirm it is you with your second factor."]</p>
+    <p><a href="@Model.StepUpUrl">@T["Continue"]</a></p>
+}
+else
+{
+    <form method="post">
+        <div class="actions">
+            <button type="submit" class="primary">@T["Download my data"]</button>
+        </div>
+    </form>
+}
 
 @if (Model.CanDeleteAccount)
 {

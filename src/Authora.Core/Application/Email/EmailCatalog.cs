@@ -109,13 +109,18 @@ public sealed record EmailDefinition(
 /// </remarks>
 public static class EmailCatalog
 {
+    private static readonly EmailPlaceholder[] WithoutName =
+    [
+        new(EmailPlaceholders.UserEmail, "The email address of the account."),
+        new(EmailPlaceholders.ProductName, "The product name of the Branding."),
+        new(EmailPlaceholders.Issuer, "The address of Authora, e.g. https://auth.example.com.")
+    ];
+
     private static readonly EmailPlaceholder[] Common =
     [
         new(EmailPlaceholders.UserFirstName, "The first name of the recipient."),
         new(EmailPlaceholders.UserLastName, "The last name of the recipient."),
-        new(EmailPlaceholders.UserEmail, "The email address of the account."),
-        new(EmailPlaceholders.ProductName, "The product name of the Branding."),
-        new(EmailPlaceholders.Issuer, "The address of Authora, e.g. https://auth.example.com.")
+        .. WithoutName
     ];
 
     private static readonly EmailPlaceholder ValidFor = new(EmailPlaceholders.ValidFor, "How long the link or code works, e.g. 30 minutes.");
@@ -199,7 +204,8 @@ public static class EmailCatalog
             "The link to confirm a self-registration and create the account.",
             AuthoraMetrics.EmailPurposes.Registration,
             EmailAction.Link,
-            [.. Common, ValidFor]),
+            // No name: a stranger may have entered it, see EmailContents.Registration.
+            [.. WithoutName, ValidFor]),
         new(
             EmailType.AlreadyRegistered,
             "already-registered",
@@ -259,7 +265,7 @@ public static class EmailCatalog
 
         return Texts.GetOrAdd((definition.Type, language), key => new EmailTexts(
             EmailResources.Get($"{definition.Slug}.Subject", key.Language),
-            EmailResources.Get("Greeting", key.Language) + "\n\n" + EmailResources.Get($"{definition.Slug}.Intro", key.Language),
+            EmailResources.Get(definition.Offers(EmailPlaceholders.UserFirstName) ? "Greeting" : "Greeting.WithoutName", key.Language) + "\n\n" + EmailResources.Get($"{definition.Slug}.Intro", key.Language),
             definition.HasButton ? EmailResources.Get($"{definition.Slug}.ButtonText", key.Language) : null,
             EmailResources.Get($"{definition.Slug}.Outro", key.Language)));
     }

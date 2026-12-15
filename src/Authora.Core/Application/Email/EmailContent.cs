@@ -16,8 +16,8 @@ namespace Authora.Core.Application.Email;
 /// </summary>
 /// <param name="Type">The email.</param>
 /// <param name="ToAddress">The address of the recipient.</param>
-/// <param name="FirstName">The first name of the recipient.</param>
-/// <param name="LastName">The last name of the recipient.</param>
+/// <param name="FirstName">The first name of the recipient, or null to address the email without a name.</param>
+/// <param name="LastName">The last name of the recipient, or null.</param>
 /// <param name="Values">
 ///     The values of the placeholders of this email, without <see cref="EmailPlaceholders.ProductName"/> and
 ///     <see cref="EmailPlaceholders.Issuer"/>, which the composer adds: text, or a <see cref="TimeSpan"/> or a
@@ -30,8 +30,8 @@ namespace Authora.Core.Application.Email;
 public sealed record EmailContent(
     EmailType Type,
     string ToAddress,
-    string FirstName,
-    string LastName,
+    string? FirstName,
+    string? LastName,
     IReadOnlyDictionary<string, object?> Values,
     Uri? Link = null,
     string? Code = null,
@@ -140,9 +140,10 @@ public static class EmailContents
 
     /// <summary>
     ///     The email with a link to confirm a self-registration and create the account, in the language of the
-    ///     registration page.
+    ///     registration page. It does not contain the Name entered: anyone can enter any address, so the Name could be a
+    ///     message of a stranger to the owner of the address.
     /// </summary>
-    /// <param name="request">The registration, with the address, the Name entered and the language.</param>
+    /// <param name="request">The registration, with the address and the language.</param>
     /// <param name="link">The link that contains the one-time token.</param>
     /// <param name="validFor">How long the link works.</param>
     /// <returns>The content.</returns>
@@ -153,8 +154,8 @@ public static class EmailContents
         return Create(
             EmailType.Registration,
             request.Email,
-            request.FirstName,
-            request.LastName,
+            firstName: null,
+            lastName: null,
             request.Locale,
             link,
             (EmailPlaceholders.ValidFor, validFor));
@@ -210,8 +211,8 @@ public static class EmailContents
     private static EmailContent Create(
         EmailType type,
         string toAddress,
-        string firstName,
-        string lastName,
+        string? firstName,
+        string? lastName,
         string? language,
         Uri? link,
         params (string Name, object? Value)[] values)
@@ -220,10 +221,14 @@ public static class EmailContents
 
         var all = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            [EmailPlaceholders.UserFirstName] = firstName,
-            [EmailPlaceholders.UserLastName] = lastName,
             [EmailPlaceholders.UserEmail] = toAddress
         };
+
+        if (firstName is not null && lastName is not null)
+        {
+            all[EmailPlaceholders.UserFirstName] = firstName;
+            all[EmailPlaceholders.UserLastName] = lastName;
+        }
 
         foreach (var (name, value) in values)
         {

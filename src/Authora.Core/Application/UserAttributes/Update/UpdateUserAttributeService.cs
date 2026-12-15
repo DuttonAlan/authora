@@ -16,7 +16,8 @@ namespace Authora.Core.Application.UserAttributes.Update;
 /// </summary>
 /// <remarks>
 ///     A new Pattern or maximum length applies to values set afterwards; values already stored stay, because they
-///     were valid when they were set.
+///     were valid when they were set. Values that Users entered also stay when Users may no longer edit the attribute,
+///     unless the request clears them: applications could otherwise take them for values of an administrator.
 /// </remarks>
 /// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to change the attribute.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
@@ -34,13 +35,16 @@ public sealed class UpdateUserAttributeService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the attribute is changed.</returns>
     /// <exception cref="NotFoundException">Thrown when the attribute does not exist.</exception>
-    /// <exception cref="DomainValidationException">Thrown when a value is invalid.</exception>
+    /// <exception cref="DomainValidationException">Thrown when a value is invalid, or the values should be cleared while Users may edit the attribute.</exception>
     public async Task ExecuteAsync(
         Guid id,
         UpdateUserAttributeRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // Waits for requests that set values, so no User saves one after they may no longer edit the attribute.
+        await using var transaction = await userAttributeRepository.BeginDefinitionChangeAsync(cancellationToken);
 
         var attribute = await userAttributeRepository.GetAttributeById(id, cancellationToken)
             ?? throw new NotFoundException($"User attribute '{id}' was not found.");
@@ -77,12 +81,23 @@ public sealed class UpdateUserAttributeService(
             fields.Add(isUserEditable ? "editable by Users" : "only editable by administrators");
         }
 
+        if (request.ClearValues)
+        {
+            if (attribute.IsUserEditable)
+            {
+                throw new DomainValidationException("Values can only be cleared when Users may not edit the attribute.", "clearValues");
+            }
+
+            fields.Add($"value removed from {await userAttributeRepository.RemoveValues(attribute.Name, cancellationToken)} User(s)");
+        }
+
         auditLog.Record(AuditEntry.ForUserAttribute(
             AuditEventTypes.UserAttributes.Updated,
             attribute.Id,
             fields.Count == 0 ? $"Name '{attribute.Name}'" : $"Name '{attribute.Name}', {string.Join(", ", fields)}"));
 
         await userAttributeRepository.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.UserAttributeUpdated(attribute.Id, attribute.Name);
     }

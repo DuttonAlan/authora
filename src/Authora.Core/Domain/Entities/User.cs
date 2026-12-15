@@ -777,6 +777,23 @@ public sealed class User
             throw new DomainValidationException($"Name must not be longer than {NameMaxLength} characters.", paramName);
         }
 
+        // Names are shown in lines of text, e.g. the greeting of an email, where a line break could start text of its own.
+        if (trimmed.Any(IsControlCharacter))
+        {
+            throw new DomainValidationException("Name must not contain control characters, e.g. line breaks.", paramName);
+        }
+
         return trimmed;
     }
+
+    /// <summary>
+    ///     Replaces the characters that a Name must not contain with spaces, for a Name from another system.
+    /// </summary>
+    /// <param name="name">The Name.</param>
+    /// <returns>The Name without control characters.</returns>
+    internal static string ReplaceControlCharacters(string name)
+        => string.Concat(name.Select(character => IsControlCharacter(character) ? ' ' : character));
+
+    // U+2028 and U+2029 separate lines and paragraphs, but are no control characters for .NET.
+    private static bool IsControlCharacter(char character) => char.IsControl(character) || character is '\u2028' or '\u2029';
 }

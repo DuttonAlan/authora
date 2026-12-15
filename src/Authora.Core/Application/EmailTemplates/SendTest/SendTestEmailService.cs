@@ -103,8 +103,12 @@ public sealed class SendTestEmailService(
         var issuer = oauthOptions.Value.Issuer;
         var values = EmailTemplateResponses.SampleValues(definition, branding.ProductName, issuer, timeProvider.GetUtcNow().UtcDateTime, textLanguage);
 
-        values[EmailPlaceholders.UserFirstName] = user.FirstName;
-        values[EmailPlaceholders.UserLastName] = user.LastName;
+        if (definition.Offers(EmailPlaceholders.UserFirstName))
+        {
+            values[EmailPlaceholders.UserFirstName] = user.FirstName;
+            values[EmailPlaceholders.UserLastName] = user.LastName;
+        }
+
         values[EmailPlaceholders.UserEmail] = user.Email;
 
         var content = new EmailContent(

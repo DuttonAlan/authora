@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 
 namespace Authora.Core.Application.UserAttributes;
@@ -29,10 +30,6 @@ internal static class UserAttributeAuditDetails
     /// <returns>The Details, shortened if necessary.</returns>
     public static string Shorten(string details)
     {
-        const string Shortened = "… (shortened)";
-
-        return details.Length <= AuditEvent.DetailsMaxLength
-            ? details
-            : string.Concat(details.AsSpan(0, AuditEvent.DetailsMaxLength - Shortened.Length), Shortened);
+        return TextCut.Shorten(details, AuditEvent.DetailsMaxLength);
     }
 }

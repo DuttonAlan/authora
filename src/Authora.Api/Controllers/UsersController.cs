@@ -273,7 +273,7 @@ public sealed class UsersController(
     /// <response code="200">Responds with whether the new invitation was sent, if the Email of an invited User was changed.</response>
     /// <response code="204">Responds with no content once the User was updated.</response>
     /// <response code="400">Responds with validation problem details if the request body is invalid, or an attribute does not exist or its value does not fit it.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold, or the caller changes their own attributes that Users may not edit. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or the new Email is already used by another User.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>

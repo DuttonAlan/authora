@@ -186,7 +186,7 @@ public sealed class UpdateClientService(
     {
         return uri.Length <= MaxAuditedUriLength
             ? $"'{uri}'"
-            : $"'{uri[..MaxAuditedUriLength]}…' (shortened)";
+            : $"'{TextCut.Cut(uri, MaxAuditedUriLength)}…' (shortened)";
     }
 
     /// <summary>

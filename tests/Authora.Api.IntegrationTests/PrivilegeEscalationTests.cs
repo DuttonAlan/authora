@@ -93,6 +93,27 @@ public sealed class PrivilegeEscalationTests(AuthoraApiFactory factory) : IClass
         await AssertDeniedAttemptRecordedAsync(AuditEventTypes.Roles.PermissionGranted, ownRoleId, callerId);
     }
 
+    [Theory]
+    [InlineData(PermissionNames.EmailTemplates.Update)]
+    [InlineData(PermissionNames.UserAttributes.Manage)]
+    public async Task GrantPermissions_OnlyAnAdministratorGivesOut_IsForbiddenEvenIfTheCallerHoldsIt(string permission)
+    {
+        var callerId = await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, permission);
+        var token = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
+        var roleId = await CreateRoleAsync();
+        var permissionId = await GetPermissionIdAsync(permission);
+
+        using (var response = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", token))
+        {
+            await AssertForbiddenAsync(response);
+        }
+
+        await AssertDeniedAttemptRecordedAsync(AuditEventTypes.Roles.PermissionGranted, roleId, callerId);
+
+        var administratorToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", administratorToken);
+    }
+
     [Fact]
     public async Task GrantPermissions_PermissionTheCallerHolds_Succeeds()
     {

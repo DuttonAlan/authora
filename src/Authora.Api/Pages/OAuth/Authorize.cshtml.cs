@@ -12,6 +12,7 @@ using Authora.Core.Application.Consents.Remember;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
+using Authora.Core.Domain.Entities;
 using Authora.Core.Telemetry;
 
 using Microsoft.AspNetCore.Antiforgery;
@@ -30,10 +31,10 @@ namespace Authora.Api.Pages.OAuth;
 /// <remarks>
 ///     <para>
 ///         Consent policy: approving a third-party Client is remembered as the User's Consent, so the User is only
-///         asked again when the Client requests a Scope the Consent does not contain yet. First-party Clients, e.g.
-///         the admin interface, get the code without asking. <c>prompt=consent</c> always shows the screen. The
-///         consent form repeats the request parameters, so they are validated again when it is submitted. The
-///         antiforgery token binds the form to the signed-in User.
+///         asked again when the Client requests a Scope the Consent does not contain yet, or the Scopes release a User
+///         attribute it does not contain. First-party Clients, e.g. the admin interface, get the code without asking.
+///         <c>prompt=consent</c> always shows the screen. The consent form repeats the request parameters, so they are
+///         validated again when it is submitted. The antiforgery token binds the form to the signed-in User.
 ///     </para>
 ///     <para>
 ///         OpenID Connect: <c>prompt=login</c>, <c>prompt=select_account</c> and an exceeded <c>max_age</c> send a
@@ -88,6 +89,17 @@ public sealed class AuthorizeModel(
     ///     Value of the decision button to approve the request.
     /// </summary>
     public const string AllowDecision = "allow";
+
+    /// <summary>
+    ///     Name of the consent form fields with the Ids of the User attributes the screen listed. An attribute that a
+    ///     Scope started to release in the meantime is missing, so the screen is shown again.
+    /// </summary>
+    public const string ShownAttributeField = "shown_attribute";
+
+    /// <summary>
+    ///     The User attributes the Client receives if the User approves, ordered by Display Name.
+    /// </summary>
+    public IReadOnlyList<UserAttribute> ReleasedAttributes { get; private set; } = [];
 
     /// <summary>
     ///     The valid request to ask consent for, or null if an error is shown.
@@ -187,7 +199,7 @@ public sealed class AuthorizeModel(
             return await IssueCodeAsync(validated, cancellationToken);
         }
 
-        return ShowConsent(request, validated);
+        return ShowConsent(request, validated, await checkConsentService.GetReleasedAttributesAsync(validated, cancellationToken));
     }
 
     /// <summary>
@@ -254,8 +266,17 @@ public sealed class AuthorizeModel(
             return RedirectToMissingFactor(request, validated, requirement);
         }
 
+        var releasedAttributes = await checkConsentService.GetReleasedAttributesAsync(validated, cancellationToken);
+        var shownAttributes = Request.Form[ShownAttributeField];
+
+        // The User approves only what the screen listed.
+        if (releasedAttributes.Any(attribute => !shownAttributes.Contains(attribute.Id.ToString())))
+        {
+            return ShowConsent(request, validated, releasedAttributes);
+        }
+
         // Remembered before the code is issued, so the code of a third-party Client is bound to the Consent.
-        await rememberConsentService.ExecuteAsync(validated, User.GetUserId(), cancellationToken);
+        await rememberConsentService.ExecuteAsync(validated, releasedAttributes, User.GetUserId(), cancellationToken);
 
         return await IssueCodeAsync(validated, cancellationToken);
     }
@@ -393,11 +414,15 @@ public sealed class AuthorizeModel(
         return DateTimeOffset.FromUnixTimeSeconds(long.Parse(value, CultureInfo.InvariantCulture)).UtcDateTime;
     }
 
-    private PageResult ShowConsent(AuthorizationRequest request, ValidatedAuthorizationRequest validated)
+    private PageResult ShowConsent(
+        AuthorizationRequest request,
+        ValidatedAuthorizationRequest validated,
+        IReadOnlyList<UserAttribute> releasedAttributes)
     {
         _activity.SetResult("consent_required");
 
         ConsentRequest = validated;
+        ReleasedAttributes = releasedAttributes;
         Parameters = GetReturnParameters(request, validated);
 
         return Page();

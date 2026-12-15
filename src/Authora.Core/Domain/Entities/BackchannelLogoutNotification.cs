@@ -117,7 +117,7 @@ public sealed class BackchannelLogoutNotification
         UtcGuard.EnsureUtc(nextAttemptAt);
 
         Attempts++;
-        LastError = error.Length > LastErrorMaxLength ? error[..LastErrorMaxLength] : error;
+        LastError = TextCut.Cut(error, LastErrorMaxLength);
         NextAttemptAt = nextAttemptAt;
     }
 }

@@ -113,7 +113,7 @@ public sealed class EmailTemplateTests
         Assert.DoesNotContain("{{", message.Subject, StringComparison.Ordinal);
         Assert.DoesNotContain("{{", message.TextBody, StringComparison.Ordinal);
         Assert.DoesNotContain("{{", message.HtmlBody, StringComparison.Ordinal);
-        Assert.StartsWith("Hello Ada,\r\n\r\n", message.TextBody, StringComparison.Ordinal);
+        Assert.StartsWith(type == EmailType.Registration ? "Hello,\r\n\r\n" : "Hello Ada,\r\n\r\n", message.TextBody, StringComparison.Ordinal);
         Assert.Equal(definition.Purpose, message.Purpose);
     }
 
@@ -122,10 +122,13 @@ public sealed class EmailTemplateTests
     public void Override_ReplacesTheTexts_AndKeepsTheLinkOrCode(EmailType type)
     {
         var definition = EmailCatalog.Get(type);
+
+        // The email to confirm a registration does not offer the name, which a stranger may have entered.
+        var (first, last) = type == EmailType.Registration ? ("Ada", "Lovelace") : ("{{user.firstName}}", "{{user.lastName}}");
         var texts = new EmailTexts(
-            "Custom {{user.firstName}} at {{productName}}",
-            "Hi {{user.firstName}} {{user.lastName}} ({{user.email}})\nsecond line\n\nfrom {{issuer}}",
-            definition.HasButton ? "Go, {{user.firstName}}" : null,
+            $"Custom {first} at {{{{productName}}}}",
+            $"Hi {first} {last} ({{{{user.email}}}})\nsecond line\n\nfrom {{{{issuer}}}}",
+            definition.HasButton ? $"Go, {first}" : null,
             "Bye");
 
         var message = EmailRenderer.Render(definition, texts, SampleContent(type), Branding, EmailTemplate.DefaultLanguage);
@@ -182,6 +185,27 @@ public sealed class EmailTemplateTests
         var message = Render(EmailContents.PasswordChanged(user, DateTime.UtcNow));
 
         Assert.StartsWith("Hello {{issuer}},", message.TextBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Registration_DoesNotContainTheEnteredName()
+    {
+        const string Entered = "Win at evil.example/w";
+        var now = new DateTime(2026, 11, 20, 14, 5, 0, DateTimeKind.Utc);
+        var registration = PendingRegistration.Create(
+            Core.Domain.ValueObjects.SecretHash.FromHashedValue("hash"), "ada@example.com", Entered, "https://evil.example", null, now, TimeSpan.FromHours(1));
+        var definition = EmailCatalog.Get(EmailType.Registration);
+
+        var message = Render(EmailContents.Registration(registration, Link, TimeSpan.FromHours(1)));
+
+        Assert.Null(message.ToName);
+        Assert.DoesNotContain("evil", message.Subject + message.TextBody + message.HtmlBody, StringComparison.Ordinal);
+
+        // Nor can a template bring it back.
+        foreach (var placeholder in new[] { "{{user.firstName}}", "{{user.lastName}}" })
+        {
+            Assert.Throws<DomainValidationException>(() => EmailText.EnsurePlaceholdersAreKnown(definition, placeholder, "Intro", "intro"));
+        }
     }
 
     [Fact]

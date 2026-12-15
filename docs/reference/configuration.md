@@ -181,7 +181,9 @@ New passwords can be checked against known data breaches with the range API of H
 | `Authora:Passwords:BreachCheck:Endpoint` | `https://api.pwnedpasswords.com/range` | absolute HTTPS URL without credentials, query and fragment | The URL of the range API, e.g. of a self-hosted mirror. Authora requests `{Endpoint}/{first 5 characters}` with `Add-Padding: true` and expects lines of the form `SUFFIX:COUNT`. |
 | `Authora:Passwords:BreachCheck:AllowPrivateNetworks` | `false` | | Whether `Endpoint` may be at a loopback, private, link-local or other non-public address. Set it to `true` for a mirror inside your network. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. |
 | `Authora:Passwords:BreachCheck:Timeout` | `00:00:03` | 1 to 10 seconds | How long the check may take, including reading the whole response. After that, the password is accepted without the check and log event 9006 is written, like for any other failure of the service. |
-| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | at least 1 | How often a password must appear in breaches to be refused. |
+| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | 1 to 1000 | How often a password must appear in breaches to be refused. |
+
+If the check is on, Authora requests one range at startup. If that fails, it logs an error (event 9007) with the reason and starts all the same: until the service answers, passwords are accepted without the check.
 
 ## Password reset
 

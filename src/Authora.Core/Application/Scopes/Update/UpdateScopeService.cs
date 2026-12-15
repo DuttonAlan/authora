@@ -17,7 +17,8 @@ namespace Authora.Core.Application.Scopes.Update;
 /// </summary>
 /// <remarks>
 ///     A change of the released attributes takes effect with the next ID Token, UserInfo request, introspection or JWT
-///     Access Token; JWT Access Tokens already issued keep their claims until they expire.
+///     Access Token; JWT Access Tokens already issued keep their claims until they expire. A third-party Client gets an
+///     added attribute only after the User approved it: the next authorization request asks for consent again.
 /// </remarks>
 /// <param name="scopeRepository">An Instance of a IScopeRepository to update a Scope.</param>
 /// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to find the attributes the Scope releases.</param>

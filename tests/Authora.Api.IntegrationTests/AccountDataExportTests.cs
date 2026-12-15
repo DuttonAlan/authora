@@ -10,6 +10,7 @@ using Authora.Api.Pages.Account;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.ExportData;
 using Authora.Core.Application.Audit;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.ValueObjects;
@@ -48,7 +49,8 @@ public sealed class AccountDataExportTests(AuthoraApiFactory factory) : IClassFi
     {
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         var (_, recoveryCodes) = await factory.EnrollTotpAsync(userId);
-        var session = await factory.CreateSessionAsync(userId, device: new SessionDevice("Firefox", "Linux", "203.0.113.42"));
+        var session = await factory.CreateSessionAsync(
+            userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode], device: new SessionDevice("Firefox", "Linux", "203.0.113.42"));
         var providerName = $"IdP {Guid.NewGuid():N}";
         var providerId = (await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create(), providerName)).Id;
         var subject = $"subject-{Guid.NewGuid():N}";
@@ -126,6 +128,60 @@ public sealed class AccountDataExportTests(AuthoraApiFactory factory) : IClassFi
     }
 
     [Fact]
+    public async Task Export_WithAnOldSignIn_NeedsANewOne()
+    {
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        var session = await factory.CreateSessionAsync(userId, signedInAt: DateTime.UtcNow.AddMinutes(-30));
+
+        // The antiforgery token is bound to the User, so one of another Session of theirs works.
+        using (var page = await GetAsync(session))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
+            Assert.Contains(SessionAuthenticationHandler.SignInPath, page.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        }
+
+        using var response = await PostAsync(session, pageSession: await factory.CreateSessionAsync(userId));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains(SessionAuthenticationHandler.SignInPath, response.Headers.Location?.OriginalString, StringComparison.Ordinal);
+        Assert.Equal(0, await CountExportsAsync(userId));
+    }
+
+    [Fact]
+    public async Task Export_WithASecondFactorTheSessionLacks_NeedsAStepUp()
+    {
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        await factory.EnrollTotpAsync(userId);
+        var session = await factory.CreateSessionAsync(userId);
+        var stepUp = $"{StepUpModel.PagePath}?returnUrl={Uri.EscapeDataString(DataModel.PagePath)}";
+
+        using (var page = await GetAsync(session))
+        {
+            var html = await page.Content.ReadAsStringAsync(Cancellation);
+
+            Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+            Assert.Contains(WebUtility.HtmlEncode(stepUp), html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Download my data", html, StringComparison.Ordinal);
+        }
+
+        // Sent all the same, with the form of a Session that has the second factor.
+        var steppedUp = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode]);
+
+        using (var refused = await PostAsync(session, pageSession: steppedUp))
+        {
+            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+            Assert.Null(refused.Content.Headers.ContentDisposition);
+            Assert.Contains(WebUtility.HtmlEncode(stepUp), await refused.Content.ReadAsStringAsync(Cancellation), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(0, await CountExportsAsync(userId));
+
+        using var allowed = await PostAsync(steppedUp);
+        Assert.Equal(DataModel.ContentType, allowed.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(1, await CountExportsAsync(userId));
+    }
+
+    [Fact]
     public async Task Export_IsLimitedPerUser()
     {
         var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
@@ -191,12 +247,21 @@ public sealed class AccountDataExportTests(AuthoraApiFactory factory) : IClassFi
         return await _client.SendAsync(request, Cancellation);
     }
 
-    private async Task<HttpResponseMessage> PostAsync(string sessionToken)
+    private async Task<int> CountExportsAsync(Guid userId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents
+            .CountAsync(auditEvent => auditEvent.Type == AuditEventTypes.Users.DataExported && auditEvent.TargetId == userId.ToString(), Cancellation);
+    }
+
+    // The form comes from the page of another Session of the User, if the one that submits it does not get the form.
+    private async Task<HttpResponseMessage> PostAsync(string sessionToken, string? pageSession = null)
     {
         string antiforgeryToken;
         string antiforgeryCookie;
 
-        using (var page = await GetAsync(sessionToken))
+        using (var page = await GetAsync(pageSession ?? sessionToken))
         {
             Assert.Equal(HttpStatusCode.OK, page.StatusCode);
 
