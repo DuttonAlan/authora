@@ -381,6 +381,37 @@ public sealed class UserAttributeTests(AuthoraApiFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task ClearValues_AfterEditingWasTurnedOffEarlier_RemovesTheValue()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var name = UniqueName("title");
+        var id = await CreateAttributeAsync(adminToken, name, "String", isUserEditable: true);
+        var userId = await factory.CreateUserAsync();
+
+        using (var set = await SetAttributesAsync(adminToken, userId, $"{{\"{name}\": \"Boss\"}}"))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+        }
+
+        using (var turnedOff = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { isUserEditable = false }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, turnedOff.StatusCode);
+        }
+
+        // The value stays and is still counted, so the admin interface can offer to remove it.
+        var attribute = await GetJsonAsync($"/api/user-attributes/{id}", adminToken);
+        Assert.False(attribute.GetProperty("isUserEditable").GetBoolean());
+        Assert.Equal(1, attribute.GetProperty("userCount").GetInt32());
+
+        using (var cleared = await SendAsync(HttpMethod.Put, $"/api/user-attributes/{id}", adminToken, new { isUserEditable = false, clearValues = true }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        }
+
+        Assert.False((await GetUserAsync(userId)).Attributes.ContainsKey(name));
+    }
+
+    [Fact]
     public async Task SetValues_OfUnknownAttribute_IsRejected_AndNullRemovesAValue()
     {
         var adminToken = await GetAdminTokenAsync();

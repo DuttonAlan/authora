@@ -146,9 +146,9 @@ export async function detail(context, id) {
                 { name: 'displayName', label: 'Display name', required: true, value: attribute.displayName, maxLength: 100 },
                 { name: 'description', label: 'Description', type: 'textarea', value: attribute.description ?? '', maxLength: 500 },
                 { name: 'isUserEditable', label: 'Users may change it on their account page', type: 'checkbox', value: attribute.isUserEditable, help: 'Applications must not use such an attribute to decide what a User may do.' },
-                attribute.isUserEditable && attribute.userCount > 0 ? {
+                attribute.userCount > 0 ? {
                     name: 'clearValues', label: `Remove the current value from ${attribute.userCount} User(s)`, type: 'checkbox', value: false,
-                    help: 'Only if Users may no longer change it. Values that stay look as if an administrator had set them, to Users and to applications.'
+                    help: 'Only while Users may not change it. Also removes values an administrator set. Values that Users entered earlier and that stay look as if an administrator had set them, to Users and to applications.'
                 } : null,
                 text ? { name: 'pattern', label: 'Pattern', value: attribute.pattern ?? '', maxLength: 500, help: 'Applies to values set from now on.' } : null,
                 text ? { name: 'maxLength', label: 'Maximum length', type: 'number', value: attribute.maxLength ?? '', min: 1, max: 1000, help: 'Empty for 1000. Applies to values set from now on.' } : null
