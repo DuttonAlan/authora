@@ -5,8 +5,8 @@
 namespace Authora.Core.Domain.Enums;
 
 /// <summary>
-///     Defines the emails Authora sends. Each has built-in texts that an administrator can override, see
-///     <see cref="Entities.EmailTemplate"/>.
+///     Defines the emails Authora sends. Their texts are built in, see
+///     <see cref="Application.Email.EmailCatalog"/>.
 /// </summary>
 public enum EmailType
 {

@@ -35,14 +35,12 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks the languages of the pages and emails: the order in which the language is chosen (<c>ui_locales</c>,
 ///     the User's saved language, <c>Accept-Language</c>, the default), the language a User saves on their account,
-///     the <c>locale</c> claim, emails in the recipient's language, the fallback of customized templates and of
-///     missing translations.
+///     the <c>locale</c> claim, emails in the recipient's language, and the fallback of missing
+///     translations.
 /// </summary>
 public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
-
-    private const string TemplatesPath = "/api/email-templates";
 
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
@@ -297,7 +295,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
     {
         var token = await CreateAdministratorTokenAsync();
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{TemplatesPath}/newsletter");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/users/{Guid.NewGuid()}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("Accept-Language", "de");
 
@@ -370,135 +368,16 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         Assert.Equal("de", registration.Locale);
     }
 
-    [Fact]
-    public async Task Template_OfTheLanguage_ThenOfTheDefaultLanguage_ThenTheBuiltInTexts()
+    [Theory]
+    [InlineData("de", "de", "Passwort zurücksetzen")]
+    [InlineData(null, "en", "Reset your password")]
+    [InlineData("fr", "en", "Reset your password")]
+    public async Task Email_IsInTheLanguageOfTheRecipient_OrTheDefaultLanguage(string? recipient, string expected, string subject)
     {
-        var token = await CreateAdministratorTokenAsync();
-        var content = EmailTemplateTests.SampleContent(EmailType.PasswordReset) with { Language = "de" };
+        var message = await ComposeAsync(EmailRenderingTests.SampleContent(EmailType.PasswordReset) with { Language = recipient });
 
-        try
-        {
-            // Neither is changed: the built-in German texts.
-            var builtIn = await ComposeAsync(content);
-            Assert.Equal("Passwort zurücksetzen", builtIn.Subject);
-            Assert.Contains("<html lang=\"de\">", builtIn.HtmlBody, StringComparison.Ordinal);
-
-            // Only the default language is changed: the whole email in it, also its values.
-            await PutTemplateAsync(token, "en", "Custom subject", "Hi {{user.firstName}}, valid for {{validFor}}:");
-            var fallback = await ComposeAsync(content);
-            Assert.Equal("Custom subject", fallback.Subject);
-            Assert.Contains("<html lang=\"en\">", fallback.HtmlBody, StringComparison.Ordinal);
-            Assert.Matches(EnglishDuration(), fallback.TextBody);
-            Assert.Contains("Choose a new password", fallback.HtmlBody, StringComparison.Ordinal);
-
-            // The own language is changed too: it wins, with the German built-in button.
-            await PutTemplateAsync(token, "de", "Eigener Betreff", "Hallo {{user.firstName}}, gültig für {{validFor}}:");
-            var own = await ComposeAsync(content);
-            Assert.Equal("Eigener Betreff", own.Subject);
-            Assert.Contains("<html lang=\"de\">", own.HtmlBody, StringComparison.Ordinal);
-            Assert.DoesNotMatch(EnglishDuration(), own.TextBody);
-            Assert.Contains("Neues Passwort festlegen", WebUtility.HtmlDecode(own.HtmlBody), StringComparison.Ordinal);
-
-            // An English recipient never gets the German template.
-            var english = await ComposeAsync(content with { Language = null });
-            Assert.Equal("Custom subject", english.Subject);
-        }
-        finally
-        {
-            await ResetTemplateAsync(token, "de");
-            await ResetTemplateAsync(token, "en");
-        }
-    }
-
-    [Fact]
-    public async Task TestEmail_WithoutABody_HasTheTextsARecipientGets()
-    {
-        var adminId = await factory.CreateAdministratorAsync();
-        var token = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
-        var admin = await GetUserAsync(adminId);
-        const string TestPath = $"{TemplatesPath}/password-reset/test?language=de";
-
-        try
-        {
-            // Nothing is changed: the built-in German texts.
-            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(token, HttpMethod.Post, TestPath));
-
-            // Only the default language is changed: its texts, also with its values.
-            await PutTemplateAsync(token, "en", "Custom subject", "Hi {{user.firstName}}, valid for {{validFor}}:");
-            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(token, HttpMethod.Post, TestPath));
-
-            // A draft is tried in its own language, without the fallback.
-            using (var draft = await SendAsync(token, HttpMethod.Post, TestPath, new { subject = "Entwurf" }))
-            {
-                Assert.Equal(HttpStatusCode.NoContent, draft.StatusCode);
-            }
-
-            var sent = await factory.EmailSender.WaitForAsync(admin.Email, 3);
-
-            Assert.Equal("[Test] Passwort zurücksetzen", sent[0].Subject);
-            Assert.Contains("<html lang=\"de\">", sent[0].HtmlBody, StringComparison.Ordinal);
-
-            Assert.Equal("[Test] Custom subject", sent[1].Subject);
-            Assert.Contains("<html lang=\"en\">", sent[1].HtmlBody, StringComparison.Ordinal);
-            Assert.Contains("valid for 1 hour:", sent[1].TextBody, StringComparison.Ordinal);
-
-            Assert.Equal("[Test] Entwurf", sent[2].Subject);
-            Assert.Contains("<html lang=\"de\">", sent[2].HtmlBody, StringComparison.Ordinal);
-        }
-        finally
-        {
-            await ResetTemplateAsync(token, "en");
-        }
-    }
-
-    [Fact]
-    public async Task TemplatesAdminApi_WorksPerLanguage()
-    {
-        var token = await CreateAdministratorTokenAsync();
-
-        try
-        {
-            using (var get = await SendAsync(token, HttpMethod.Get, $"{TemplatesPath}/password-reset?language=DE"))
-            {
-                var email = await get.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
-
-                Assert.Equal(HttpStatusCode.OK, get.StatusCode);
-                Assert.Equal("de", email.GetProperty("language").GetString());
-                Assert.Equal("en", email.GetProperty("defaultLanguage").GetString());
-                Assert.Equal(["en", "de"], email.GetProperty("languages").EnumerateArray().Select(language => language.GetString()));
-                Assert.Equal("Passwort zurücksetzen", email.GetProperty("defaults").GetProperty("subject").GetString());
-                Assert.Equal("1 Stunde", email.GetProperty("placeholders").EnumerateArray().Single(placeholder => placeholder.GetProperty("name").GetString() == "validFor").GetProperty("example").GetString());
-            }
-
-            await PutTemplateAsync(token, "de", "Eigener Betreff", null);
-
-            using (var list = await SendAsync(token, HttpMethod.Get, $"{TemplatesPath}?language=de"))
-            {
-                var reset = (await list.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).EnumerateArray()
-                    .Single(email => email.GetProperty("type").GetString() == "password-reset");
-
-                Assert.True(reset.GetProperty("customized").GetBoolean());
-                Assert.Equal(["de"], reset.GetProperty("customizedLanguages").EnumerateArray().Select(language => language.GetString()));
-            }
-
-            using (var list = await SendAsync(token, HttpMethod.Get, TemplatesPath))
-            {
-                var reset = (await list.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).EnumerateArray()
-                    .Single(email => email.GetProperty("type").GetString() == "password-reset");
-
-                Assert.False(reset.GetProperty("customized").GetBoolean());
-            }
-
-            Assert.Equal(HttpStatusCode.BadRequest, await SendForStatusAsync(token, HttpMethod.Get, $"{TemplatesPath}/password-reset?language=fr"));
-            Assert.Equal(HttpStatusCode.BadRequest, await SendForStatusAsync(token, HttpMethod.Get, $"{TemplatesPath}?language=fr"));
-        }
-        finally
-        {
-            await ResetTemplateAsync(token, "de");
-        }
-
-        var resets = await GetEventsAsync(AuditEventTypes.EmailTemplates.Reset, actor: null);
-        Assert.Contains(resets, entry => entry.Details == "Language de");
+        Assert.Equal(subject, message.Subject);
+        Assert.Contains($"<html lang=\"{expected}\">", message.HtmlBody, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -525,18 +404,17 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
 
     [Theory]
     [MemberData(nameof(AllTypes))]
-    public void BuiltInGermanTexts_FillEveryPlaceholder_AndOnlyUseOfferedOnes(EmailType type)
+    public void GermanEmailTexts_AreComplete_AndFillEveryPlaceholder(EmailType type)
     {
         var definition = EmailCatalog.Get(type);
-        var texts = definition.DefaultsFor("de");
+        var texts = definition.TextsFor("de");
 
-        foreach (var text in new[] { texts.Subject, texts.Intro, texts.ButtonText, texts.Outro })
-        {
-            EmailText.EnsurePlaceholdersAreKnown(definition, text, "Text", "text");
-        }
+        var message = EmailRenderingTests.Render(EmailRenderingTests.SampleContent(type), "de");
+
+        Assert.DoesNotContain("{{", message.Subject + message.TextBody + message.HtmlBody, StringComparison.Ordinal);
 
         Assert.Equal(definition.HasButton, texts.ButtonText is not null);
-        Assert.NotEqual(definition.Defaults.Subject, texts.Subject);
+        Assert.NotEqual(definition.TextsFor("en").Subject, texts.Subject);
         Assert.StartsWith(type == EmailType.Registration ? "Guten Tag,\n\n" : "Hallo {{user.firstName}},\n\n", texts.Intro, StringComparison.Ordinal);
     }
 
@@ -620,18 +498,6 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         await using var scope = factory.Services.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<EmailComposer>().ComposeAsync(content, Cancellation);
-    }
-
-    private async Task PutTemplateAsync(string token, string language, string subject, string? intro)
-    {
-        using var response = await SendAsync(token, HttpMethod.Put, $"{TemplatesPath}/password-reset?language={language}", new { subject, intro });
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-
-    private async Task ResetTemplateAsync(string token, string language)
-    {
-        Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(token, HttpMethod.Delete, $"{TemplatesPath}/password-reset?language={language}"));
     }
 
     private async Task EnableRegistrationAsync()
@@ -752,9 +618,9 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         return await _client.SendAsync(request, Cancellation);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string path, object? body = null)
+    private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string path)
     {
-        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         return await _client.SendAsync(request, Cancellation);

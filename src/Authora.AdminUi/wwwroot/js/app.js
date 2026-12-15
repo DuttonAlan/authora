@@ -12,7 +12,6 @@ import { icon } from './icons.js';
 import * as appearance from './views/appearance.js';
 import * as audit from './views/audit.js';
 import * as clients from './views/clients.js';
-import * as emails from './views/emails.js';
 import * as groups from './views/groups.js';
 import * as home from './views/home.js';
 import * as identityProviders from './views/identity-providers.js';
@@ -45,8 +44,6 @@ const routes = [
     // Users who may only verify the chain or export the events see the page without the events.
     { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify', 'audit.export'] },
     { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
-    { pattern: /^\/emails$/, view: emails.list, permission: 'email-templates.read' },
-    { pattern: /^\/emails\/([a-z-]+)(?:\/([A-Za-z-]+))?$/, view: emails.detail, permission: 'email-templates.read' },
     { pattern: /^\/sign-in-policy$/, view: signInPolicy.show, permission: 'sign-in-policy.read' },
     { pattern: /^\/registration$/, view: registration.show, permission: 'registration.read' },
     { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
@@ -80,7 +77,6 @@ const navigation = [
         label: 'Settings', items: [
             { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
             { path: '/user-attributes', label: 'User attributes', icon: 'users', permission: 'user-attributes.read' },
-            { path: '/emails', label: 'Emails', icon: 'mail', permission: 'email-templates.read' },
             { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
         ]
     }

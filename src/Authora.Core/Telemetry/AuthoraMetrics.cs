@@ -555,10 +555,7 @@ public sealed class AuthoraMetrics
         /// <summary>The notice that a User deleted their own account.</summary>
         public const string AccountDeleted = "account_deleted";
 
-        /// <summary>A test email an administrator sent to themselves from the email templates.</summary>
-        public const string Test = "test";
-
-        /// <summary>An email not created from one of the templates.</summary>
+        /// <summary>An email not created by the composer.</summary>
         public const string Other = "other";
     }
 

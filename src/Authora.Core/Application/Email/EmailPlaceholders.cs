@@ -5,8 +5,8 @@
 namespace Authora.Core.Application.Email;
 
 /// <summary>
-///     The placeholders the texts of the emails can contain, written as <c>{{name}}</c>. Which ones an email offers is
-///     listed in its <see cref="EmailDefinition"/>.
+///     The placeholders the texts of the emails can contain, written as <c>{{name}}</c>. Which ones have a
+///     value depends on the email, see <see cref="EmailContents"/>.
 /// </summary>
 public static class EmailPlaceholders
 {
@@ -46,11 +46,3 @@ public static class EmailPlaceholders
     /// </summary>
     public const string PasswordResetLink = "passwordResetLink";
 }
-
-/// <summary>
-///     A placeholder an email offers.
-/// </summary>
-/// <param name="Name" example="user.firstName">The name, written as <c>{{name}}</c> in the texts.</param>
-/// <param name="Description" example="The first name of the recipient.">What it is replaced with.</param>
-/// <param name="Optional" example="false">Whether it can be empty; a paragraph with an empty placeholder is left out.</param>
-public sealed record EmailPlaceholder(string Name, string Description, bool Optional = false);

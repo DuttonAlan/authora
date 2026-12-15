@@ -6,7 +6,6 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Resources;
 
-using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Telemetry;
 
@@ -34,46 +33,22 @@ public enum EmailAction
 /// <param name="Intro" example="Hello {{user.firstName}}, someone asked to reset the password of your account {{user.email}}.">The text before the link or code, with the greeting. Paragraphs are separated by an empty line.</param>
 /// <param name="ButtonText" example="Choose a new password">The text of the button, or null for an email without a link.</param>
 /// <param name="Outro" example="If you did not ask for this, ignore this email.">The text after the link or code.</param>
-public sealed record EmailTexts(string Subject, string Intro, string? ButtonText, string Outro)
-{
-    /// <summary>
-    ///     These texts with the ones a template overrides.
-    /// </summary>
-    /// <param name="template">The template, or null.</param>
-    /// <returns>The texts that apply.</returns>
-    public EmailTexts With(EmailTemplate? template)
-    {
-        if (template is null)
-        {
-            return this;
-        }
-
-        return new EmailTexts(
-            template.Subject ?? Subject,
-            template.Intro ?? Intro,
-            ButtonText is null ? null : template.ButtonText ?? ButtonText,
-            template.Outro ?? Outro);
-    }
-}
+public sealed record EmailTexts(string Subject, string Intro, string? ButtonText, string Outro);
 
 /// <summary>
-///     An email Authora sends: its name in the Admin API, its built-in texts and the placeholders it offers.
+///     An email Authora sends.
 /// </summary>
 /// <param name="Type">The email.</param>
-/// <param name="Slug">The name in the Admin API, e.g. <c>password-reset</c>. Also the prefix of its texts in the resources.</param>
-/// <param name="Name">The name shown in the admin interface.</param>
-/// <param name="Description">When the email is sent.</param>
+/// <param name="ResourceName">The prefix of its texts in the resources, e.g. <c>password-reset</c>.</param>
 /// <param name="Purpose">The purpose for the metric <c>authora.email.sent</c>, see <see cref="AuthoraMetrics.EmailPurposes"/>.</param>
 /// <param name="Action">What Authora inserts between the texts.</param>
-/// <param name="Placeholders">The placeholders the texts can contain.</param>
+/// <param name="GreetsByName">Whether the greeting contains the first name of the recipient.</param>
 public sealed record EmailDefinition(
     EmailType Type,
-    string Slug,
-    string Name,
-    string Description,
+    string ResourceName,
     string Purpose,
     EmailAction Action,
-    IReadOnlyList<EmailPlaceholder> Placeholders)
+    bool GreetsByName = true)
 {
     /// <summary>
     ///     Whether the email has a button, so a button text.
@@ -81,164 +56,45 @@ public sealed record EmailDefinition(
     public bool HasButton => Action == EmailAction.Link;
 
     /// <summary>
-    ///     The built-in texts in the neutral language (<see cref="EmailTemplate.DefaultLanguage"/>).
-    /// </summary>
-    public EmailTexts Defaults => DefaultsFor(EmailTemplate.DefaultLanguage);
-
-    /// <summary>
-    ///     The built-in texts in a language. A text without a translation is the one of the neutral language.
+    ///     The texts in a language. A text without a translation is the one of the neutral language
+    ///     (<see cref="EmailCatalog.NeutralLanguage"/>).
     /// </summary>
     /// <param name="language">The language, e.g. <c>de</c>.</param>
     /// <returns>The texts.</returns>
-    public EmailTexts DefaultsFor(string language) => EmailCatalog.GetDefaults(this, language);
-
-    /// <summary>
-    ///     Whether the email offers a placeholder.
-    /// </summary>
-    /// <param name="name">The name of the placeholder.</param>
-    /// <returns><see langword="true"/> if the texts may contain it.</returns>
-    public bool Offers(string name) => Placeholders.Any(placeholder => string.Equals(placeholder.Name, name, StringComparison.Ordinal));
+    public EmailTexts TextsFor(string language) => EmailCatalog.GetTexts(this, language);
 }
 
 /// <summary>
-///     The emails Authora sends. Their built-in texts are in the resources <c>Resources/EmailTexts.resx</c> (English)
-///     and its translations, e.g. <c>EmailTexts.de.resx</c>.
+///     The emails Authora sends. Their texts are in the resources <c>Resources/EmailTexts.resx</c> (English) and its
+///     translations, e.g. <c>EmailTexts.de.resx</c>.
 /// </summary>
-/// <remarks>
-///     The built-in texts use the same placeholders an administrator can, so they are rendered like any other template.
-/// </remarks>
 public static class EmailCatalog
 {
-    private static readonly EmailPlaceholder[] WithoutName =
-    [
-        new(EmailPlaceholders.UserEmail, "The email address of the account."),
-        new(EmailPlaceholders.ProductName, "The product name of the Branding."),
-        new(EmailPlaceholders.Issuer, "The address of Authora, e.g. https://auth.example.com.")
-    ];
-
-    private static readonly EmailPlaceholder[] Common =
-    [
-        new(EmailPlaceholders.UserFirstName, "The first name of the recipient."),
-        new(EmailPlaceholders.UserLastName, "The last name of the recipient."),
-        .. WithoutName
-    ];
-
-    private static readonly EmailPlaceholder ValidFor = new(EmailPlaceholders.ValidFor, "How long the link or code works, e.g. 30 minutes.");
+    /// <summary>
+    ///     The language of the neutral texts, which a missing translation falls back to.
+    /// </summary>
+    public const string NeutralLanguage = "en";
 
     private static readonly ConcurrentDictionary<(EmailType Type, string Language), EmailTexts> Texts = new();
 
     private static readonly IReadOnlyDictionary<EmailType, EmailDefinition> Definitions = new EmailDefinition[]
     {
-        new(
-            EmailType.PasswordReset,
-            "password-reset",
-            "Password reset",
-            "The link to choose a new password, asked for with \"Forgot password?\" or sent by an administrator.",
-            AuthoraMetrics.EmailPurposes.PasswordReset,
-            EmailAction.Link,
-            [.. Common, ValidFor]),
-        new(
-            EmailType.Invitation,
-            "invitation",
-            "Invitation",
-            "The invitation of a new User to choose their password.",
-            AuthoraMetrics.EmailPurposes.Invitation,
-            EmailAction.Link,
-            [.. Common, ValidFor]),
-        new(
-            EmailType.InvitationWithoutPassword,
-            "invitation-without-password",
-            "Invitation without password",
-            "The invitation to set up a way to sign in, when passwords are off or the account was used before.",
-            AuthoraMetrics.EmailPurposes.Invitation,
-            EmailAction.Link,
-            [.. Common, ValidFor]),
-        new(
-            EmailType.EmailVerification,
-            "email-verification",
-            "Email verification",
-            "The link to confirm an email address.",
-            AuthoraMetrics.EmailPurposes.EmailVerification,
-            EmailAction.Link,
-            [.. Common, ValidFor]),
-        new(
-            EmailType.PasswordChanged,
-            "password-changed",
-            "Password changed",
-            "The notice that a User changed or added their password.",
-            AuthoraMetrics.EmailPurposes.PasswordChanged,
-            EmailAction.None,
-            [.. Common, new(EmailPlaceholders.ChangedAt, "When the password was changed, e.g. 2026-11-20 14:05 UTC.")]),
-        new(
-            EmailType.PasswordWasReset,
-            "password-was-reset",
-            "Password was reset",
-            "The notice that the password was reset with a link.",
-            AuthoraMetrics.EmailPurposes.PasswordWasReset,
-            EmailAction.None,
-            [.. Common, new(EmailPlaceholders.ResetAt, "When the password was reset, e.g. 2026-11-20 14:05 UTC.")]),
-        new(
-            EmailType.EmailChanged,
-            "email-changed",
-            "Email changed",
-            "The notice to the previous address that the email address of an account was changed.",
-            AuthoraMetrics.EmailPurposes.EmailChanged,
-            EmailAction.None,
-            [
-                .. Common,
-                new(EmailPlaceholders.OldEmail, "The previous email address, which this email is sent to."),
-                new(EmailPlaceholders.ChangedAt, "When the email address was changed, e.g. 2026-11-20 14:05 UTC.")
-            ]),
-        new(
-            EmailType.SignInCode,
-            "sign-in-code",
-            "Sign-in code",
-            "The code to sign in, instead of a password or after it.",
-            AuthoraMetrics.EmailPurposes.SignInCode,
-            EmailAction.Code,
-            [.. Common, ValidFor]),
-        new(
-            EmailType.Registration,
-            "registration",
-            "Registration",
-            "The link to confirm a self-registration and create the account.",
-            AuthoraMetrics.EmailPurposes.Registration,
-            EmailAction.Link,
-            // No name: a stranger may have entered it, see EmailContents.Registration.
-            [.. WithoutName, ValidFor]),
-        new(
-            EmailType.AlreadyRegistered,
-            "already-registered",
-            "Already registered",
-            "Sent instead of the registration link when the address has an account already.",
-            AuthoraMetrics.EmailPurposes.AlreadyRegistered,
-            EmailAction.Link,
-            [
-                .. Common,
-                new(EmailPlaceholders.PasswordResetLink, "The link to the \"Forgot password?\" page. Empty when passwords are off; a paragraph with it is then left out.", Optional: true)
-            ]),
-        new(
-            EmailType.AccountApproved,
-            "account-approved",
-            "Account approved",
-            "The notice that an administrator approved a self-registered account.",
-            AuthoraMetrics.EmailPurposes.AccountApproved,
-            EmailAction.Link,
-            [.. Common]),
-        new(
-            EmailType.AccountDeleted,
-            "account-deleted",
-            "Account deleted",
-            "The notice that a User deleted their own account, to the address the account had.",
-            AuthoraMetrics.EmailPurposes.AccountDeleted,
-            EmailAction.None,
-            [.. Common, new(EmailPlaceholders.DeletedAt, "When the account was deleted, e.g. 2026-11-20 14:05 UTC.")])
-    }.ToDictionary(definition => definition.Type);
+        new(EmailType.PasswordReset, "password-reset", AuthoraMetrics.EmailPurposes.PasswordReset, EmailAction.Link),
+        new(EmailType.Invitation, "invitation", AuthoraMetrics.EmailPurposes.Invitation, EmailAction.Link),
+        new(EmailType.InvitationWithoutPassword, "invitation-without-password", AuthoraMetrics.EmailPurposes.Invitation, EmailAction.Link),
+        new(EmailType.EmailVerification, "email-verification", AuthoraMetrics.EmailPurposes.EmailVerification, EmailAction.Link),
+        new(EmailType.PasswordChanged, "password-changed", AuthoraMetrics.EmailPurposes.PasswordChanged, EmailAction.None),
+        new(EmailType.PasswordWasReset, "password-was-reset", AuthoraMetrics.EmailPurposes.PasswordWasReset, EmailAction.None),
+        new(EmailType.EmailChanged, "email-changed", AuthoraMetrics.EmailPurposes.EmailChanged, EmailAction.None),
+        new(EmailType.SignInCode, "sign-in-code", AuthoraMetrics.EmailPurposes.SignInCode, EmailAction.Code),
 
-    /// <summary>
-    ///     All emails, in the order of <see cref="EmailType"/>.
-    /// </summary>
-    public static IReadOnlyList<EmailDefinition> All { get; } = [.. Definitions.Values.OrderBy(definition => definition.Type)];
+        // Without the name: a stranger may have entered it, see EmailContents.Registration.
+        new(EmailType.Registration, "registration", AuthoraMetrics.EmailPurposes.Registration, EmailAction.Link, GreetsByName: false),
+
+        new(EmailType.AlreadyRegistered, "already-registered", AuthoraMetrics.EmailPurposes.AlreadyRegistered, EmailAction.Link),
+        new(EmailType.AccountApproved, "account-approved", AuthoraMetrics.EmailPurposes.AccountApproved, EmailAction.Link),
+        new(EmailType.AccountDeleted, "account-deleted", AuthoraMetrics.EmailPurposes.AccountDeleted, EmailAction.None)
+    }.ToDictionary(definition => definition.Type);
 
     /// <summary>
     ///     Gets the definition of an email.
@@ -248,26 +104,18 @@ public static class EmailCatalog
     public static EmailDefinition Get(EmailType type) => Definitions[type];
 
     /// <summary>
-    ///     Finds an email by its name in the Admin API.
+    ///     The texts of an email in a language, read from the resources once.
     /// </summary>
-    /// <param name="slug">The name, e.g. <c>password-reset</c>.</param>
-    /// <returns>The definition, or null if there is no such email.</returns>
-    public static EmailDefinition? Find(string? slug)
-        => All.FirstOrDefault(definition => string.Equals(definition.Slug, slug, StringComparison.Ordinal));
-
-    /// <summary>
-    ///     The built-in texts of an email in a language, read from the resources once.
-    /// </summary>
-    internal static EmailTexts GetDefaults(EmailDefinition definition, string language)
+    internal static EmailTexts GetTexts(EmailDefinition definition, string language)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentException.ThrowIfNullOrWhiteSpace(language);
 
         return Texts.GetOrAdd((definition.Type, language), key => new EmailTexts(
-            EmailResources.Get($"{definition.Slug}.Subject", key.Language),
-            EmailResources.Get(definition.Offers(EmailPlaceholders.UserFirstName) ? "Greeting" : "Greeting.WithoutName", key.Language) + "\n\n" + EmailResources.Get($"{definition.Slug}.Intro", key.Language),
-            definition.HasButton ? EmailResources.Get($"{definition.Slug}.ButtonText", key.Language) : null,
-            EmailResources.Get($"{definition.Slug}.Outro", key.Language)));
+            EmailResources.Get($"{definition.ResourceName}.Subject", key.Language),
+            EmailResources.Get(definition.GreetsByName ? "Greeting" : "Greeting.WithoutName", key.Language) + "\n\n" + EmailResources.Get($"{definition.ResourceName}.Intro", key.Language),
+            definition.HasButton ? EmailResources.Get($"{definition.ResourceName}.ButtonText", key.Language) : null,
+            EmailResources.Get($"{definition.ResourceName}.Outro", key.Language)));
     }
 }
 
@@ -280,7 +128,7 @@ internal static class EmailResources
 
     /// <summary>
     ///     Gets a text in a language, or in the neutral language if it has no translation. Line breaks become
-    ///     <c>\n</c>, like in the texts administrators save.
+    ///     <c>\n</c>.
     /// </summary>
     /// <param name="name">The name of the text, e.g. <c>password-reset.Subject</c>.</param>
     /// <param name="language">The language, e.g. <c>de</c>.</param>

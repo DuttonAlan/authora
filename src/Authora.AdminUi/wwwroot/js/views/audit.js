@@ -27,6 +27,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
+// The texts of the emails could be changed up to version 0.7; the events stay in the log.
 const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'user-attribute', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'email-template'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
@@ -287,8 +288,8 @@ function actor(context, event) {
         parts.length > 0 ? parts : h('span', { class: 'muted', text: event.ipAddress ? 'Not signed in' : 'Authora' }));
 }
 
-const targetPages = { user: 'users', group: 'groups', role: 'roles', client: 'clients', scope: 'scopes', 'email-template': 'emails' };
-const targetPermissions = { user: 'users.read', group: 'groups.read', role: 'roles.read', client: 'clients.read', scope: 'scopes.read', 'email-template': 'email-templates.read' };
+const targetPages = { user: 'users', group: 'groups', role: 'roles', client: 'clients', scope: 'scopes' };
+const targetPermissions = { user: 'users.read', group: 'groups.read', role: 'roles.read', client: 'clients.read', scope: 'scopes.read' };
 
 function target(context, event) {
     if (!event.targetType) {

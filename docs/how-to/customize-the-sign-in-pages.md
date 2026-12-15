@@ -60,7 +60,7 @@ Authora__Localization__Languages__1=en
 Authora__Localization__DefaultLanguage=de
 ```
 
-The product name, the footer links and the Names of applications and Scopes are shown as you entered them, in every language. The emails follow the same languages; their texts are changed per language, see [Customize the emails](customize-the-emails.md#languages).
+The product name, the footer links and the Names of applications and Scopes are shown as you entered them, in every language. The emails come in the same languages, each in the one its recipient chose.
 
 ## 6. Check the result
 
@@ -91,4 +91,4 @@ curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID/presentation \
 
 Every change is recorded in the audit log: `branding.updated`, `branding.logo-changed`, `branding.logo-removed`, `branding.background-changed`, `branding.background-removed`, and `client.updated` for the links and logo of an application, see [Audit events](../reference/audit-events.md).
 
-The emails Authora sends show the logo or product name and the accent color too; to change their texts, see [Customize the emails](customize-the-emails.md).
+The emails Authora sends show the logo or product name and the accent color too. Their texts are built in.

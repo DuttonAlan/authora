@@ -9,13 +9,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Upgrading
 
 - **The migration `RemoveWebhooks` deletes all webhooks, their signing secrets and their delivery history.** Events that were not delivered yet are no longer sent. If you need the list of endpoints, save it from `GET /api/webhooks` before you upgrade.
-- **Stop all instances before you apply the migration** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
-- The Permissions `webhooks.read` and `webhooks.manage` are removed from all Roles. Other Permissions of these Roles stay.
+- **The migration `RemoveEmailTemplates` deletes all changed email texts.** Emails use the built-in English and German texts again. If you need your texts, save them from `GET /api/email-templates/{type}` (with `?language=` for each language) before you upgrade.
+- **Stop all instances before you apply the migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
+- The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read` and `email-templates.update` are removed from all Roles. Other Permissions of these Roles stay.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 
 ### Removed
 
 - Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`. Audit events `webhook.*` of earlier versions can still be searched, exported and verified.
+- The editor for email texts, with its page **Emails** in the admin interface, the endpoints under `/api/email-templates`, the test email (also as the `purpose` `test` of the metric `authora.email.sent`) and the log events 30001 – 30003. Emails still show your logo or product name and accent color. Audit events `email-template.*` of earlier versions can still be searched, exported and verified.
 
 ## [0.7.0] - 2026-12-15
 
@@ -34,7 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Self-registration, confirmed by email and optionally approved by an administrator. See [Allow self-registration](docs/how-to/allow-self-registration.md).
-- Customizable email templates with placeholders, a live preview and a test email ([#123](https://github.com/DuttonAlan/Authora/issues/123)). See [Customize the emails](docs/how-to/customize-the-emails.md).
+- Customizable email templates with placeholders, a live preview and a test email ([#123](https://github.com/DuttonAlan/Authora/issues/123)). See [Customize the emails](https://github.com/DuttonAlan/Authora/blob/v0.7.0/docs/how-to/customize-the-emails.md).
 - Sign-in, consent, sign-out and account pages and emails in English and German ([#124](https://github.com/DuttonAlan/Authora/issues/124)). See [Languages](docs/reference/configuration.md#languages).
 - Users see the devices they are signed in on and can sign them out; administrators can do the same for a User ([#125](https://github.com/DuttonAlan/Authora/issues/125)).
 - Users can download their data and, if allowed, delete their account ([#126](https://github.com/DuttonAlan/Authora/issues/126)). See [Answer data protection requests](docs/how-to/manage-users-and-access.md#answer-data-protection-requests).

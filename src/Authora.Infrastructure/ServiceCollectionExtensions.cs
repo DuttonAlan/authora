@@ -125,7 +125,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ISignInChallengeRepository, SignInChallengeRepository>();
         serviceCollection.AddTransient<ISignInPolicyRepository, SignInPolicyRepository>();
         serviceCollection.AddTransient<IRegistrationPolicyRepository, RegistrationPolicyRepository>();
-        serviceCollection.AddTransient<IEmailTemplateRepository, EmailTemplateRepository>();
         serviceCollection.AddTransient<IPendingRegistrationRepository, PendingRegistrationRepository>();
         serviceCollection.AddTransient<IEmailSignInCodeRepository, EmailSignInCodeRepository>();
         serviceCollection.AddTransient<IKnownDeviceRepository, KnownDeviceRepository>();

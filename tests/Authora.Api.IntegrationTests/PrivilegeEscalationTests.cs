@@ -94,7 +94,6 @@ public sealed class PrivilegeEscalationTests(AuthoraApiFactory factory) : IClass
     }
 
     [Theory]
-    [InlineData(PermissionNames.EmailTemplates.Update)]
     [InlineData(PermissionNames.UserAttributes.Manage)]
     public async Task GrantPermissions_OnlyAnAdministratorGivesOut_IsForbiddenEvenIfTheCallerHoldsIt(string permission)
     {

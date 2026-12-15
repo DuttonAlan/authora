@@ -249,7 +249,7 @@ public static class EmailFormat
     /// </summary>
     /// <param name="duration">The duration, at least one minute.</param>
     /// <returns>The duration in days from two whole days on, in hours if it is a multiple of an hour, otherwise in minutes.</returns>
-    public static string Duration(TimeSpan duration) => Duration(duration, EmailTemplate.DefaultLanguage);
+    public static string Duration(TimeSpan duration) => Duration(duration, EmailCatalog.NeutralLanguage);
 
     /// <summary>
     ///     Formats a duration in a language, e.g. <c>30 Minuten</c> in German.
@@ -285,7 +285,7 @@ public static class EmailFormat
     /// </summary>
     /// <param name="value">The point in time (UTC).</param>
     /// <returns>The date and time to the minute, in UTC.</returns>
-    public static string Time(DateTime value) => Time(value, EmailTemplate.DefaultLanguage);
+    public static string Time(DateTime value) => Time(value, EmailCatalog.NeutralLanguage);
 
     /// <summary>
     ///     Formats a point in time in a language, e.g. <c>20.11.2026, 14:05 UTC</c> in German.

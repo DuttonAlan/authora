@@ -2,11 +2,9 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Abstractions;
 using Authora.Core.Application.Appearance;
 using Authora.Core.Application.Localization;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 
 using Microsoft.Extensions.Options;
@@ -14,20 +12,13 @@ using Microsoft.Extensions.Options;
 namespace Authora.Core.Application.Email;
 
 /// <summary>
-///     Turns the content of an email into the email to send, in the language of the recipient, with the texts an
-///     administrator chose, or the built-in ones, and the current Branding.
+///     Turns the content of an email into the email to send, in the language of the recipient and with the
+///     current Branding.
 /// </summary>
-/// <remarks>
-///     The texts are chosen per email as a whole, so an email never mixes languages: the template of the recipient's
-///     language if an administrator changed it; otherwise the changed template of the default language; otherwise the
-///     built-in texts in the recipient's language.
-/// </remarks>
-/// <param name="templateRepository">The repository of the texts administrators chose.</param>
 /// <param name="brandingCache">The current Branding.</param>
 /// <param name="oauthOptions">The Issuer, for the logo and the placeholder <c>{{issuer}}</c>.</param>
 /// <param name="languages">The offered languages.</param>
 public sealed class EmailComposer(
-    IEmailTemplateRepository templateRepository,
     BrandingCache brandingCache,
     IOptions<OAuthOptions> oauthOptions,
     SupportedLanguages languages)
@@ -56,43 +47,14 @@ public sealed class EmailComposer(
     public async Task<LoadedEmail> LoadAsync(EmailType type, string? language, CancellationToken cancellationToken = default)
     {
         var definition = EmailCatalog.Get(type);
-        var requested = languages.Resolve(language);
-
-        // One query for both languages, whichever is needed, so every recipient takes the same work.
-        var templates = await templateRepository.GetAsNoTracking(type, [requested, languages.Default], cancellationToken);
-        var (template, textLanguage) = Select(templates, requested, languages.Default);
+        var resolved = languages.Resolve(language);
         var branding = await brandingCache.GetAsync(cancellationToken);
 
         return new LoadedEmail(
             definition,
-            definition.DefaultsFor(textLanguage).With(template),
+            definition.TextsFor(resolved),
             EmailBranding.From(branding, oauthOptions.Value.Issuer),
-            textLanguage);
-    }
-
-    /// <summary>
-    ///     Chooses the template of an email: the changed one of the requested language, else the changed one of the
-    ///     default language, else none, which means the built-in texts of the requested language.
-    /// </summary>
-    /// <param name="templates">The templates of the email in the requested and the default language.</param>
-    /// <param name="requested">The requested language, an offered one.</param>
-    /// <param name="defaultLanguage">The default language.</param>
-    /// <returns>The template or null, and the language of the texts.</returns>
-    internal static (EmailTemplate? Template, string Language) Select(
-        IReadOnlyCollection<EmailTemplate> templates,
-        string requested,
-        string defaultLanguage)
-    {
-        var own = templates.FirstOrDefault(template => template.Language == requested);
-
-        if (own is { IsCustomized: true })
-        {
-            return (own, requested);
-        }
-
-        var fallback = templates.FirstOrDefault(template => template.Language == defaultLanguage);
-
-        return fallback is { IsCustomized: true } ? (fallback, defaultLanguage) : (null, requested);
+            resolved);
     }
 }
 
@@ -100,7 +62,7 @@ public sealed class EmailComposer(
 ///     An email whose texts and Branding are loaded, see <see cref="EmailComposer.LoadAsync"/>.
 /// </summary>
 /// <param name="Definition">The email.</param>
-/// <param name="Texts">The texts that apply.</param>
+/// <param name="Texts">The texts in the language.</param>
 /// <param name="Branding">The parts of the Branding the email shows.</param>
 /// <param name="Language">The language of the texts.</param>
 public sealed record LoadedEmail(EmailDefinition Definition, EmailTexts Texts, EmailBranding Branding, string Language)
