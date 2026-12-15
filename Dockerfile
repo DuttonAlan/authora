@@ -8,7 +8,9 @@
 
 ARG DOTNET_VERSION=10.0
 
-FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
+# The SDK stages run on the build machine's own platform, also for other target platforms: compiling under QEMU
+# emulation is many times slower.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS restore
 WORKDIR /source
 
 # Restore in its own layer, so it is only repeated when a project file changes.
@@ -19,20 +21,31 @@ COPY src/Authora.Core/Authora.Core.csproj src/Authora.Core/
 COPY src/Authora.Infrastructure/Authora.Infrastructure.csproj src/Authora.Infrastructure/
 RUN dotnet restore src/Authora.Api/Authora.Api.csproj
 
+# Without a runtime identifier and apphost, the output runs on every architecture.
+FROM restore AS build
 COPY src/ src/
 RUN dotnet publish src/Authora.Api/Authora.Api.csproj --configuration Release --no-restore --output /app/publish /p:UseAppHost=false
 
-FROM build AS bundle
+FROM restore AS bundle
 ARG DOTNET_EF_VERSION=10.0.16
 RUN dotnet tool install --global dotnet-ef --version ${DOTNET_EF_VERSION}
 ENV PATH="${PATH}:/root/.dotnet/tools"
+COPY src/ src/
+# The bundle is a native executable, so it is built for the target platform.
+ARG TARGETARCH
 # Creating the bundle builds the DbContext, which needs a connection string; it never connects. The real one is
 # passed to the bundle when it runs.
-RUN ConnectionStrings__Database="Host=localhost;Database=bundle" \
+RUN case "$TARGETARCH" in \
+        amd64) runtime=linux-x64 ;; \
+        arm64) runtime=linux-arm64 ;; \
+        *) echo "Unsupported target architecture '$TARGETARCH': expected amd64 or arm64." >&2; exit 1 ;; \
+    esac \
+    && ConnectionStrings__Database="Host=localhost;Database=bundle" \
     dotnet ef migrations bundle \
         --project src/Authora.Infrastructure \
         --startup-project src/Authora.Api \
         --configuration Release \
+        --target-runtime "$runtime" \
         --output /app/efbundle
 
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS migrator
