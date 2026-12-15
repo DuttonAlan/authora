@@ -28,6 +28,7 @@ namespace Authora.Core.Application.Account.ResetPassword;
 /// <param name="deviceRepository">An Instance of a IKnownDeviceRepository for the lockouts in known browsers.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="emailQueue">Sends the notification about the change in the background.</param>
 /// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -39,6 +40,7 @@ public sealed class ResetPasswordService(
     IKnownDeviceRepository deviceRepository,
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     IEmailQueue emailQueue,
     EmailComposer emailComposer,
     TimeProvider timeProvider,
@@ -64,7 +66,7 @@ public sealed class ResetPasswordService(
     /// <param name="request">The token and the new password.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>Whether the password was set, or that the link does not work.</returns>
-    /// <exception cref="DomainValidationException">Thrown when the new password does not follow the <see cref="PasswordPolicy"/>. The token is not used up then.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the new password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach. The token is not used up then.</exception>
     /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is not used up then.</exception>
     public async Task<ResetPasswordResult> ExecuteAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
     {
@@ -72,6 +74,12 @@ public sealed class ResetPasswordService(
 
         // Checked first, so a typo in the password does not use up the link.
         PasswordPolicy.ThrowIfInvalid(request.NewPassword, nameof(request));
+
+        // Only for a link that works, so strangers cannot cause requests, and before the transaction.
+        if (await IsValidLinkAsync(request.Token, cancellationToken))
+        {
+            await breachedPasswordGuard.ThrowIfBreachedAsync(request.NewPassword, nameof(request), cancellationToken);
+        }
 
         // Committed together with the change, so the link keeps working if saving fails.
         await using var transaction = await emailTokenRedeemer.BeginAsync(cancellationToken);

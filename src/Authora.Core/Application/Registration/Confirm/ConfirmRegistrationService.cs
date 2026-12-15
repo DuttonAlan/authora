@@ -28,6 +28,7 @@ namespace Authora.Core.Application.Registration.Confirm;
 /// <param name="signInPolicyRepository">Tells whether Users sign in with a password.</param>
 /// <param name="userRepository">Creates the User.</param>
 /// <param name="passwordHasher">The hasher for the password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="secretHasher">Hashes the token of the link.</param>
 /// <param name="completer">Signs the new User in.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -40,6 +41,7 @@ public sealed class ConfirmRegistrationService(
     ISignInPolicyRepository signInPolicyRepository,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     ISecretHasher secretHasher,
     FirstStepCompleter completer,
     TimeProvider timeProvider,
@@ -73,7 +75,7 @@ public sealed class ConfirmRegistrationService(
     /// <param name="password">The chosen password if the sign-in policy uses passwords, otherwise null.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>How it ended.</returns>
-    /// <exception cref="DomainValidationException">Thrown when a password is needed and does not follow the <see cref="PasswordPolicy"/>, or is given although passwords are off. The link is not used up then.</exception>
+    /// <exception cref="DomainValidationException">Thrown when a password is needed and does not follow the <see cref="PasswordPolicy"/> or is known from a data breach, or is given although passwords are off. The link is not used up then.</exception>
     public async Task<ConfirmRegistrationResult> ExecuteAsync(
         string? token,
         string? password,
@@ -98,6 +100,12 @@ public sealed class ConfirmRegistrationService(
             logger.RegistrationRejected("Unknown, expired or used link");
 
             return ConfirmRegistrationResult.InvalidLink;
+        }
+
+        // Only for a link that works, so strangers cannot cause requests.
+        if (withPassword)
+        {
+            await breachedPasswordGuard.ThrowIfBreachedAsync(password!, nameof(password), cancellationToken);
         }
 
         // Hashed before the lock is taken, so others for the same address do not wait for it.

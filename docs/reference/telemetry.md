@@ -32,6 +32,7 @@ Counters are monotonic; a Prometheus exporter adds `_total` to their names and r
 | `authora.backchannel_logout.deliveries` | Counter | `{notification}` | `result` | Back-channel logout notifications processed, once per run that processes them. |
 | `authora.webhook.deliveries` | Counter | `{delivery}` | `result` | Webhook deliveries: once per attempt, see the `result` values below. |
 | `authora.email.sent` | Counter | `{email}` | `purpose`, `result` | Emails Authora tried to send through SMTP. |
+| `authora.password.breach_checks` | Counter | `{check}` | `result` | New passwords checked against known data breaches. Nothing is counted while `Authora:Passwords:BreachCheck:Enabled` is off. |
 | `authora.audit.unsealed_events` | Gauge | `{event}` | – | Audit events not yet sealed into the hash chain: the backlog of the sealing. Read from the database at most once a minute. |
 | `authora.sessions.active` | Gauge | `{session}` | – | Sessions that are not revoked, expired or idle for longer than `Authora:SignIn:SessionIdleTimeout`. Read from the database at most once a minute. |
 
@@ -50,6 +51,7 @@ Tag values:
 | `format` | `authora.tokens.issued` | `opaque`, `jwt` (Access Tokens for an API with JWT Access Tokens, and ID Tokens) |
 | `dpop` | `authora.tokens.issued` | `true` (bound to a key with DPoP), `false` |
 | `result` | `authora.webhook.deliveries` | `delivered`, `failed` (a retry follows), `given_up` (Authora stops trying) |
+| `result` | `authora.password.breach_checks` | `breached` (refused), `not_breached`, `failed` (the service did not answer correctly; the password was accepted without the check) |
 | `endpoint` | `authora.token.errors` | `token`, `authorize`, `par`, `introspect`, `revoke` |
 | `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`, `use_dpop_nonce`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
@@ -66,7 +68,7 @@ Exported next to `Authora`, with the instruments their libraries define:
 | `Microsoft.AspNetCore.Hosting` | `http.server.request.duration` by `http.route` and `http.response.status_code`, `http.server.active_requests` |
 | `Microsoft.AspNetCore.Server.Kestrel` | `kestrel.active_connections`, `kestrel.tls_handshake.duration` |
 | `Microsoft.AspNetCore.RateLimiting` | `aspnetcore.rate_limiting.requests` by policy and result |
-| `System.Net.Http` | `http.client.request.duration` of the requests to identity providers and Back-Channel Logout URIs |
+| `System.Net.Http` | `http.client.request.duration` of the requests to identity providers, Back-Channel Logout URIs, webhooks and the service that knows breached passwords |
 | `Npgsql` | Command durations and the usage of the connection pool |
 | `System.Runtime` | Garbage collection, heap size, thread pool, exceptions |
 

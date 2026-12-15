@@ -16,6 +16,7 @@ namespace Authora.Core.Application.Users.Create;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to create a new User.</param>
 /// <param name="passwordHasher">The hasher for the initial password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="emailVerificationSender">Sends the new User a link to confirm their Email.</param>
 /// <param name="invitationSender">Invites a User created without a password.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
@@ -23,6 +24,7 @@ namespace Authora.Core.Application.Users.Create;
 public sealed class CreateUserService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     EmailVerificationSender emailVerificationSender,
     InvitationSender invitationSender,
     ISignInPolicyRepository policyRepository,
@@ -37,7 +39,7 @@ public sealed class CreateUserService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The Id of the created User and whether the invitation was sent.</returns>
     /// <exception cref="ConflictException">Thrown when the Email is already used by another User.</exception>
-    /// <exception cref="DomainValidationException">Thrown when a value is invalid, the password does not follow the <see cref="PasswordPolicy"/>, or it is missing and email delivery is not configured.</exception>
+    /// <exception cref="DomainValidationException">Thrown when a value is invalid, the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach, or it is missing and email delivery is not configured.</exception>
     public async Task<CreateUserResponse> ExecuteAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken = default)
@@ -62,6 +64,11 @@ public sealed class CreateUserService(
         if (await userRepository.EmailExists(User.Normalize(request.Email), cancellationToken))
         {
             throw new ConflictException("The Email is already used by another User.");
+        }
+
+        if (request.Password is not null)
+        {
+            await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
         }
 
         var user = request.Password is null

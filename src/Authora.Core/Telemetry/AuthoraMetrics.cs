@@ -83,6 +83,8 @@ public sealed class AuthoraMetrics
 
     private readonly Counter<long> _emailsSent;
 
+    private readonly Counter<long> _passwordBreachChecks;
+
     /// <summary>
     ///     Creates the instruments.
     /// </summary>
@@ -144,6 +146,10 @@ public sealed class AuthoraMetrics
             Instruments.EmailsSent,
             "{email}",
             "Emails sent through SMTP by purpose and result.");
+        _passwordBreachChecks = meter.CreateCounter<long>(
+            Instruments.PasswordBreachChecks,
+            "{check}",
+            "New passwords checked against known data breaches by result.");
 
         var activeSessions = new CachedGauge(
             scopeFactory,
@@ -277,6 +283,15 @@ public sealed class AuthoraMetrics
     }
 
     /// <summary>
+    ///     Counts a check of a new password against known data breaches.
+    /// </summary>
+    /// <param name="result">One of <see cref="PasswordBreachCheckResults"/>.</param>
+    public void PasswordBreachCheck(string result)
+    {
+        _passwordBreachChecks.Add(1, new KeyValuePair<string, object?>(Tags.Result, result));
+    }
+
+    /// <summary>
     ///     Names of the instruments.
     /// </summary>
     public static class Instruments
@@ -311,11 +326,29 @@ public sealed class AuthoraMetrics
         /// <summary>Counter of emails.</summary>
         public const string EmailsSent = "authora.email.sent";
 
+        /// <summary>Counter of new passwords checked against known data breaches.</summary>
+        public const string PasswordBreachChecks = "authora.password.breach_checks";
+
         /// <summary>Gauge of the audit events not yet sealed.</summary>
         public const string UnsealedAuditEvents = "authora.audit.unsealed_events";
 
         /// <summary>Gauge of the active Sessions.</summary>
         public const string ActiveSessions = "authora.sessions.active";
+    }
+
+    /// <summary>
+    ///     Results of <see cref="PasswordBreachCheck"/>.
+    /// </summary>
+    public static class PasswordBreachCheckResults
+    {
+        /// <summary>The password is known from a breach and was refused.</summary>
+        public const string Breached = "breached";
+
+        /// <summary>The password is not known, or less often than the configured minimum.</summary>
+        public const string NotBreached = "not_breached";
+
+        /// <summary>The service did not answer correctly; the password was accepted without the check.</summary>
+        public const string Failed = "failed";
     }
 
     /// <summary>

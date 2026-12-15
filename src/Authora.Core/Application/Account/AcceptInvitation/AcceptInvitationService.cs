@@ -28,6 +28,7 @@ namespace Authora.Core.Application.Account.AcceptInvitation;
 /// <param name="emailTokenRedeemer">Checks and uses up the token.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to save the User.</param>
 /// <param name="passwordHasher">The hasher for the password.</param>
+/// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="policyRepository">Tells whether Users sign in with a password.</param>
 /// <param name="completer">Signs the User in if they continue without a password.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -37,6 +38,7 @@ public sealed class AcceptInvitationService(
     EmailTokenRedeemer emailTokenRedeemer,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
+    BreachedPasswordGuard breachedPasswordGuard,
     ISignInPolicyRepository policyRepository,
     FirstStepCompleter completer,
     TimeProvider timeProvider,
@@ -62,7 +64,7 @@ public sealed class AcceptInvitationService(
     /// <param name="request">The token and the password.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns><see langword="true"/> if the password was set, <see langword="false"/> if the link does not work.</returns>
-    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/>. The token is not used up then.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach. The token is not used up then.</exception>
     /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is not used up then.</exception>
     public async Task<bool> ExecuteAsync(AcceptInvitationRequest request, CancellationToken cancellationToken = default)
     {
@@ -75,6 +77,12 @@ public sealed class AcceptInvitationService(
 
         // Checked first, so a refused password does not use up the link.
         PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
+
+        // Only for a link that works, so strangers cannot cause requests, and before the transaction.
+        if (await GetInvitedUserAsync(request.Token, cancellationToken) is not null)
+        {
+            await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
+        }
 
         // Committed together with the change, so the link keeps working if saving fails.
         await using var transaction = await emailTokenRedeemer.BeginAsync(cancellationToken);

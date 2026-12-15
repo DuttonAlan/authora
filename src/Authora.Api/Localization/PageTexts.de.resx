@@ -886,6 +886,9 @@
   <data name="This passkey is your only way to sign in. Add another one first." xml:space="preserve">
     <value>Mit diesem Passkey melden Sie sich als Einziges an. Fügen Sie zuerst einen weiteren hinzu.</value>
   </data>
+  <data name="This password is known from a data breach, so attackers will try it. Choose another one, e.g. a few unrelated words." xml:space="preserve">
+    <value>Dieses Passwort ist aus einem Datenleck bekannt, Angreifer werden es also ausprobieren. Wählen Sie ein anderes, z. B. mehrere zufällige Wörter.</value>
+  </data>
   <data name="This password is too common and easy to guess. Choose another one, e.g. a few unrelated words." xml:space="preserve">
     <value>Dieses Passwort ist zu häufig und leicht zu erraten. Wählen Sie ein anderes, z. B. mehrere zufällige Wörter.</value>
   </data>
