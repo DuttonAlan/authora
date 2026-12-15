@@ -117,13 +117,13 @@ public sealed class AuditEventsController(
     }
 
     /// <summary>
-    ///     Exports the sealed audit events of a range as NDJSON, for archiving and offline verification.
+    ///     Exports the sealed audit events of a range as NDJSON, for archiving.
     /// </summary>
     /// <remarks>
     ///     <para>
     ///         One JSON object per line, in the order of the hash chain: the fields of each event as stored, with its
     ///         <c>sequence</c>, the hash of the previous link (<c>previousHash</c>) and its own <c>hash</c>. The hash covers
-    ///         these fields, so every line can be checked on its own with the offline tool in <c>tools/audit-export-verify</c>.
+    ///         these fields, so every line can be checked on its own.
     ///     </para>
     ///     <para>
     ///         The last line is the trailer, <c>{"export": {...}}</c>, with the range, the number of events written, the number

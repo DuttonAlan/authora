@@ -16,7 +16,7 @@ namespace Authora.Core.Application.Audit.Export;
 
 /// <summary>
 ///     Writes the audit events of a range as NDJSON (one JSON object per line), with their links of the hash chain, for
-///     archiving and offline verification (<c>tools/audit-export-verify</c>).
+///     archiving.
 /// </summary>
 /// <remarks>
 ///     <para>

@@ -34,13 +34,12 @@ public sealed class SigningKeysController(
     ///     Gets the signing keys.
     /// </summary>
     /// <remarks>
-    ///     With automatic key management, the keys Authora manages, newest first, including removed ones, then the key
-    ///     files of <c>Authora:Oidc:AdditionalKeyPaths</c>. With key files, the files only. Private keys are never
-    ///     returned.
+    ///     The keys Authora manages, newest first, including removed ones, then the key files of
+    ///     <c>Authora:Oidc:AdditionalKeyPaths</c>. Private keys are never returned.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the keys.</returns>
-    /// <response code="200">Responds with the mode of the key management and the keys.</response>
+    /// <response code="200">Responds with the keys.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpGet]
     [ProducesResponseType<SigningKeysResponse>(StatusCodes.Status200OK, "application/json")]
@@ -56,12 +55,12 @@ public sealed class SigningKeysController(
     /// </summary>
     /// <remarks>
     ///     Creates a next key that is published in the JWKS at once and signs after <c>Authora:Oidc:AutomaticKeys:PublishLead</c>,
-    ///     when the active key retires. Only with automatic key management.
+    ///     when the active key retires.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the new key.</returns>
     /// <response code="200">Responds with the new key.</response>
-    /// <response code="409">Responds with problem details if the keys are key files, or a next key is already waiting.</response>
+    /// <response code="409">Responds with problem details if a next key is already waiting.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("rotate")]
     [ProducesResponseType<SigningKeyResponse>(StatusCodes.Status200OK, "application/json")]
@@ -80,14 +79,14 @@ public sealed class SigningKeysController(
     ///     The key is removed from the JWKS at once and its private key deleted. If it was the active key, the next key
     ///     signs from now on, or a new key if there is none, without a lead time: tokens signed with the revoked key stop
     ///     validating, and Clients that cached the JWKS reject new tokens until they fetch it again. Other instances
-    ///     switch within <c>Authora:Oidc:KeyReloadInterval</c>. Only with automatic key management.
+    ///     switch within <c>Authora:Oidc:KeyReloadInterval</c>.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the key.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content.</returns>
     /// <response code="204">The key was revoked.</response>
     /// <response code="404">Responds with problem details if no key with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the keys are key files, or the key is no longer published.</response>
+    /// <response code="409">Responds with problem details if the key is no longer published.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/revoke")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

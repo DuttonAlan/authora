@@ -42,11 +42,7 @@ bash tests/conformance/run.sh                  # KEEP_RUNNING=1 keeps the suite'
 
 There is no separate lint step: analyzers and `.editorconfig` style rules run on build and fail it. CI (`.github/workflows/build.yml`) runs restore, Release build, tests and `has-pending-model-changes`, so every model change needs a migration. `conformance.yml` runs the OpenID conformance suite's Basic OP, RP-Initiated Logout OP and Back-Channel Logout OP plans (`tests/conformance/`) and fails on any result not recorded in `tests/conformance/expected-*.json`, so a change to OIDC behaviour may need an update there.
 
-Local setup: the API does **not** apply migrations at startup (run `database update` first), and it needs an RSA signing key for ID Tokens at `Authora:Oidc:SigningKeyPath` (`signing-key.pem` in Development; `*.pem` is git-ignored):
-
-```sh
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out src/Authora.Api/signing-key.pem
-```
+Local setup: the API does **not** apply migrations at startup (run `database update` first). It generates its signing keys itself and stores them in the database, encrypted with the Data Protection keys.
 
 ## Architecture
 
@@ -56,7 +52,7 @@ Three projects with a strict dependency direction: `Authora.Api` → `Authora.Co
   - `Domain/` – rich entities (`User`, `Client`, `Role`, `Grant`, tokens, …) created through static `Create(...)` factories and changed through methods (`client.Enable()`, `user.AssignRole(...)`). Invalid input throws `DomainValidationException`. Timestamps are UTC (`UtcGuard`).
   - `Application/<Area>/<UseCase>/` – one service class per use case (`EnableClientService`, `IssueTokenService`, …) with a single `ExecuteAsync`, plus its `*Request`/`*Response` records. Each new service must be registered in `Core/ServiceCollectionExtensions.cs`.
   - `Abstractions/` – repository and security interfaces (`I*Repository`, `ISecretHasher`, `ISigningKeyProvider`, `ITransaction`) implemented in Infrastructure.
-- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens, webhooks) and `audit` (audit events; the production database user has no `UPDATE` there, so tables with changing rows go elsewhere, see `RestrictedDatabaseUserTests`). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
+- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing, signing keys (`DatabaseSigningKeyProvider`, rotated by `AutomaticSigningKeyService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens, webhooks) and `audit` (audit events; the production database user has no `UPDATE` there, so tables with changing rows go elsewhere, see `RestrictedDatabaseUserTests`). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
 - **Authora.Api** – thin controllers that call Core services, Razor Pages for the browser flows (`/account/login`, `/account/logout`, `/oauth/authorize` consent), the backend for frontend of the admin interface, `SecurityHeadersMiddleware`, and `Program.cs` for wiring.
 - **Authora.AdminUi** – the admin interface as static files in `wwwroot` (plain JavaScript modules, no build step), packaged as static web assets with the base path `admin`. A publish copies them to `wwwroot/admin` of the API; from the build output (Development, tests) `UseStaticWebAssets()` in `Program.cs` serves them from the project.
 
@@ -91,7 +87,7 @@ Admin controllers carry `[Authorize(AuthorizationPolicies.AdminApi)]` (token mus
 
 ### Tests
 
-Only integration tests exist (`tests/Authora.Api.IntegrationTests`). `AuthoraApiFactory` (`WebApplicationFactory<Program>`) starts a PostgreSQL container, migrates it, writes temporary signing keys, runs in environment `Testing` with HTTPS clients (`AuthoraApiFactory.BaseAddress`; the antiforgery cookie is only issued over HTTPS, so clients created with own options must set it), and offers helpers to create users, administrators, sessions, access tokens and public clients directly in the database. `AuthorizationCodeFlow` drives the full browser flow. Test-wide build settings live in `tests/Directory.Build.props`.
+Only integration tests exist (`tests/Authora.Api.IntegrationTests`). `AuthoraApiFactory` (`WebApplicationFactory<Program>`) starts a PostgreSQL container, migrates it, writes a temporary published key, runs in environment `Testing` with HTTPS clients (`AuthoraApiFactory.BaseAddress`; the antiforgery cookie is only issued over HTTPS, so clients created with own options must set it), and offers helpers to create users, administrators, sessions, access tokens and public clients directly in the database. `AuthorizationCodeFlow` drives the full browser flow. Test-wide build settings live in `tests/Directory.Build.props`.
 
 ## Docs
 
@@ -101,5 +97,5 @@ The documentation follows Diátaxis (`docs/README.md` is the index). Keep it in 
 - `docs/how-to/` – task guides for operators and integrators (production deployment, reverse proxy, migrations, key rotation, backup, connecting applications and APIs).
 - `docs/reference/` – exact facts: `configuration.md` (every setting, default and limit), `oauth-endpoints.md`, `openid-connect.md`, `admin-api.md` (endpoints and Permissions), `audit-events.md`, `log-events.md`, `http-security.md`, `health-checks.md`, `standards.md` (supported specs and limitations).
 - `docs/explanation/` – design and reasoning: architecture, access model, tokens and sessions, security model, admin interface, audit log integrity.
-- Website: VitePress builds `docs/` into https://authora.alandutton.de/ (`.github/workflows/docs.yml`, GitHub Pages). It is published only with a release (`release.yml` calls `docs.yml` after the images), so the website shows the latest release, not `main`; pull requests only build it. `docs/index.md` is the homepage, `docs/README.md` becomes `/overview`, the sidebar is in `docs/.vitepress/config.mts`, so a new page must be added there. Links that leave `docs/` are rewritten to GitHub at build time. Check with `npm ci && npm run build` in `docs/` (fails on dead links), preview with `npm run dev`.
+- Website: VitePress builds `docs/` into https://getauthora.dev/ (`.github/workflows/docs.yml`, GitHub Pages). It is published only with a release (`release.yml` calls `docs.yml` after the images), so the website shows the latest release, not `main`; pull requests only build it. `docs/index.md` is the homepage, `docs/README.md` becomes `/overview`, the sidebar is in `docs/.vitepress/config.mts`, so a new page must be added there. Links that leave `docs/` are rewritten to GitHub at build time. Check with `npm ci && npm run build` in `docs/` (fails on dead links), preview with `npm run dev`.
 - `CHANGELOG.md` – add an entry under *Unreleased* for every user-visible change. Bugs, planned work and shortcuts are tracked as GitHub issues, not in files.

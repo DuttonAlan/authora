@@ -20,7 +20,7 @@ Prerequisites:
 - Docker (the tests start PostgreSQL with Testcontainers)
 - PostgreSQL 18 to run Authora locally, e.g. in Docker
 
-[Run Authora from source](docs/how-to/run-from-source.md) shows how to create the database, a signing key and start the server.
+[Run Authora from source](docs/how-to/run-from-source.md) shows how to create the database and start the server.
 
 ## Build and test
 

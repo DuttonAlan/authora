@@ -33,8 +33,8 @@ namespace Authora.Api.IntegrationTests;
 ///     revocation through the admin API. Each test starts from an empty key set and runs the maintenance with the
 ///     points in time it needs, like the timer of every instance does.
 /// </summary>
-/// <param name="instances">Two instances with automatic keys.</param>
-public sealed class AutomaticSigningKeyTests(AutomaticKeysInstances instances) : IClassFixture<AutomaticKeysInstances>
+/// <param name="instances">Two instances of the Api.</param>
+public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClassFixture<AuthoraInstances>
 {
     private static readonly AutomaticKeysOptions Schedule = new();
 
@@ -180,7 +180,6 @@ public sealed class AutomaticSigningKeyTests(AutomaticKeysInstances instances) :
         var body = await list.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var keys = body.GetProperty("keys").EnumerateArray().ToList();
 
-        Assert.Equal("Automatic", body.GetProperty("keyManagement").GetString());
         Assert.Equal(["Next", "Active", "Published"], keys.Select(key => key.GetProperty("state").GetString()));
         Assert.Equal("File", keys[2].GetProperty("source").GetString());
         Assert.True((activatesAt - keys[1].GetProperty("retiresAt").GetDateTime()).Duration() < TimeSpan.FromMilliseconds(1));

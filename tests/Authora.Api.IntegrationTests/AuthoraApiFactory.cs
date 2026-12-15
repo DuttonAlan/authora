@@ -75,7 +75,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         _owner = owner;
         _keyDirectory = owner._keyDirectory;
-        AutomaticKeys = owner.AutomaticKeys;
         ClientOptions.BaseAddress = BaseAddress;
     }
 
@@ -90,25 +89,13 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     public TimeSpan? ShutdownTimeout { get; set; }
 
     /// <summary>
-    ///     Whether the Api manages its signing keys itself (<c>Authora:Oidc:KeyManagement</c> Automatic) instead of
-    ///     using the key file at <see cref="SigningKeyPath"/>. The key file at <see cref="PreviousKeyPath"/> stays
-    ///     published, like after switching from key files. The scheduled maintenance does not run during a test; tests
-    ///     run it with the points in time they need. Set before the host starts.
-    /// </summary>
-    public bool AutomaticKeys { get; init; }
-
-    /// <summary>
     ///     The connection string of the database, as its owner.
     /// </summary>
     internal string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
     /// <summary>
-    ///     Path of the PEM file with the private key that signs ID Tokens.
-    /// </summary>
-    public string SigningKeyPath => Path.Combine(_keyDirectory, "signing-key.pem");
-
-    /// <summary>
-    ///     Path of the PEM file with the public key of a previous signing key, which is only published.
+    ///     Path of the PEM file with the public key of a previous signing key, which is only published, like the key file
+    ///     of an earlier version.
     /// </summary>
     public string PreviousKeyPath => Path.Combine(_keyDirectory, "previous-key.pem");
 
@@ -243,10 +230,8 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
             return;
         }
 
-        using (var signingKey = RSA.Create(2048))
         using (var previousKey = RSA.Create(2048))
         {
-            await File.WriteAllTextAsync(SigningKeyPath, signingKey.ExportPkcs8PrivateKeyPem());
             await File.WriteAllTextAsync(PreviousKeyPath, previousKey.ExportSubjectPublicKeyInfoPem());
         }
 
@@ -530,20 +515,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         // The production checks apply to Testing too, and appsettings.json allows every host.
         builder.UseSetting("AllowedHosts", BaseAddress.Host);
-        if (AutomaticKeys)
-        {
-            builder.UseSetting("Authora:Oidc:KeyManagement", "Automatic");
-            builder.UseSetting("Authora:Oidc:SigningKeyPath", string.Empty);
 
-            // Only the run at startup; the tests run the maintenance themselves. Small keys are generated faster.
-            builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
-            builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
-        }
-        else
-        {
-            builder.UseSetting("Authora:Oidc:SigningKeyPath", SigningKeyPath);
-        }
-
+        // The maintenance of the signing keys only runs at startup; tests run it with the points in time they need.
+        // Small keys are generated faster.
+        builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
+        builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
         builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
 
         // Most tests use administrators without a second factor; the tests of the requirement turn it on again.

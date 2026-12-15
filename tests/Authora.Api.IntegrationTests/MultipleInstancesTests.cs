@@ -5,7 +5,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 using Authora.Api.Authentication;
@@ -17,13 +16,11 @@ using Authora.Core.Domain.Entities;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.Persistence;
-using Authora.Infrastructure.Security;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -45,16 +42,13 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
     [Fact]
     public async Task ConcurrentStartup_SeedsOnceAndRecordsSystemEventsOnce()
     {
-        // Each instance checks its signing keys at startup; these calls make sure both have, under the same lock.
-        await Task.WhenAll(instances.All.Select(instance => GetSigningKeyReloadService(instance).RecordIfChangedAsync(TestContext.Current.CancellationToken)));
-
         await using var scope = instances.First.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
         Assert.Equal(PermissionNames.All.Count, await context.Permissions.CountAsync(TestContext.Current.CancellationToken));
         Assert.Equal(1, await context.Roles.CountAsync(role => role.Name == Role.AdministratorName, TestContext.Current.CancellationToken));
 
-        string[] once = [AuditEventTypes.System.ClientBootstrapped, AuditEventTypes.System.AdministratorBootstrapped, AuditEventTypes.System.SigningKeysChanged];
+        string[] once = [AuditEventTypes.System.ClientBootstrapped, AuditEventTypes.System.AdministratorBootstrapped, AuditEventTypes.SigningKeys.Created];
 
         var systemEvents = await context.AuditEvents.AsNoTracking()
             .Where(auditEvent => once.Contains(auditEvent.Type))
@@ -62,34 +56,8 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
             .ToListAsync(TestContext.Current.CancellationToken);
 
         Assert.Contains(systemEvents, auditEvent => auditEvent.Type == AuditEventTypes.System.ClientBootstrapped);
-        Assert.Contains(systemEvents, auditEvent => auditEvent.Type == AuditEventTypes.System.SigningKeysChanged);
+        Assert.Single(systemEvents, auditEvent => auditEvent.Type == AuditEventTypes.SigningKeys.Created);
         Assert.All(systemEvents.GroupBy(auditEvent => auditEvent), group => Assert.Single(group));
-    }
-
-    [Fact]
-    public async Task SigningKeyChange_SeenByBothInstances_IsRecordedOnce()
-    {
-        using (var key = RSA.Create(2048))
-        {
-            await File.WriteAllTextAsync(instances.First.SigningKeyPath, key.ExportPkcs8PrivateKeyPem(), TestContext.Current.CancellationToken);
-        }
-
-        foreach (var instance in instances.All)
-        {
-            instance.Services.GetRequiredService<PemSigningKeyProvider>().Reload();
-        }
-
-        var keyIds = instances.All.Select(instance => instance.Services.GetRequiredService<PemSigningKeyProvider>().SigningKey.KeyId).Distinct();
-        var keyId = Assert.Single(keyIds);
-
-        await Task.WhenAll(instances.All.Select(instance => GetSigningKeyReloadService(instance).RecordIfChangedAsync(TestContext.Current.CancellationToken)));
-
-        await using var scope = instances.First.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-
-        Assert.Equal(1, await context.AuditEvents.CountAsync(
-            auditEvent => auditEvent.Type == AuditEventTypes.System.SigningKeysChanged && auditEvent.TargetId == keyId,
-            TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -273,11 +241,6 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
     {
         return instance.CreateClient(
             new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
-    }
-
-    private static SigningKeyReloadService GetSigningKeyReloadService(AuthoraApiFactory instance)
-    {
-        return instance.Services.GetServices<IHostedService>().OfType<SigningKeyReloadService>().Single();
     }
 
     private static async Task<bool> CleanAsync(AuthoraApiFactory instance)

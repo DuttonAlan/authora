@@ -44,13 +44,12 @@ cleanup() {
     fi
 }
 
-echo "==> Preparing keys and passwords"
+echo "==> Preparing certificates and passwords"
 # Removes a stack left by KEEP_RUNNING=1, whose database still has the previous run's passwords.
 compose --profile runner down --volumes --remove-orphans
 rm -rf .work
 mkdir -p .work/secrets .work/results .work/suite
 
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .work/secrets/signing-key.pem 2> /dev/null
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=authora" -addext "subjectAltName=DNS:authora" \
     -keyout .work/secrets/tls.key -out .work/secrets/tls.crt 2> /dev/null
 # The certificate of the proxy that forwards Logout Tokens to the suite; Authora trusts it through SSL_CERT_FILE.

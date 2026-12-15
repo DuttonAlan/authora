@@ -23,19 +23,16 @@ const states = {
  */
 export async function show(context) {
     const signingKeys = await api('GET', '/signing-keys');
-    const automatic = signingKeys.keyManagement === 'Automatic';
-    const canRotate = automatic && context.can('signing-keys.rotate');
+    const canRotate = context.can('signing-keys.rotate');
     const next = signingKeys.keys.find(key => key.state === 'Next');
     const automaticKeys = signingKeys.keys.filter(key => key.source === 'Automatic');
     const fileKeys = signingKeys.keys.filter(key => key.source === 'File');
 
     return h('div', { class: 'stack' },
-        pageHeader('Signing keys', automatic
-            ? 'Authora generates, publishes, rotates and retires these keys itself.'
-            : 'The keys come from key files, which you create and replace.',
-        canRotate && !next ? button('Rotate now', () => rotate(context), 'primary') : null,
-        context.can('audit.read') ? h('a', { class: 'button', href: '#/audit?targetType=signing-key' }, icon('audit'), 'Show audit log') : null),
-        automatic ? panel('Keys Authora manages',
+        pageHeader('Signing keys', 'Authora generates, publishes, rotates and retires these keys itself.',
+            canRotate && !next ? button('Rotate now', () => rotate(context), 'primary') : null,
+            context.can('audit.read') ? h('a', { class: 'button', href: '#/audit?targetType=signing-key' }, icon('audit'), 'Show audit log') : null),
+        panel('Keys Authora manages',
             hint('A next key is published before it signs, so Clients that cache the JWKS know it in time. A retired key stays published until the tokens it signed have expired.'),
             table([
                 { label: 'Key Id', render: key => h('code', { class: 'token', text: key.keyId }) },
@@ -45,11 +42,9 @@ export async function show(context) {
                 { label: 'Signs until', render: key => formatDate(key.retiresAt) },
                 { label: 'Removed', class: 'secondary', render: key => formatDate(key.revokedAt ?? key.removedAt ?? key.removesAt) },
                 { label: '', render: key => canRotate && ['Next', 'Active', 'Retired'].includes(key.state) ? button('Revoke', () => revoke(context, key), 'small destructive') : null }
-            ], automaticKeys, { empty: 'No keys yet.' })) : null,
-        fileKeys.length > 0 ? panel(automatic ? 'Key files' : 'Keys',
-            hint(automatic
-                ? 'Keys of Authora:Oidc:AdditionalKeyPaths, published until you remove them from the configuration, e.g. once the tokens of the last key file have expired.'
-                : 'Rotate them by replacing the files, see "Rotate signing keys" in the documentation. To let Authora manage its keys, set Authora:Oidc:KeyManagement to Automatic.'),
+            ], automaticKeys, { empty: 'No keys yet.' })),
+        fileKeys.length > 0 ? panel('Key files',
+            hint('Keys of Authora:Oidc:AdditionalKeyPaths, published until you remove them from the configuration, e.g. once the tokens of the last key file have expired.'),
             table([
                 { label: 'Key Id', render: key => h('code', { class: 'token', text: key.keyId }) },
                 { label: 'State', render: key => stateBadge(key) },

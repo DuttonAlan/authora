@@ -15,7 +15,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
 | 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
-| 9001 – 9007 | Signing keys from key files; 9006 and 9007: new passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
+| 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
@@ -30,8 +30,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
 | 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
-| 24001 | Running several instances: Data Protection keys that are not shared, see below |
-| 25001 – 25006, 25011 – 25016 | Signing keys Authora manages itself, see below |
+| 25001 – 25006, 25011 – 25016 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
 | 27001 – 27007, 27101, 27103 – 27106 | Webhooks: changes and test events through the admin API, and the deliveries, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
@@ -298,12 +297,11 @@ See [Run several instances](../how-to/run-several-instances.md).
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
-| 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | Logged at startup outside `Development`. The Data Protection keys are kept in the home directory of this instance, so other instances cannot read its antiforgery tokens, cookies and DPoP nonces. A single instance works if the directory survives restarts. |
 | 8009 | Information | The cleanup of expired data was skipped, because another instance is running it | Expected with several instances: one cleans up at a time. |
 
-## Automatic signing keys
+## Signing keys
 
-With `Authora:Oidc:KeyManagement` set to `Automatic`, see [Rotate signing keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25016) by every instance.
+See [Rotate signing keys](../how-to/rotate-signing-keys.md). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25016) by every instance.
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
@@ -372,8 +370,6 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 | 18015 | Error | Sending back-channel logout notifications failed | Retried with the next run. |
 | 20006 | Warning | A sign-in through identity provider … failed: … | Many in a row with an invalid ID Token or wrong `state` suggest an attack; with "cannot be decrypted", the Data Protection key ring is missing. |
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched | Users cannot sign in through the provider. |
-| 9003 | Error | The changed key files could not be loaded | The previous keys stay in use; health check `signing-keys` is `Degraded`. |
-| 9004 | Warning | The signing key file … can be read or written by other users | Restrict the file to the user that runs Authora. |
 | 9006 | Warning | A new password could not be checked against known data breaches … | The password was accepted without the check, see [Breached passwords](configuration.md#breached-passwords). Check that the host of `Authora:Passwords:BreachCheck:Endpoint` is reachable from Authora. |
 | 9007 | Error | The check of new passwords against known data breaches does not work: the request to … at startup failed: … | Logged once at startup. `Authora:Passwords:BreachCheck:Endpoint` is wrong or unreachable, or at a private address without `AllowPrivateNetworks`; passwords are accepted without the check until it answers. |
 | 25006, 25012 | Error | … signing key … cannot be decrypted … | The Data Protection key ring is missing or differs between instances. |
@@ -385,7 +381,6 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 | 14025 | Error | A queued password reset request failed | E.g. the database was unavailable; the User asks again. |
 | 14023, 14026 | Warning | … queued emails / password reset requests were not sent / handled … | A server stopped before its queue was empty; give it more time to stop. |
 | 14031, 14032 | Error | The queue of registration requests is full / A queued registration request failed | Registrations are dropped; the person registers again. |
-| 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | With several instances, sign-in forms and admin cookies fail across instances. |
 | 13001 | Warning | User … was denied a change of … | A User tried to give out or act on more rights than they hold, see [Admin API](admin-api.md#nobody-grants-more-than-they-hold). Possibly a compromised account. |
 | 11002 | Error | Sealing the audit events failed | Retried with the next run. |
 | 11011 | Critical | The audit chain is broken at Sequence … | The audit log was changed in the database. |
@@ -396,9 +391,8 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 |---|---|---|---|
 | 11001 | Information | Sealed … audit events. Checkpoint: the audit chain ends at Sequence … with hash … | Checkpoints to verify the audit log against. Keep them outside Authora's database. |
 | 8004 | Information | The hash chain of the audit log starts at Sequence … | Written only by the cleanup; compare with `system.audit-chain-truncated` events. |
-| 9001, 9002 | Information, Warning | ID Tokens are signed with key … | Which key signs, after startup and after each change. |
-| 25001 – 25005, 25011 | Information, Warning | Generated / signs from now on / retired / removed / revoked, Tokens are signed with key … | The lifecycle of automatic signing keys. The audit log records it too. |
-| 7004, 7005, 7008 | Warning, Information | Created the first administrator / a Client | Changes made by the seeding at startup. |
+| 25001 – 25005, 25011 | Information, Warning | Generated / signs from now on / retired / removed / revoked, Tokens are signed with key … | The lifecycle of the signing keys. The audit log records it too. |
+| 7004, 7008 | Warning, Information | Created the first administrator / the Client of the admin interface | Changes made by the seeding at startup. |
 
 ## Log level
 

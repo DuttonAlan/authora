@@ -19,11 +19,10 @@ git clone https://github.com/DuttonAlan/Authora.git
 cd Authora
 ```
 
-## 2. Create the keys
+## 2. Create the certificates
 
-Authora needs three keys that you create yourself:
+Authora needs two certificates that you create yourself:
 
-- a **signing key**, which signs the ID Tokens Authora issues,
 - a **TLS certificate**, because Authora only works over HTTPS: the sign-in page refuses to work without it, and
 - a **TLS certificate for the mail catcher**, a local mail server that keeps the emails Authora sends. Authora sends email only over an encrypted connection.
 
@@ -31,8 +30,6 @@ Create them in a folder called `secrets` (Git ignores it):
 
 ```sh
 mkdir -p secrets
-
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secrets/signing-key.pem
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
   -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
@@ -45,7 +42,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
 chmod 644 secrets/*
 ```
 
-The `chmod` lets the container, which runs as a different user, read the files. That is fine on your own computer. In production, keys are readable only by Authora; see [Deploy to production](../how-to/deploy-to-production.md).
+The `chmod` lets the container, which runs as a different user, read the files. That is fine on your own computer. In production, private keys are readable only by Authora; see [Deploy to production](../how-to/deploy-to-production.md).
 
 ## 3. Choose the passwords
 
@@ -129,7 +126,7 @@ Sign in with your new password.
 ## What you have learned
 
 - Authora runs as a server next to a PostgreSQL database. Migrations are a separate step that runs before the server starts.
-- Authora needs a signing key and HTTPS, and sends email only over an encrypted connection.
+- Authora needs HTTPS, and sends email only over an encrypted connection.
 - The first administrator comes from the configuration, and only on the first start.
 - The admin interface is itself an application that signs in at Authora.
 

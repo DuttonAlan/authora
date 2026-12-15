@@ -24,12 +24,6 @@ public sealed record EndSessionRequest(
     string? UiLocales = null)
 {
     /// <summary>
-    ///     Names of all parameters of a logout request that Authora reads.
-    /// </summary>
-    public static readonly IReadOnlyList<string> ParameterNames =
-        ["id_token_hint", "client_id", "post_logout_redirect_uri", "state", "ui_locales"];
-
-    /// <summary>
     ///     Creates the request from its parameters.
     /// </summary>
     /// <param name="getValues">Returns all values of a parameter by its name, or an empty list if it was not sent.</param>

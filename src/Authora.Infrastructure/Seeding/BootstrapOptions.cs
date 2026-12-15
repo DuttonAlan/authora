@@ -22,13 +22,6 @@ public sealed class BootstrapOptions
     ///     The first administrator. Nothing is created if its Email is not set.
     /// </summary>
     public BootstrapAdministratorOptions Administrator { get; set; } = new();
-
-    /// <summary>
-    ///     The Client the administrator uses to get an Access Token for the admin API.
-    ///     Created if it has Redirect URIs and no enabled Client is allowed the <c>authora.admin</c> Scope yet,
-    ///     even after the administrator exists.
-    /// </summary>
-    public BootstrapClientOptions Client { get; set; } = new();
 }
 
 /// <summary>
@@ -55,21 +48,4 @@ public sealed class BootstrapAdministratorOptions
     ///     Last Name of the administrator. Defaults to "Administrator".
     /// </summary>
     public string LastName { get; set; } = "Administrator";
-}
-
-/// <summary>
-///     Settings of the Client for the admin API.
-/// </summary>
-public sealed class BootstrapClientOptions
-{
-    /// <summary>
-    ///     Name of the Client. Defaults to "Authora Admin".
-    /// </summary>
-    public string Name { get; set; } = "Authora Admin";
-
-    /// <summary>
-    ///     Redirect URIs of the Client. The Client is a Public Client that uses PKCE and is allowed the
-    ///     <c>authora.admin</c> Scope.
-    /// </summary>
-    public IList<string> RedirectUris { get; set; } = [];
 }

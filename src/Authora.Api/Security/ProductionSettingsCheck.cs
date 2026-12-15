@@ -6,7 +6,6 @@ using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Webhooks;
 
 namespace Authora.Api.Security;
@@ -111,21 +110,26 @@ internal static class ProductionSettingsCheck
             failures.Add($"'{WebhookOptions.SectionName}:{nameof(WebhookOptions.AllowHttp)}' must be false outside Development.");
         }
 
-        // Automatic signing keys are encrypted with Data Protection. Keys kept in the home directory of a container are
-        // lost on a restart, and with them every signing key.
-        var keyManagement = configuration[$"{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}"];
-        var keysPath = configuration[$"{DataProtectionSettings.SectionName}:{nameof(DataProtectionSettings.KeysPath)}"];
-
-        if (Enum.TryParse<KeyManagementMode>(keyManagement, ignoreCase: true, out var parsedKeyManagement)
-            && parsedKeyManagement == KeyManagementMode.Automatic
-            && string.IsNullOrWhiteSpace(keysPath))
-        {
-            failures.Add(
-                $"'{DataProtectionSettings.SectionName}:{nameof(DataProtectionSettings.KeysPath)}' must be set outside Development "
-                + $"while '{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}' is {nameof(KeyManagementMode.Automatic)}: "
-                + "the signing keys are encrypted with the Data Protection keys, so these must survive restarts and be shared by all instances.");
-        }
-
         return failures;
+    }
+
+    /// <summary>
+    ///     Checks the settings only the server needs. The migration bundle builds the same host but never signs anything,
+    ///     so it runs without them.
+    /// </summary>
+    /// <param name="configuration">The configuration.</param>
+    /// <returns>The problem, or <see langword="null"/> if there is none.</returns>
+    public static string? ValidateServer(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        // Data Protection keys in the home directory of a container are lost on a restart, and with them every signing
+        // key and authenticator app.
+        var setting = $"{DataProtectionSettings.SectionName}:{nameof(DataProtectionSettings.KeysPath)}";
+
+        return string.IsNullOrWhiteSpace(configuration[setting])
+            ? $"'{setting}' must be set outside Development: the signing keys and the secrets of authenticator apps are encrypted "
+                + "with the Data Protection keys, so these must survive restarts and be shared by all instances."
+            : null;
     }
 }

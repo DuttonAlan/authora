@@ -8,9 +8,8 @@ Every change to Authora is tested with these steps: `tests/upgrade/run.sh` resto
 
 | What | How | Why |
 |---|---|---|
-| The PostgreSQL database | `pg_dump`, or continuous archiving for point-in-time recovery | Users, Clients, Roles, Scopes and the audit log. |
-| The signing keys | Key files: separately from the database, e.g. in your secret store, encrypted. Automatic keys: nothing extra, they are in the database | Without them, ID Tokens cannot be signed. Never store key files with the database backup: together they would allow forging ID Tokens. Automatic keys are in the database (`auth.signing_keys`), encrypted with the Data Protection keys, so these two backups must be kept apart for the same reason. |
-| The Data Protection keys | The directory of `Authora:DataProtection:KeysPath` and the certificate that encrypts it, with its password, separately from the database | The secrets of the Users' authenticator apps, and with `Authora:Oidc:KeyManagement` set to `Automatic` the private signing keys, are encrypted with these keys. A database restored without them has secrets nobody can read; Authora then replaces the signing keys with a new one, which every Client has to fetch from the JWKS. |
+| The PostgreSQL database | `pg_dump`, or continuous archiving for point-in-time recovery | Users, Clients, Roles, Scopes, the encrypted signing keys and the audit log. |
+| The Data Protection keys | The directory of `Authora:DataProtection:KeysPath` and the certificate that encrypts it, with its password, separately from the database | The secrets of the Users' authenticator apps and the private signing keys are encrypted with these keys. Never store both backups together: that would allow forging ID Tokens. A database restored without them has secrets nobody can read; Authora then replaces the signing keys with a new one, which every Client has to fetch from the JWKS. |
 | The configuration | Infrastructure as code and your secret store | Connection string, Issuer, proxy and key settings. |
 
 Losing the Data Protection keys signs every administrator out of the admin interface, which alone would be harmless, but it also makes every authenticator app unusable.

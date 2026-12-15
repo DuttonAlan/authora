@@ -110,14 +110,6 @@ public sealed class QrCode
     }
 
     /// <summary>
-    ///     Checks whether a module is dark.
-    /// </summary>
-    /// <param name="x">The column, from 0 at the left.</param>
-    /// <param name="y">The row, from 0 at the top.</param>
-    /// <returns><see langword="true"/> if the module is dark.</returns>
-    public bool IsDark(int x, int y) => _modules[y, x];
-
-    /// <summary>
     ///     Builds the <c>d</c> attribute of an SVG path that draws the dark modules, offset by the
     ///     <see cref="QuietZone"/>. With a <c>viewBox</c> of <c>0 0 n n</c> for n = <see cref="Size"/> + 2 ×
     ///     <see cref="QuietZone"/>, one module is one unit.

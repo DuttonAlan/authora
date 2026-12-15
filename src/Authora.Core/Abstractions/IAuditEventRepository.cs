@@ -56,14 +56,6 @@ public interface IAuditEventRepository
     public IAsyncEnumerable<AuditEvent> GetEventsOfUser(Guid userId, DateTime until, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Gets the newest event of a Type, or null if there is none.
-    /// </summary>
-    /// <param name="type">The exact Type.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The newest event, or null.</returns>
-    public Task<AuditEventResponse?> GetLatest(string type, CancellationToken cancellationToken = default);
-
-    /// <summary>
     ///     Counts the events per hour, Type and outcome. The hours start at the minute of <paramref name="from"/>.
     /// </summary>
     /// <param name="from">The start of the period (UTC, on a full minute), inclusive.</param>

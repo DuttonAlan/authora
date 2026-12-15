@@ -199,11 +199,6 @@ public sealed class User
     public bool IsInvitationPending => PasswordHash is null && LastLoginAt is null && !IsSelfRegistered && State != UserState.Deleted;
 
     /// <summary>
-    ///     Whether the User registered themselves and waits for an administrator to approve the account.
-    /// </summary>
-    public bool IsPendingApproval => State == UserState.PendingApproval;
-
-    /// <summary>
     ///     Creates a new <see cref="UserState.Active"/> User.
     /// </summary>
     /// <param name="email">The Email of the User.</param>

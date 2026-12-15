@@ -5,7 +5,7 @@
 namespace Authora.Core.Application.Oidc;
 
 /// <summary>
-///     Settings of the keys Authora manages itself (<see cref="KeyManagementMode.Automatic"/>), bound from
+///     Settings of the signing keys, which Authora generates and rotates itself, bound from
 ///     <c>Authora:Oidc:AutomaticKeys</c>.
 /// </summary>
 /// <remarks>

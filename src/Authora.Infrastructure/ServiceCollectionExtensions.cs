@@ -62,21 +62,11 @@ public static class ServiceCollectionExtensions
             options.AddInterceptors(serviceProvider.GetRequiredService<ModifiedAtInterceptor>());
         });
 
-        var automaticKeys = GetKeyManagement(configuration) == KeyManagementMode.Automatic;
-        var healthChecks = serviceCollection.AddHealthChecks()
+        serviceCollection.AddHealthChecks()
             .AddDbContextCheck<AuthoraContext>("database", tags: [HealthCheckTags.Ready])
-            .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready]);
-
-        if (automaticKeys)
-        {
-            healthChecks.AddCheck<AutomaticSigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
-        }
-        else
-        {
-            healthChecks.AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
-        }
-
-        healthChecks.AddCheck<ShutdownHealthCheck>("shutdown", tags: [HealthCheckTags.Ready]);
+            .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready])
+            .AddCheck<AutomaticSigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready])
+            .AddCheck<ShutdownHealthCheck>("shutdown", tags: [HealthCheckTags.Ready]);
 
         serviceCollection.AddSingleton<ISecretGenerator, SecretGenerator>();
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();
@@ -86,22 +76,11 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ISigningKeyRepository, SigningKeyRepository>();
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcSigningKeysValidator>());
 
-        // The mode needs a restart to change, so only the services of the configured one are registered. The encryption
-        // of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
-        if (automaticKeys)
-        {
-            serviceCollection.AddSingleton<DatabaseSigningKeyProvider>();
-            serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
-            serviceCollection.AddSingleton<ISigningKeyReloader>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
-            serviceCollection.AddHostedService<AutomaticSigningKeyService>();
-        }
-        else
-        {
-            serviceCollection.AddSingleton<PemSigningKeyProvider>();
-            serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
-            serviceCollection.AddSingleton<ISigningKeyReloader>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
-            serviceCollection.AddHostedService<SigningKeyReloadService>();
-        }
+        // The encryption of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
+        serviceCollection.AddSingleton<DatabaseSigningKeyProvider>();
+        serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
+        serviceCollection.AddSingleton<ISigningKeyReloader>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
+        serviceCollection.AddHostedService<AutomaticSigningKeyService>();
 
         // Disabled while Authora:Email:Host is not set, see IEmailSender.IsEnabled.
         // Counted for the metric authora.email.sent.
@@ -219,18 +198,5 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHostedService<ExpiredDataCleanupService>();
 
         return serviceCollection;
-    }
-
-    /// <summary>
-    ///     Reads <see cref="OidcOptions.KeyManagement"/>. An invalid value is reported by the validation of the
-    ///     settings; until then it counts as <see cref="KeyManagementMode.Files"/>.
-    /// </summary>
-    private static KeyManagementMode GetKeyManagement(IConfiguration configuration)
-    {
-        var value = configuration[$"{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}"];
-
-        return Enum.TryParse<KeyManagementMode>(value, ignoreCase: true, out var mode) && Enum.IsDefined(mode)
-            ? mode
-            : KeyManagementMode.Files;
     }
 }

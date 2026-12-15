@@ -2,16 +2,13 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Application.Oidc;
-
 namespace Authora.Core.Application.SigningKeys;
 
 /// <summary>
-///     The signing keys and how they are managed.
+///     The signing keys.
 /// </summary>
-/// <param name="KeyManagement" example="Automatic">Where the keys come from: Files or Automatic. Only Automatic keys can be rotated and revoked.</param>
 /// <param name="Keys">The keys: those Authora manages, newest first, then the key files.</param>
-public sealed record SigningKeysResponse(KeyManagementMode KeyManagement, IReadOnlyList<SigningKeyResponse> Keys);
+public sealed record SigningKeysResponse(IReadOnlyList<SigningKeyResponse> Keys);
 
 /// <summary>
 ///     A signing key. The private key is never returned.

@@ -9,7 +9,7 @@ One container, one PostgreSQL database, no per-user pricing.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 [![OpenID conformance](https://github.com/DuttonAlan/Authora/actions/workflows/conformance.yml/badge.svg)](docs/reference/standards.md#conformance-testing)
 
-[**Website**](https://get.authora.dev/) ·
+[**Website**](https://getauthora.dev/) ·
 [**Get started**](docs/tutorials/getting-started.md) ·
 [**Documentation**](docs/README.md) ·
 [**Changelog**](CHANGELOG.md) ·
@@ -73,7 +73,7 @@ sequenceDiagram
 
 - **Secure by default**: only hashes of secrets and tokens stored, strict headers and cookies, and Authora refuses to start with an insecure production configuration
 - **An audit log you can prove**: every event is sealed into a hash chain you can verify and stream to other systems
-- **Signing key rotation** without a restart, from key files or fully automatic (keys generated, published ahead, rotated and retired by Authora)
+- **Automatic signing keys**: generated, published ahead, rotated and retired by Authora, without a restart
 - **Observable**: health checks, metrics, traces and documented log events
 - **Container images** for the server and its migrations on GitHub Container Registry
 
@@ -85,7 +85,6 @@ Two container images and a PostgreSQL database. Start it on your laptop with Doc
 git clone https://github.com/DuttonAlan/Authora.git && cd Authora
 
 mkdir -p secrets
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secrets/signing-key.pem
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout secrets/tls.key -out secrets/tls.crt
 chmod 644 secrets/*
@@ -141,7 +140,7 @@ Authora covers sign-in for the applications you run, and leaves out what a small
 
 ## Documentation
 
-Everything lives in [`docs/`](docs/README.md) and on the website at **<https://authora.alandutton.de/>**:
+Everything lives in [`docs/`](docs/README.md) and on the website at **<https://getauthora.dev/>**:
 
 | | |
 | --- | --- |

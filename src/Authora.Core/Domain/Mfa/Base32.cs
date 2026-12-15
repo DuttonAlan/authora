@@ -43,41 +43,4 @@ public static class Base32
 
         return builder.ToString();
     }
-
-    /// <summary>
-    ///     Decodes Base32 text without padding, ignoring case.
-    /// </summary>
-    /// <param name="text">The encoded text.</param>
-    /// <returns>The bytes.</returns>
-    /// <exception cref="FormatException">Thrown when the text contains a character outside the alphabet.</exception>
-    public static byte[] Decode(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-
-        var result = new byte[text.Length * 5 / 8];
-        var buffer = 0;
-        var bits = 0;
-        var index = 0;
-
-        foreach (var character in text)
-        {
-            var value = Alphabet.IndexOf(char.ToUpperInvariant(character), StringComparison.Ordinal);
-
-            if (value < 0)
-            {
-                throw new FormatException("The text is not Base32.");
-            }
-
-            buffer = ((buffer << 5) | value) & 0xFFFF;
-            bits += 5;
-
-            if (bits >= 8)
-            {
-                bits -= 8;
-                result[index++] = (byte)(buffer >> bits);
-            }
-        }
-
-        return result;
-    }
 }

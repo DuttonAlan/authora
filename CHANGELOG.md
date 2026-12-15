@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrading
 
+- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. Authora generates a new key at the first start. See [Switch from a key file](docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
+- **`Authora:DataProtection:KeysPath` is required outside `Development`.** The container image sets it to `/var/lib/authora/keys`; mount a volume there and back it up, because these keys now always encrypt the signing keys.
+- Apply the new migration `RemoveBrandingDesignAndPattern`. If you used the design **Box** or the grid background, the pages and the admin interface return to the default design on a plain background, with the greys and corners chosen under **Settings** → **Appearance**.
 - Apply the new migrations `AddSelfRegistration` and `AddUserSelfRegistered` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
 - The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
@@ -31,13 +34,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The website (https://authora.alandutton.de/) is redesigned as a product site with the documentation: dark by default, in the colours and font of the admin interface, navigation links next to the wordmark, and a homepage with screenshots of the admin interface and the sign-in page, a drawing of how Authora runs on your own server, a grid of features (connecting an app, the audit chain, two-step verification, Refresh Token reuse detection), the quickstart as steps, the conformance results, answers to common questions and a footer with links. The documentation pages keep their structure.
+- The website (https://getauthora.dev/) is redesigned as a product site with the documentation: dark by default, in the colours and font of the admin interface, navigation links next to the wordmark, and a homepage with screenshots of the admin interface and the sign-in page, a drawing of how Authora runs on your own server, a grid of features (connecting an app, the audit chain, two-step verification, Refresh Token reuse detection), the quickstart as steps, the conformance results, answers to common questions and a footer with links. The documentation pages keep their structure.
 - Audit details of `email-template.updated` and `email-template.reset` start with the language, e.g. `Language en, subject …`.
 - Error messages on the account pages no longer end with the name of the invalid parameter, e.g. `(Parameter 'firstName')`.
 - `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.
 - New Authora logo in the admin interface and on the documentation website.
 - Emails show the logo, or the product name, of the Branding at the top, and their button has its accent color.
 - The sign-in code is shown on a line of its own in the email, below the text, instead of inside a sentence.
+
+### Removed
+
+- Signing keys from key files: the settings `Authora:Oidc:SigningKeyPath` and `Authora:Oidc:KeyManagement`, the audit event `system.signing-keys-changed`, the log events 9001 – 9005 and 24001, and the member `keyManagement` of `GET /api/signing-keys`. Authora always generates and rotates its keys itself. `Authora:Oidc:AdditionalKeyPaths` stays.
+- The design **Box** and the grid background, with the members `design` and `backgroundPattern` of `GET` and `PUT /api/branding`.
+- The settings `Authora:Bootstrap:Client:Name` and `Authora:Bootstrap:Client:RedirectUris`, which created a Client for scripts at startup, and log event 7005. Register the Client in the admin interface, see [Call the admin API](docs/how-to/call-the-admin-api.md). Clients created this way keep working.
+- The tool `tools/audit-export-verify`. The export still contains the hash chain, and the [format of the hash](docs/reference/audit-events.md#how-the-hash-is-computed) is now documented. `GET /api/audit-events/verification` checks the log itself and, with the chain head of an export as the checkpoint, whether it changed since.
+- The second OpenAPI document at `/openapi/v1.json`, only served in `Development`. Swagger UI and its document stay at `/swagger`.
+
+### Fixed
+
+- Links to the website, also the "Powered by Authora" link at the bottom of the sign-in and account pages, point to https://getauthora.dev/.
 
 ### Security
 
@@ -55,7 +70,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Automatic generation and rotation of signing keys ([#59](https://github.com/DuttonAlan/Authora/issues/59)). See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md#let-authora-rotate-keys).
+- Automatic generation and rotation of signing keys ([#59](https://github.com/DuttonAlan/Authora/issues/59)). See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md).
 - Audit log export with offline verification, and webhooks for audit events ([#61](https://github.com/DuttonAlan/Authora/issues/61)). See [Stream audit events](docs/how-to/stream-audit-events.md).
 - Metrics and traces through OpenTelemetry, off by default ([#60](https://github.com/DuttonAlan/Authora/issues/60)). See [Monitor Authora](docs/how-to/monitor-authora.md).
 - Running several instances behind a load balancer ([#62](https://github.com/DuttonAlan/Authora/issues/62)). See [Run several instances](docs/how-to/run-several-instances.md).
@@ -208,7 +223,7 @@ New endpoints, settings, audit events and log events are listed in the [OAuth en
 - Authorization requests sent as a form with `POST /oauth/authorize`.
 - Admin interface: verify the audit log's hash chain.
 - The OpenID Foundation conformance suite's Basic OP and RP-Initiated Logout OP test plans run on every pull request (see [Run the conformance tests](docs/how-to/run-the-conformance-tests.md)).
-- Documentation website at <https://authora.alandutton.de/>.
+- Documentation website at <https://getauthora.dev/>.
 
 ### Changed
 

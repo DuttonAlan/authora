@@ -31,9 +31,6 @@ const suggestedAccents = [
     ['#334155', 'Slate']
 ];
 
-// The Box design has its own greys and square corners (site-box.css), whatever the tone and corners say.
-const boxGreys = { background: '#f3f1ea', surface: '#fbfaf6', surface2: '#efede5', text: '#151512', muted: '#57554c', border: '#d9d5c8', borderStrong: '#a8a493' };
-
 /**
  * The appearance of the sign-in and account pages, with a preview that follows every change before it is saved.
  * @param {object} context The context of the view.
@@ -80,46 +77,28 @@ function stylePanel(context, branding, canUpdate, preview) {
     const colorPicker = h('input', { id: 'branding-accent-picker', type: 'color', value: branding.accentColor, disabled: !canUpdate, 'aria-label': 'Pick the accent color' });
     const colorText = h('input', { id: 'branding-accent', name: 'accentColor', required: true, pattern: '#[0-9a-fA-F]{6}', maxlength: 7, value: branding.accentColor, disabled: !canUpdate, 'aria-describedby': 'branding-contrast' });
     const contrast = h('p', { class: 'help', id: 'branding-contrast', role: 'status' });
-    // Older servers do not send the design and the pattern; theirs are the default ones.
-    const design = tiles({
-        name: 'design', legend: 'Design', size: 'large', value: branding.design ?? 'Default', canUpdate,
-        help: 'For the admin interface and the sign-in, consent and account pages.',
-        options: [
-            { value: 'Default', label: 'Default', hint: 'Soft cards with rounded corners, in the greys and corners you choose.', visual: () => designThumbnail('default') },
-            { value: 'Box', label: 'Box', hint: 'Square boxes drawn with thin lines on warm paper, with numbered labels.', visual: () => designThumbnail('box') }
-        ]
-    });
-    const pattern = tiles({
-        name: 'backgroundPattern', legend: 'Background', value: branding.backgroundPattern ?? 'None', canUpdate,
-        help: 'Behind the content, in either design. A background image of the Card layout covers it.',
-        options: [
-            { value: 'None', label: 'Plain', hint: 'Nothing behind the content.', visual: () => patternThumbnail(false) },
-            { value: 'Grid', label: 'Grid', hint: 'A faint grid of squares, like drafting paper.', visual: () => patternThumbnail(true) }
-        ]
-    });
     const scheme = tiles({
-        name: 'colorScheme', legend: 'Light or dark', size: 'compact', value: branding.colorScheme, canUpdate,
+        name: 'colorScheme', legend: 'Light or dark', value: branding.colorScheme, canUpdate,
         help: 'For the sign-in, consent and account pages. The admin interface always follows the system.',
         options: [['System', 'System'], ['Light', 'Light'], ['Dark', 'Dark']].map(([value, label]) =>
             ({ value, label, visual: () => h('span', { class: `scheme-thumb scheme-${value.toLowerCase()}` }, h('span'), h('span'), h('span')) }))
     });
     const tone = tiles({
-        name: 'neutralTone', legend: 'Greys', size: 'compact', value: branding.neutralTone, canUpdate,
+        name: 'neutralTone', legend: 'Greys', value: branding.neutralTone, canUpdate,
         help: 'The tone of backgrounds, lines and secondary text.',
         options: [['Warm', 'Warm'], ['Neutral', 'Neutral'], ['Cool', 'Cool']].map(([value, label]) => ({ value, label, visual: () => toneSwatch(tones[value]) }))
     });
     const corners = tiles({
-        name: 'cornerStyle', legend: 'Corners', size: 'compact', value: branding.cornerStyle, canUpdate,
+        name: 'cornerStyle', legend: 'Corners', value: branding.cornerStyle, canUpdate,
         options: [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']].map(([value, label]) =>
             ({ value, label, visual: () => h('span', { class: `corner-thumb corner-${value.toLowerCase()}` }) }))
     });
     const layout = tiles({
-        name: 'layout', legend: 'Layout', size: 'compact', value: branding.layout, canUpdate,
+        name: 'layout', legend: 'Layout', value: branding.layout, canUpdate,
         help: 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.',
         options: [['Centered', 'Centered'], ['Card', 'Card'], ['Split', 'Split']].map(([value, label]) =>
             ({ value, label, visual: () => h('span', { class: `layout-thumb layout-${value.toLowerCase()}` }, h('span', { class: 'layout-thumb-aside' }), h('span', { class: 'layout-thumb-column' }, h('span'), h('span'), h('span'))) }))
     });
-    const boxNote = h('p', { class: 'hint locked', text: 'The Box design brings its own warm greys and square corners, so Greys and Corners do not apply to it.' });
     const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
     const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
     const support = link('supportUrl', branding.supportUrl, 'https://example.com/help or mailto:help@example.com', canUpdate);
@@ -143,8 +122,6 @@ function stylePanel(context, branding, canUpdate, preview) {
         cornerStyle: corners.value,
         colorScheme: scheme.value,
         layout: layout.value,
-        design: design.value,
-        backgroundPattern: pattern.value,
         privacyUrl: emptyToNull(privacy.value),
         termsUrl: emptyToNull(terms.value),
         supportUrl: emptyToNull(support.value),
@@ -160,7 +137,6 @@ function stylePanel(context, branding, canUpdate, preview) {
     function update() {
         const accent = colorText.value.trim().toLowerCase();
         const valid = /^#[0-9a-f]{6}$/.test(accent);
-        const isBox = design.value === 'Box';
 
         if (valid) {
             colorPicker.value = accent;
@@ -170,19 +146,12 @@ function stylePanel(context, branding, canUpdate, preview) {
             swatch.setAttribute('aria-pressed', String(valid && swatch.title.endsWith(accent)));
         }
 
-        // Box has its own greys and corners: they stay as they are, but cannot be changed while it is chosen.
-        tone.disabled = !canUpdate || isBox;
-        corners.disabled = !canUpdate || isBox;
-        boxNote.hidden = !isBox;
-
         preview.update({
             productName: productName.value.trim() || branding.productName,
             accent: valid ? accent : null,
             tone: tone.value,
             corners: corners.value,
             layout: layout.value,
-            design: design.value,
-            pattern: pattern.value,
             links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label),
             showTarget: showTarget.checked
         });
@@ -205,7 +174,7 @@ function stylePanel(context, branding, canUpdate, preview) {
         update();
     });
 
-    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, layout.element, design.element, pattern.element, privacy, terms, support, showTarget]) {
+    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, layout.element, privacy, terms, support, showTarget]) {
         input.addEventListener('input', update);
     }
 
@@ -217,11 +186,8 @@ function stylePanel(context, branding, canUpdate, preview) {
                 h('div', { class: 'inline color-field' }, colorPicker, colorText),
                 swatches,
                 contrast)),
-        section('Look', 'The design applies to the admin interface too; the rest to the sign-in, consent and account pages.',
-            design.element,
-            pattern.element,
+        section('Look', 'The accent color and the greys apply to the admin interface too; the rest only to the sign-in, consent and account pages.',
             scheme.element,
-            boxNote,
             h('div', { class: 'tile-row' }, tone.element, corners.element)),
         section('Sign-in pages', null,
             layout.element,
@@ -241,31 +207,12 @@ function stylePanel(context, branding, canUpdate, preview) {
 
         run(async () => {
             await api('PUT', '/branding', request);
-
-            // The admin interface follows at once; on later visits js/design.js reads both from /branding.css.
-            applyToAdmin(request.design, request.backgroundPattern);
         }, 'The appearance was saved. The pages show it at once.', context);
     });
 
     return panel('Style',
         branding.modifiedAt ? hint(`Last changed ${formatDate(branding.modifiedAt)}.`) : hint('The defaults of Authora apply.'),
         element);
-}
-
-function applyToAdmin(design, pattern) {
-    const root = document.documentElement;
-
-    if (design === 'Box') {
-        root.dataset.design = 'box';
-    } else {
-        delete root.dataset.design;
-    }
-
-    if (pattern === 'Grid') {
-        root.dataset.pattern = 'grid';
-    } else {
-        delete root.dataset.pattern;
-    }
 }
 
 // A group of settings with a heading, so the long form reads in steps.
@@ -342,24 +289,21 @@ function previewCard(branding) {
 
     return {
         element,
-        update({ productName, accent, tone, corners, layout, design, pattern, links, showTarget }) {
-            const isBox = design === 'Box';
+        update({ productName, accent, tone, corners, layout, links, showTarget }) {
             name.textContent = productName;
             asideName.textContent = productName;
             replace(footerLinks, links.join(' · '));
             footerLinks.hidden = links.length === 0;
             target.hidden = !showTarget;
             element.className = `brand-preview-frame preview-${layout.toLowerCase()}`;
-            element.classList.toggle('preview-design-box', isBox);
-            element.classList.toggle('preview-pattern-grid', pattern === 'Grid');
 
-            const greys = isBox ? boxGreys : tones[tone] ?? tones.Cool;
+            const greys = tones[tone] ?? tones.Cool;
 
             for (const [key, value] of Object.entries(greys)) {
                 element.style.setProperty(`--p-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
             }
 
-            element.style.setProperty('--p-radius', isBox ? '0px' : radii[corners] ?? radii.Rounded);
+            element.style.setProperty('--p-radius', radii[corners] ?? radii.Rounded);
 
             if (accent) {
                 element.style.setProperty('--p-accent', accent);
@@ -394,49 +338,35 @@ function showContrast(element, accent, apply) {
  * A choice as tiles with a small picture each, like the theme picker of a developer portal, instead of a list. The
  * tiles are labels of radio buttons, so arrow keys move between them and screen readers name the choice.
  * @param {object} options The choice.
- * @param {string} options.name The name of the value, e.g. "design".
+ * @param {string} options.name The name of the value, e.g. "layout".
  * @param {string} options.legend The label of the choice.
  * @param {string} [options.help] A sentence below the tiles.
  * @param {string} options.value The current value.
  * @param {boolean} options.canUpdate Whether the value can be changed.
- * @param {'large' | 'normal' | 'compact'} [options.size] How large the tiles and their pictures are.
- * @param {{ value: string, label: string, hint?: string, visual: () => Node }[]} options.options The values.
- * @returns {{ element: HTMLFieldSetElement, readonly value: string, disabled: boolean }} The tiles and the value.
+ * @param {{ value: string, label: string, visual: () => Node }[]} options.options The values.
+ * @returns {{ element: HTMLFieldSetElement, readonly value: string }} The tiles and the value.
  */
-function tiles({ name, legend, help, value, canUpdate, size = 'normal', options }) {
+function tiles({ name, legend, help, value, canUpdate, options }) {
     const inputs = options.map(option => h('input', {
-        type: 'radio', name, value: option.value, class: 'visually-hidden', checked: option.value === value,
-        'aria-describedby': option.hint ? `branding-${name}-${option.value.toLowerCase()}` : null
+        type: 'radio', name, value: option.value, class: 'visually-hidden', checked: option.value === value
     }));
 
-    const element = h('fieldset', { class: `field tile-picker ${size}`, disabled: !canUpdate },
+    const element = h('fieldset', { class: 'field tile-picker', disabled: !canUpdate },
         h('legend', { text: legend }),
         h('div', { class: 'tile-options' }, options.map((option, index) =>
             h('label', { class: 'tile' },
                 inputs[index],
                 h('span', { class: 'tile-visual', 'aria-hidden': 'true' }, option.visual()),
                 h('span', { class: 'tile-text' },
-                    h('span', { class: 'tile-name' }, h('span', { text: option.label }), h('span', { class: 'tile-check', 'aria-hidden': 'true' }, icon('check'))),
-                    option.hint ? h('span', { class: 'tile-hint', id: `branding-${name}-${option.value.toLowerCase()}`, text: option.hint }) : null)))),
+                    h('span', { class: 'tile-name' }, h('span', { text: option.label }), h('span', { class: 'tile-check', 'aria-hidden': 'true' }, icon('check'))))))),
         help ? h('p', { class: 'help', text: help }) : null);
 
     return {
         element,
         get value() {
             return inputs.find(input => input.checked)?.value ?? value;
-        },
-        get disabled() {
-            return element.disabled;
-        },
-        set disabled(disabled) {
-            element.disabled = disabled;
         }
     };
-}
-
-// The background behind a small card: plain, or with the grid.
-function patternThumbnail(grid) {
-    return h('span', { class: `pattern-thumb${grid ? ' grid' : ''}` }, h('span', { class: 'pattern-thumb-card' }, h('span'), h('span')));
 }
 
 // The greys of a tone: the background, a card on it with a line, and the secondary text.
@@ -448,24 +378,6 @@ function toneSwatch(greys) {
     }
 
     return swatch;
-}
-
-// A small admin interface in the design: the navigation with the current page, the top bar, two cards and a button.
-function designThumbnail(name) {
-    const card = () => h('span', { class: 'thumb-card' }, h('span', { class: 'thumb-line strong' }), h('span', { class: 'thumb-line' }), h('span', { class: 'thumb-line short' }));
-
-    return h('span', { class: `design-thumb design-thumb-${name.toLowerCase()}`, 'aria-hidden': 'true' },
-        h('span', { class: 'thumb-sidebar' },
-            h('span', { class: 'thumb-logo' }),
-            h('span', { class: 'thumb-nav active' }),
-            h('span', { class: 'thumb-nav' }),
-            h('span', { class: 'thumb-nav' }),
-            h('span', { class: 'thumb-nav' })),
-        h('span', { class: 'thumb-main' },
-            h('span', { class: 'thumb-bar' }),
-            h('span', { class: 'thumb-title' }),
-            h('span', { class: 'thumb-cards' }, card(), card()),
-            h('span', { class: 'thumb-button' })));
 }
 
 function field(id, label, input, help) {

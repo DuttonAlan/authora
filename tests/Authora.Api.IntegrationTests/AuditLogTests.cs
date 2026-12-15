@@ -181,19 +181,8 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
         var jwks = await _client.GetFromJsonAsync<JsonElement>("/.well-known/jwks.json", TestContext.Current.CancellationToken);
         var signingKeyId = jwks.GetProperty("keys")[0].GetProperty("kid").GetString();
 
-        // Recorded by a background service right after startup.
-        IReadOnlyList<AuditEventResponse> events = [];
-
-        for (var attempt = 0; attempt < 50 && events.Count == 0; attempt++)
-        {
-            events = await SearchAsync(adminToken, $"type={AuditEventTypes.System.SigningKeysChanged}");
-
-            if (events.Count == 0)
-            {
-                await Task.Delay(100, TestContext.Current.CancellationToken);
-            }
-        }
-
+        // The first key is generated before the instance serves a request.
+        var events = await SearchAsync(adminToken, $"type={AuditEventTypes.SigningKeys.Created}");
         var auditEvent = Assert.Single(events);
         Assert.Equal(signingKeyId, auditEvent.TargetId);
         Assert.Null(auditEvent.ActorUserId);
