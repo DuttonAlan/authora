@@ -7,7 +7,6 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.UserAttributes;
 using Authora.Core.Domain.Entities;
 
 namespace Authora.Core.Application.Users.Update;
@@ -24,14 +23,12 @@ namespace Authora.Core.Application.Users.Update;
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="emailVerificationSender">Sends a link to confirm a new Email.</param>
 /// <param name="invitationSender">Sends an invited User a new invitation.</param>
-/// <param name="userAttributeValues">Validates and sets the values of custom User attributes.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 public sealed class UpdateUserService(
     IUserRepository userRepository,
     PrivilegeGuard privilegeGuard,
     EmailVerificationSender emailVerificationSender,
     InvitationSender invitationSender,
-    UserAttributeValues userAttributeValues,
     IAuditLog auditLog)
 {
     /// <summary>
@@ -43,8 +40,8 @@ public sealed class UpdateUserService(
     /// <returns>Whether the new invitation was sent, or null if the User needed none.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the new Email is already used by another User.</exception>
-    /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is empty, only whitespace, too long, the Email is not valid, or an attribute does not exist or its value does not fit it.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User, or would change their own value of an attribute that Users may not edit.</exception>
+    /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is empty, only whitespace, too long, or the Email is not valid.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task<UpdateUserResponse?> ExecuteAsync(
         Guid id,
         UpdateUserRequest request,
@@ -66,8 +63,7 @@ public sealed class UpdateUserService(
             [
                 request.Email is null ? null : "Email",
                 request.FirstName is null ? null : "First Name",
-                request.LastName is null ? null : "Last Name",
-                request.Attributes is null ? null : "Attributes"
+                request.LastName is null ? null : "Last Name"
             ];
             var sentFields = fields.OfType<string>().ToList();
 
@@ -105,25 +101,7 @@ public sealed class UpdateUserService(
                 user.SetLastName(request.LastName);
             }
 
-            IReadOnlyList<string>? changedAttributes = null;
-
-            if (request.Attributes is not null)
-            {
-                // Joins the transaction above and holds the lock on the definitions until it is committed.
-                await using var attributeTransaction = await userAttributeValues.BeginChangeAsync(cancellationToken);
-                var changed = await userAttributeValues.SetAsync(user, request.Attributes, cancellationToken);
-
-                // Checked with the changed values only, because a form sends all of them. Nothing is saved yet.
-                await privilegeGuard.EnsureCanChangeAttributesAsync(
-                    user.Id,
-                    changed,
-                    AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged: false)),
-                    cancellationToken);
-
-                changedAttributes = [.. changed.Select(attribute => attribute.Name)];
-            }
-
-            auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged, changedAttributes)));
+            auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged)));
 
             await userRepository.SaveChangesAsync(cancellationToken);
 
@@ -158,25 +136,15 @@ public sealed class UpdateUserService(
         return null;
     }
 
-    private static string? FormatDetails(List<string> sentFields, bool emailChanged, IReadOnlyCollection<string>? changedAttributes = null)
+    private static string? FormatDetails(List<string> sentFields, bool emailChanged)
     {
-        var fields = changedAttributes is null ? sentFields : sentFields.Where(field => field != "Attributes").ToList();
-
-        if (fields.Count == 0 && changedAttributes is not { Count: > 0 })
+        if (sentFields.Count == 0)
         {
             return null;
         }
 
-        // Only the Names of changed attributes, never their values.
-        string?[] parts =
-        [
-            fields.Count == 0 ? null : $"Fields: {string.Join(", ", fields)}",
-            changedAttributes is null ? null : UserAttributeAuditDetails.ChangedValues(changedAttributes)
-        ];
-        var details = string.Join(". ", parts.OfType<string>());
+        var details = $"Fields: {string.Join(", ", sentFields)}";
 
-        details = emailChanged ? $"{details}. The new Email is not verified" : details;
-
-        return UserAttributeAuditDetails.Shorten(details);
+        return emailChanged ? $"{details}. The new Email is not verified" : details;
     }
 }

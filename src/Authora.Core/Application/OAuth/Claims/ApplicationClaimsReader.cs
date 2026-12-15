@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Text.Json;
-
 using Authora.Core.Abstractions;
 
 namespace Authora.Core.Application.OAuth.Claims;
@@ -13,34 +11,22 @@ namespace Authora.Core.Application.OAuth.Claims;
 /// </summary>
 /// <param name="apiRoleRepository">An Instance of a IApiRoleRepository to read the API Roles of the User.</param>
 /// <param name="groupRepository">An Instance of a IGroupRepository to read the released Groups of the User.</param>
-/// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to read the released attributes of the User.</param>
-public sealed class ApplicationClaimsReader(
-    IApiRoleRepository apiRoleRepository,
-    IGroupRepository groupRepository,
-    IUserAttributeRepository userAttributeRepository)
+public sealed class ApplicationClaimsReader(IApiRoleRepository apiRoleRepository, IGroupRepository groupRepository)
 {
     /// <summary>
     ///     Reads the claims of a User for a token. A User who cannot sign in has none.
     /// </summary>
     /// <param name="userId">Id of the User, or null for a token of a Client for itself, which gets no claims.</param>
-    /// <param name="clientId">Id of the Client the token was issued to: the User's Consent for it decides which attributes are released.</param>
     /// <param name="apiId">Id of the API the token is meant for, whose API Roles are read, or null for none.</param>
     /// <param name="includeGroups">Whether to read the released Groups, see <see cref="ApplicationClaims.AreGroupsGranted"/>.</param>
-    /// <param name="attributeScopes">
-    ///     The Scope Names whose released custom User attributes are read: those of the token that the API serves.
-    /// </param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The claims.</returns>
     public async Task<ApplicationClaims> ReadAsync(
         Guid? userId,
-        Guid clientId,
         Guid? apiId,
         bool includeGroups,
-        IReadOnlyCollection<string> attributeScopes,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(attributeScopes);
-
         if (userId is not { } user)
         {
             return ApplicationClaims.None;
@@ -54,10 +40,6 @@ public sealed class ApplicationClaimsReader(
             ? await groupRepository.GetReleasedGroupNamesOfUser(user, cancellationToken)
             : [];
 
-        IReadOnlyDictionary<string, JsonElement> attributes = attributeScopes.Count > 0
-            ? await userAttributeRepository.GetReleasedValuesOfUser(user, clientId, attributeScopes, cancellationToken)
-            : ApplicationClaims.None.Attributes;
-
-        return new ApplicationClaims(roles, groups, attributes);
+        return new ApplicationClaims(roles, groups);
     }
 }

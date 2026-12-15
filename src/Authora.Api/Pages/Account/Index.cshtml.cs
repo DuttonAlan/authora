@@ -11,7 +11,6 @@ using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Localization;
 using Authora.Core.Application.Registration.Get;
-using Authora.Core.Application.UserAttributes;
 using DomainUser = Authora.Core.Domain.Entities.User;
 using Authora.Core.Domain.Exceptions;
 
@@ -27,7 +26,6 @@ namespace Authora.Api.Pages.Account;
 /// </summary>
 /// <param name="getProfileService">The Service to load the name and Email of the User.</param>
 /// <param name="updateProfileService">The Service to change the name of the User.</param>
-/// <param name="updateProfileAttributesService">The Service to change the custom attributes of the User.</param>
 /// <param name="requestEmailVerificationService">Tells whether the page offers a new email verification link.</param>
 /// <param name="updateLanguageService">The Service to change the language of the User.</param>
 /// <param name="languages">The offered languages.</param>
@@ -36,7 +34,6 @@ namespace Authora.Api.Pages.Account;
 public sealed class AccountModel(
     GetProfileService getProfileService,
     UpdateProfileService updateProfileService,
-    UpdateProfileAttributesService updateProfileAttributesService,
     RequestEmailVerificationService requestEmailVerificationService,
     UpdateLanguageService updateLanguageService,
     SupportedLanguages languages,
@@ -51,11 +48,6 @@ public sealed class AccountModel(
     ///     The message after the name was saved.
     /// </summary>
     public const string SavedMessage = "Your name was saved.";
-
-    /// <summary>
-    ///     The message after the custom attributes were saved.
-    /// </summary>
-    public const string AttributesSavedMessage = "Your information was saved.";
 
     /// <summary>
     ///     The message after the language was saved.
@@ -90,18 +82,6 @@ public sealed class AccountModel(
     public string LastName { get; set; } = string.Empty;
 
     /// <summary>
-    ///     The Names of the custom attributes sent by the form, see <see cref="OnPostAttributesAsync"/>.
-    /// </summary>
-    [BindProperty]
-    public List<string> AttributeNames { get; set; } = [];
-
-    /// <summary>
-    ///     The values of the custom attributes sent by the form, in the order of <see cref="AttributeNames"/>.
-    /// </summary>
-    [BindProperty]
-    public List<string?> AttributeValues { get; set; } = [];
-
-    /// <summary>
     ///     The offered languages, each with its name in itself, e.g. <c>Deutsch</c>.
     /// </summary>
     public IReadOnlyList<KeyValuePair<string, string>> Languages { get; } = [.. languages.All.Select(language => new KeyValuePair<string, string>(
@@ -132,11 +112,6 @@ public sealed class AccountModel(
     ///     The error to show, or null.
     /// </summary>
     public string? ErrorMessage { get; private set; }
-
-    /// <summary>
-    ///     The values of the custom attributes as the User typed them, after an error, or null.
-    /// </summary>
-    public IReadOnlyDictionary<string, string?>? EnteredAttributes { get; private set; }
 
     /// <summary>
     ///     Shows the name and Email of the User.
@@ -230,71 +205,6 @@ public sealed class AccountModel(
         LastName = Profile.LastName;
 
         return Page();
-    }
-
-    /// <summary>
-    ///     Saves the custom attributes the User may edit, sent as <see cref="AttributeNames"/> and
-    ///     <see cref="AttributeValues"/> in the same order.
-    /// </summary>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The page with a confirmation or an error.</returns>
-    public async Task<IActionResult> OnPostAttributesAsync(CancellationToken cancellationToken)
-    {
-        if (AttributeNames.Count != AttributeValues.Count || AttributeNames.Count > UserAttributeValues.MaxCount)
-        {
-            return BadRequest();
-        }
-
-        var texts = new Dictionary<string, string?>(StringComparer.Ordinal);
-
-        for (var index = 0; index < AttributeNames.Count; index++)
-        {
-            texts[AttributeNames[index]] = AttributeValues[index];
-        }
-
-        try
-        {
-            if (await updateProfileAttributesService.ExecuteAsync(User.GetUserId(), texts, cancellationToken))
-            {
-                StatusMessage = AttributesSavedMessage;
-            }
-        }
-        catch (DomainValidationException exception)
-        {
-            ErrorMessage = exception.Reason;
-        }
-        catch (ConflictException)
-        {
-            ErrorMessage = ConflictMessage;
-        }
-
-        // Only the attributes were sent, so the names are the stored ones.
-        ModelState.Clear();
-        await LoadAsync(cancellationToken);
-        FirstName = Profile.FirstName;
-        LastName = Profile.LastName;
-
-        // After an error, show what the User typed.
-        if (ErrorMessage is not null)
-        {
-            EnteredAttributes = texts;
-        }
-
-        return Page();
-    }
-
-    /// <summary>
-    ///     The text to show in the input of an attribute: what the User typed after an error, otherwise the stored value.
-    /// </summary>
-    /// <param name="attribute">The attribute.</param>
-    /// <returns>The text.</returns>
-    public string AttributeText(ProfileAttribute attribute)
-    {
-        ArgumentNullException.ThrowIfNull(attribute);
-
-        return EnteredAttributes is not null && EnteredAttributes.TryGetValue(attribute.Name, out var text)
-            ? text ?? string.Empty
-            : attribute.Text;
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)

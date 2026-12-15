@@ -459,21 +459,6 @@ public static class AuditEventTypes
     }
 
     /// <summary>
-    ///     Changes to the definitions of custom User attributes.
-    /// </summary>
-    public static class UserAttributes
-    {
-        /// <summary>A User attribute was defined.</summary>
-        public const string Created = "user-attribute.created";
-
-        /// <summary>A User attribute was changed.</summary>
-        public const string Updated = "user-attribute.updated";
-
-        /// <summary>A User attribute was deleted, and with it its values and its release by Scopes.</summary>
-        public const string Deleted = "user-attribute.deleted";
-    }
-
-    /// <summary>
     ///     Changes to Clients.
     /// </summary>
     public static class Clients

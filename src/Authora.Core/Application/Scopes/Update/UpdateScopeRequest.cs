@@ -13,8 +13,6 @@ namespace Authora.Core.Application.Scopes.Update;
 /// </summary>
 /// <param name="DisplayName" example="Read your orders">New human-readable Name of the Scope, or null to leave it unchanged.</param>
 /// <param name="Description" example="Allows the application to view your past and current orders.">New Description of the Scope, null to leave it unchanged, or an empty string to remove it.</param>
-/// <param name="ReleasedAttributes" example="[&quot;department&quot;]">Names of the custom User attributes the Scope releases as claims, replacing the current ones; null to leave them unchanged, or an empty list to release none. At most 100.</param>
 public sealed record UpdateScopeRequest(
     [StringLength(Scope.DisplayNameMaxLength, MinimumLength = 1)] string? DisplayName,
-    [StringLength(Scope.DescriptionMaxLength)] string? Description,
-    IReadOnlyList<string>? ReleasedAttributes = null);
+    [StringLength(Scope.DescriptionMaxLength)] string? Description);

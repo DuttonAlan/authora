@@ -16,7 +16,6 @@ const areas = [
     { value: 'role', label: 'Roles' },
     { value: 'client', label: 'Clients' },
     { value: 'scope', label: 'Scopes' },
-    { value: 'user-attribute', label: 'User attributes' },
     { value: 'oauth', label: 'Attacks on tokens' },
     { value: 'system', label: 'Authora' }
 ];
@@ -27,8 +26,8 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-// The texts of the emails could be changed up to version 0.7; the events stay in the log.
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'user-attribute', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'email-template'];
+// User attributes and the texts of the emails could be changed up to version 0.7; the events stay in the log.
+const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'user-attribute', 'email-template'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];

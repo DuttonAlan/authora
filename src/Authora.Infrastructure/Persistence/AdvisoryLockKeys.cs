@@ -41,13 +41,6 @@ internal static class AdvisoryLockKeys
     public const long SigningKeys = 0x5349_474E_4B45_5953; // "SIGNKEYS"
 
     /// <summary>
-    ///     Serializes creating and deleting custom User attributes (exclusive) with setting values of Users
-    ///     (<c>pg_advisory_xact_lock_shared</c>), so a value validated against a definition is never saved after that
-    ///     definition was deleted or replaced by one of the same Name.
-    /// </summary>
-    public const long UserAttributes = 0x5553_4552_4154_5452; // "USERATTR"
-
-    /// <summary>
     ///     First key of the two-key locks (<c>pg_advisory_xact_lock(int, int)</c>, a key space of its own) that
     ///     serialize replacing the email tokens of one User and purpose. The second key is derived from both.
     /// </summary>

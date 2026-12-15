@@ -49,11 +49,6 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<Scope> Scopes => Set<Scope>();
 
     /// <summary>
-    ///     The definitions of custom User attributes. Their values are stored with each User.
-    /// </summary>
-    public DbSet<UserAttribute> UserAttributes => Set<UserAttribute>();
-
-    /// <summary>
     ///     The appearance of the sign-in and account pages, at most one row.
     /// </summary>
     public DbSet<Branding> Branding => Set<Branding>();

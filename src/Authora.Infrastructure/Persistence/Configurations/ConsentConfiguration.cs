@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Authora.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-///     Configures the database mapping of the Consents of Users, including their Scopes and attributes.
+///     Configures the database mapping of the Consents of Users, including their Scopes.
 /// </summary>
 public sealed class ConsentConfiguration : IEntityTypeConfiguration<Consent>
 {
@@ -54,22 +54,6 @@ public sealed class ConsentConfiguration : IEntityTypeConfiguration<Consent>
                 });
 
         builder.Navigation(x => x.Scopes)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
-
-        // The same for attributes.
-        builder.HasMany(x => x.Attributes)
-            .WithMany()
-            .UsingEntity<Dictionary<string, object>>(
-                "ConsentAttribute",
-                right => right.HasOne<UserAttribute>().WithMany().HasForeignKey("UserAttributeId").OnDelete(DeleteBehavior.Cascade),
-                left => left.HasOne<Consent>().WithMany().HasForeignKey("ConsentId").OnDelete(DeleteBehavior.Cascade),
-                join =>
-                {
-                    join.ToTable("consent_attributes", Schemas.Auth);
-                    join.HasKey("ConsentId", "UserAttributeId");
-                });
-
-        builder.Navigation(x => x.Attributes)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

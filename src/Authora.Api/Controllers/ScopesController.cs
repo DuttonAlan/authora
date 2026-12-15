@@ -45,7 +45,7 @@ public sealed class ScopesController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>201 Created with the Id of the created Scope.</returns>
     /// <response code="201">Responds with the Id of the created Scope and its location in the Location header.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid, or a released attribute does not exist.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
     /// <response code="409">Responds with problem details if the Name is already used by another Scope.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost]
@@ -150,7 +150,6 @@ public sealed class ScopesController(
     /// <remarks>
     ///     This is a partial update: only fields that are set in the request are changed,
     ///     fields that are null or missing are left unchanged. An empty Description removes it.
-    ///     A list of released attributes replaces the current one; an empty list releases none.
     ///     Leading and trailing whitespace is trimmed from all set fields.
     ///     The Name cannot be changed; create a new Scope instead.
     /// </remarks>
@@ -159,7 +158,7 @@ public sealed class ScopesController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content if the Scope was updated.</returns>
     /// <response code="204">Responds with no content once the Scope was updated.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid, or a released attribute does not exist.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
     /// <response code="404">Responds with problem details if no Scope with the given Id exists.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}")]

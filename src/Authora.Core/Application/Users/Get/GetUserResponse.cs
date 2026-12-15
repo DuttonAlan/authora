@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Text.Json;
-
 using Authora.Core.Domain.Enums;
 
 namespace Authora.Core.Application.Users.Get;
@@ -27,7 +25,6 @@ namespace Authora.Core.Application.Users.Get;
 /// <param name="CreatedAt">Point in time (UTC) when the User was created.</param>
 /// <param name="ModifiedAt">Point in time (UTC) when the User was last modified, or null if it was never modified.</param>
 /// <param name="Roles">Roles assigned to the User directly. The Roles the User has through Groups are returned by <c>GET /api/users/{id}/roles</c>.</param>
-/// <param name="Attributes" example="{&quot;department&quot;: &quot;Sales&quot;}">Values of the custom User attributes by Name, ordered by Name; attributes without a value are left out. Change them with <c>PUT /api/users/{id}</c>.</param>
 /// <param name="HasSignInMethod" example="true">Whether the User has a way to sign in under the current sign-in policy. If not, send them a setup link.</param>
 public sealed record GetUserResponse(
     Guid Id,
@@ -46,5 +43,4 @@ public sealed record GetUserResponse(
     DateTime? LastLoginAt,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    IReadOnlyList<UserRoleResponse> Roles,
-    IReadOnlyDictionary<string, JsonElement> Attributes);
+    IReadOnlyList<UserRoleResponse> Roles);

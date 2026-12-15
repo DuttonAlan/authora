@@ -1546,12 +1546,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Attributes")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("jsonb")
-                        .HasDefaultValueSql("'{}'::jsonb");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1621,52 +1615,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("users", "identity");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.UserAttribute", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<bool>("IsUserEditable")
-                        .HasColumnType("boolean");
-
-                    b.Property<int?>("MaxLength")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<string>("Pattern")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("user_attributes", "identity");
-                });
-
             modelBuilder.Entity("ClientScope", b =>
                 {
                     b.Property<Guid>("ClientId")
@@ -1695,21 +1643,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("ScopeId");
 
                     b.ToTable("client_served_scopes", "identity");
-                });
-
-            modelBuilder.Entity("ConsentAttribute", b =>
-                {
-                    b.Property<Guid>("ConsentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("UserAttributeId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("ConsentId", "UserAttributeId");
-
-                    b.HasIndex("UserAttributeId");
-
-                    b.ToTable("consent_attributes", "auth");
                 });
 
             modelBuilder.Entity("ConsentScope", b =>
@@ -1800,21 +1733,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("PermissionId");
 
                     b.ToTable("role_permissions", "identity");
-                });
-
-            modelBuilder.Entity("ScopeReleasedAttribute", b =>
-                {
-                    b.Property<Guid>("ScopeId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("UserAttributeId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("ScopeId", "UserAttributeId");
-
-                    b.HasIndex("UserAttributeId");
-
-                    b.ToTable("scope_released_attributes", "identity");
                 });
 
             modelBuilder.Entity("UserApiRole", b =>
@@ -2129,21 +2047,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ConsentAttribute", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Consent", null)
-                        .WithMany()
-                        .HasForeignKey("ConsentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.UserAttribute", null)
-                        .WithMany()
-                        .HasForeignKey("UserAttributeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("ConsentScope", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.Consent", null)
@@ -2230,21 +2133,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.Role", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("ScopeReleasedAttribute", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Scope", null)
-                        .WithMany()
-                        .HasForeignKey("ScopeId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.UserAttribute", null)
-                        .WithMany()
-                        .HasForeignKey("UserAttributeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

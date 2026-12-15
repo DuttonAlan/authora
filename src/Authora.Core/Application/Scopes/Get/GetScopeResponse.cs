@@ -14,7 +14,6 @@ namespace Authora.Core.Application.Scopes.Get;
 /// <param name="IsSystem" example="false">Whether the Scope is a built-in System Scope, which cannot be deleted.</param>
 /// <param name="CreatedAt">Point in time (UTC) when the Scope was created.</param>
 /// <param name="ModifiedAt">Point in time (UTC) when the Scope was last modified, or null if it was never modified.</param>
-/// <param name="ReleasedAttributes" example="[&quot;department&quot;]">Names of the custom User attributes the Scope releases as claims, ordered.</param>
 public sealed record GetScopeResponse(
     Guid Id,
     string Name,
@@ -22,5 +21,4 @@ public sealed record GetScopeResponse(
     string? Description,
     bool IsSystem,
     DateTime CreatedAt,
-    DateTime? ModifiedAt,
-    IReadOnlyList<string> ReleasedAttributes);
+    DateTime? ModifiedAt);

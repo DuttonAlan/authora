@@ -36,9 +36,8 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to check that the Session of a code is still active.</param>
 /// <param name="resourceResolver">Decides the audience and the Scopes of new Access Tokens.</param>
 /// <param name="tokenIssuer">The issuer for new tokens.</param>
-/// <param name="applicationClaimsReader">Reads the <c>roles</c>, <c>groups</c> and released attributes of the User for JWT Access Tokens.</param>
+/// <param name="applicationClaimsReader">Reads the <c>roles</c> and <c>groups</c> of the User for JWT Access Tokens.</param>
 /// <param name="idTokenIssuer">The issuer for ID Tokens.</param>
-/// <param name="userAttributeRepository">An Instance of a IUserAttributeRepository to read the attributes the Scopes release in the ID Token.</param>
 /// <param name="dpopProofValidator">Checks the DPoP proof (RFC 9449) of the request, to which the tokens are bound.</param>
 /// <param name="secondStepPolicy">Whether multi-factor authentication is required for everyone.</param>
 /// <param name="secretHasher">The hasher to look up codes and tokens.</param>
@@ -60,7 +59,6 @@ public sealed class IssueTokenService(
     TokenIssuer tokenIssuer,
     ApplicationClaimsReader applicationClaimsReader,
     IdTokenIssuer idTokenIssuer,
-    IUserAttributeRepository userAttributeRepository,
     DpopProofValidator dpopProofValidator,
     SecondStepPolicy secondStepPolicy,
     ISecretHasher secretHasher,
@@ -460,11 +458,9 @@ public sealed class IssueTokenService(
             return tokens.Response;
         }
 
-        var releasedAttributes = await userAttributeRepository.GetAttributesReleasedToClient(scopes, user.Id, client.Id, cancellationToken);
-
         var response = tokens.Response with
         {
-            IdToken = idTokenIssuer.Issue(user, authorizationCode, session.Sid, scopes, releasedAttributes, tokens.Response.AccessToken, now)
+            IdToken = idTokenIssuer.Issue(user, authorizationCode, session.Sid, scopes, tokens.Response.AccessToken, now)
         };
 
         CountIssued(GrantTypeNames.AuthorizationCode, tokens, audience, idToken: true);
@@ -637,7 +633,7 @@ public sealed class IssueTokenService(
     }
 
     /// <summary>
-    ///     The <c>roles</c>, <c>groups</c> and released attributes of the User for a JWT Access Token, read now, so the token carries the
+    ///     The <c>roles</c> and <c>groups</c> of the User for a JWT Access Token, read now, so the token carries the
     ///     assignments as they are when it is issued. Null for an opaque token, which gets them live at introspection,
     ///     and for a Grant without User.
     /// </summary>
@@ -654,10 +650,8 @@ public sealed class IssueTokenService(
 
         return await applicationClaimsReader.ReadAsync(
             grant.UserId,
-            client.Id,
             api.Id,
             ApplicationClaims.AreGroupsGranted(grant.Scopes, client),
-            audience.Scopes,
             cancellationToken);
     }
 

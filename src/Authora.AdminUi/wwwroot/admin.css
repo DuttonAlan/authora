@@ -2452,11 +2452,6 @@ a.bar-list-row:hover {
     color: var(--warn);
 }
 
-.panel-warning {
-    margin: 12px 0 0;
-    color: var(--warn);
-}
-
 /* The style form in steps: Brand, Look, Sign-in pages, Links; each a heading and its fields. */
 .appearance-form {
     gap: 0;

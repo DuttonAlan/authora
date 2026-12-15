@@ -93,21 +93,6 @@ Applications can also learn which Groups a User is in, e.g. to show a team's das
 
 The application then gets the claim `groups` with the Names of the User's released Groups in the ID Token and at UserInfo, and APIs get it at introspection and in JWT Access Tokens of such Grants. Groups that are not released never appear.
 
-## Store more about Users
-
-Applications often need more than a name and an Email, e.g. a department or an employee number. Define it once as a *User attribute* and release it with a Scope:
-
-1. Open **Settings** → **User attributes** → **New attribute** (`user-attributes.manage`). The **Claim name** is the claim name applications see, e.g. `department`; it cannot be changed later, nor can the **Type** (Text, Number, Yes or no, Date or List of texts). Names of standard claims such as `email` or `phone_number`, and names that applications use for authorization such as `role` or `permissions`, are refused ([list](../reference/admin-api.md#user-attributes)); use [API Roles](#give-users-roles-in-an-api) for that. A **Pattern** (a regular expression) and a **Maximum length** check texts, e.g. `[A-Z]{2}-[0-9]{4}` for employee numbers.
-2. Check **Users may change it on their account page** if people should fill it in themselves: their account page (`/account`) then shows it under **More information**. Otherwise only administrators set it, and Users only see it there once it has a value. Applications must not use an attribute that Users may change to decide what a User may do; the admin interface warns you when a Scope releases one.
-3. Set values on the User's page in the panel **Attributes** → **Save attributes** (`users.update`), or with `attributes` at `PUT /api/users/{id}`. A value that does not fit the type or rules is refused; clearing a field removes the value. Only an administrator can change their own value of an attribute that Users may not change themselves.
-4. Open the Scope that should release it, e.g. `profile` or your own `hr`, and check the attribute under **Edit** → **Released User attributes** (`scopes.update`). Applications that get the Scope then find the claim in ID Tokens and at UserInfo, and APIs that serve the Scope in JWT Access Tokens and at introspection. See [User attributes](../reference/openid-connect.md#user-attributes).
-
-Users see the attributes on the consent screen. If you add one to a Scope later, they are asked again before a third-party application gets it; first-party applications get it right away.
-
-If you clear **Users may change it on their account page** later, the values that Users entered stay and look as if an administrator had set them, to Users and to applications. Check **Remove the current value from … User(s)** in the same form to start without them.
-
-Deleting an attribute removes its value from every User and from every Scope. The audit log records which attributes changed, never their values.
-
 ## Approve self-registered Users
 
 If [self-registration](allow-self-registration.md) requires approval, new accounts wait in the state *Awaiting approval*: filter the Users list by it. On the page of the User, **Approve** (`users.manage-access`) lets them sign in and emails them; **Reject and delete** (`users.delete`) removes the account.
@@ -130,7 +115,7 @@ Users can do the same themselves: under **Devices** on `/account/security` they 
 
 People can ask what you store about them (GDPR Art. 15 and 20) and ask you to delete it (Art. 17). In Authora they do both themselves, no Permission needed; point them to the section **Your data** on `/account` (e.g. `https://auth.example.com/account`):
 
-- **Download my data** at `/account/data` needs a recent sign-in, and their second factor if they have one. It gives them a JSON file with their profile (including their User attributes), the addresses Authora sent links to, their Roles, Groups and API Roles, the applications they allowed, linked accounts, passkeys and authenticator app (names and dates only), the devices where they are signed in, and the audit events about them or by them. It contains no passwords, codes, keys or hashes. Of events where an administrator acted, it does not say who, nor from which IP address. See [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion) for every field.
+- **Download my data** at `/account/data` needs a recent sign-in, and their second factor if they have one. It gives them a JSON file with their profile, the addresses Authora sent links to, their Roles, Groups and API Roles, the applications they allowed, linked accounts, passkeys and authenticator app (names and dates only), the devices where they are signed in, and the audit events about them or by them. It contains no passwords, codes, keys or hashes. Of events where an administrator acted, it does not say who, nor from which IP address. See [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion) for every field.
 - **Delete account** at `/account/delete` needs a recent sign-in, their second factor if they have one, and their Email typed to confirm. It has the effect of **Delete** above, and they get an email that their account was deleted. The last administrator cannot delete themselves.
 
 Self-service deletion is on for a new installation. After an upgrade from a version without it, it is off until you turn it on. To change it, e.g. turn it off because accounts are managed by HR, open **Security** → **Registration** and check or clear **Let Users delete their account** (`registration.update`), or send `allowAccountDeletion` to `PUT /api/registration-policy`. While it is off, you delete Users on request yourself with **Delete** (`users.delete`).

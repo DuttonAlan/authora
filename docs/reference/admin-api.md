@@ -20,10 +20,10 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/users` | `users.read` | List; filter by `state` (`Active`, `Inactive`, `PendingApproval`, `Deactivated`, `Deleted`) and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
-| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password), and `locale`, the language the User chose for the pages and emails (`null` for none), and `attributes`, the values of the [User attributes](#user-attributes) by Name (attributes without a value are left out). `hasSignInMethod` is `false` if the User has no way to sign in under the [sign-in policy](#sign-in-policy); send them a setup link with `POST /api/users/{id}/invitation`. |
+| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password), and `locale`, the language the User chose for the pages and emails (`null` for none). `hasSignInMethod` is `false` if the User has no way to sign in under the [sign-in policy](#sign-in-policy); send them a setup link with `POST /api/users/{id}/invitation`. |
 | `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and optionally an initial `password` (12 to 128 characters, not a common one, nor [known from a data breach](configuration.md#breached-passwords) if that check is on). Without `password`, the User is [invited by email](oauth-endpoints.md#invitations) to choose it (`400` if email delivery is not configured). The response has the `id` and `invitationSent`: `true`, `false` if the User was created but the mail server did not accept the email, or `null` with a password. With a password, a verification link is sent in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
 | `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. Also sends a setup link to a User who has no way to sign in anymore, e.g. after their passkey was removed. |
-| `PUT /api/users/{id}` | `users.update` | Change Email, name or [User attributes](#user-attributes). `attributes` is an object of values by attribute Name, each validated against its definition (`400` for an unknown attribute or a value that does not fit); `null`, `""` or `[]` removes a value, and attributes that are not listed stay unchanged. Only an administrator can change their own value of an attribute that Users may not edit (`403`). A different Email is no longer verified and gets a new verification link, or a new invitation if the User is still invited (then `200` with `invitationSent` instead of `204`; after `false`, send it again with `POST /api/users/{id}/invitation`); a change of upper and lower case keeps the verification. |
+| `PUT /api/users/{id}` | `users.update` | Change Email or name. A different Email is no longer verified and gets a new verification link, or a new invitation if the User is still invited (then `200` with `invitationSent` instead of `204`; after `false`, send it again with `POST /api/users/{id}/invitation`); a change of upper and lower case keeps the verification. |
 | `POST /api/users/{id}/email-verification` | `users.update` | Email the User a link to confirm their address (see [Email verification](configuration.md#email-verification)); earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or the Email is already verified; `502` if the mail server could not be reached or rejected the email. |
 | `POST /api/users/{id}/email-verified` | `users.update` | Mark the Email as verified without a link, so `email_verified` becomes `true`. Applications may trust a verified Email to belong to the User, so only mark addresses the User is known to own. Open verification links stop working. Idempotent; `409` if the User is deleted. |
 | `DELETE /api/users/{id}` | `users.delete` | Delete; ends all Sessions and tokens. |
@@ -44,7 +44,7 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | `DELETE /api/users/{id}/api-roles/{apiRoleId}` | `users.assign-api-roles` | Remove a directly assigned API Role; one from a Group stays. |
 | `GET /api/users/{id}/permissions` | `users.read` | Effective Permissions and their source. |
 | `GET /api/users/{id}/groups` | `users.read` | Groups the User is a member of. |
-| `GET /api/users/{id}/consents` | `users.read` | Consents: the third-party Clients the User approved, with `clientId`, `clientName`, the approved `scopes` and `attributes` ([User attributes](#user-attributes); each with `id`, `name`, `displayName`), `createdAt` and `modifiedAt` (Scopes or attributes last added). |
+| `GET /api/users/{id}/consents` | `users.read` | Consents: the third-party Clients the User approved, with `clientId`, `clientName`, the approved `scopes` (each with `id`, `name`, `displayName`), `createdAt` and `modifiedAt` (Scopes last added). |
 | `DELETE /api/users/{id}/consents/{clientId}` | `users.manage-access` | Revoke the Consent for a Client and the User's Grants for it, so its tokens for the User stop working and the User is asked again. Idempotent. |
 | `GET /api/users/{id}/mfa` | `users.read` | Multi-factor authentication: `enabled` (the User completes a second factor after the password: they have an authenticator app or a passkey), `authenticatorApp` (`enrolledAt`, `lastUsedAt`; `null` without an app, an unfinished setup does not count), `recoveryCodes` (`remaining`, `total`, `createdAt`, `lastUsedAt`; `null` without codes) and `passkeys`, oldest first (`id`, `name`, `createdAt`, `lastUsedAt`, `isSynced` (may be synced to other devices, records `swk` instead of `hwk`), `aaGuid` (the authenticator model, all zeros if unknown), `transports`; empty without passkeys). Never the secret, the codes, or the credential Ids and public keys of passkeys. |
 | `DELETE /api/users/{id}/mfa` | `users.reset-mfa` | Reset multi-factor authentication, e.g. after the User lost their phone and their recovery codes: removes the authenticator app, the recovery codes and all passkeys, and ends all Sessions and tokens. The User then signs in without a second step until they set up a new one; if a passkey was their only way to sign in, send a setup link. Idempotent; `409` if the User is deleted. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md). |
@@ -89,32 +89,10 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/scopes` | `scopes.read` | List. |
-| `GET /api/scopes/{id}` | `scopes.read` | Details, including `releasedAttributes`. |
-| `POST /api/scopes` | `scopes.create` | Create, with `name`, `displayName` (shown on the consent screen), `description`, and optionally `releasedAttributes`, the Names of the [User attributes](#user-attributes) the Scope releases as claims (at most 100; `400` for an unknown Name). |
-| `PUT /api/scopes/{id}` | `scopes.update` | Change the display name, the description or `releasedAttributes`, which replaces the released attributes (`[]` releases none, omitted or `null` leaves them). Also for System Scopes such as `profile`. Third-party Clients get an added attribute only after the User [approved](oauth-endpoints.md#consent) it. |
+| `GET /api/scopes/{id}` | `scopes.read` | Details. |
+| `POST /api/scopes` | `scopes.create` | Create, with `name`, `displayName` (shown on the consent screen), `description`. |
+| `PUT /api/scopes/{id}` | `scopes.update` | Change the display name or description. |
 | `DELETE /api/scopes/{id}` | `scopes.delete` | Delete. `409` while Clients use it, unless `?force=true`, which removes it from them. System Scopes cannot be deleted. |
-
-## User attributes
-
-Your own fields on Users, e.g. a department or an employee number. A Scope releases an attribute as a claim with the attribute's Name: in ID Tokens and at UserInfo for tokens with the Scope, and in JWT Access Tokens and introspection responses for the APIs that serve the Scope. See [OpenID Connect](openid-connect.md#user-attributes).
-
-| Endpoint | Permission | Description |
-|---|---|---|
-| `GET /api/user-attributes` | `user-attributes.read` | List, ordered by Name, each with `scopes`, the Names of the Scopes that release it. |
-| `GET /api/user-attributes/{id}` | `user-attributes.read` | Details, including `userCount`, the number of Users with a value (`null` in the list). |
-| `POST /api/user-attributes` | `user-attributes.manage` | Create, with `name`, `displayName`, `type`, and optionally `description`, `pattern`, `maxLength` and `isUserEditable` (default `false`). `name` and `type` cannot be changed later. `400` for a reserved Name, see below. `409` if the Name is taken, or 100 attributes are already defined. |
-| `PUT /api/user-attributes/{id}` | `user-attributes.manage` | Change `displayName`, `description` (`""` removes it), `pattern` (`""` removes it), `maxLength` (`0` removes it) or `isUserEditable`; omitted or `null` members stay unchanged. New rules apply to values set afterwards; a stored value sent back unchanged is not checked again. `clearValues: true` removes the value from every User; `400` while Users may edit the attribute, so send it with or after `isUserEditable: false`. Without it, values that Users entered stay after `isUserEditable` is turned off, are still released, and cannot be told from those an administrator set. |
-| `DELETE /api/user-attributes/{id}` | `user-attributes.manage` | Delete, with its value at every User and its release by Scopes. JWT Access Tokens already issued keep the claim until they expire. |
-
-| Field | Rules |
-|---|---|
-| `name` | The claim name: 1 to 100 printable ASCII characters without space, `"` and `\`, like a Scope Name, case-sensitive and unique. Not a claim of JWTs, OpenID Connect, introspection or Authora, compared case-insensitively (`400`): `iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`, `typ`, `cty`, `auth_time`, `nonce`, `acr`, `amr`, `azp`, `at_hash`, `c_hash`, `s_hash`, `sid`, `sub_jwk`, `_claim_names`, `_claim_sources`, the standard claims of OpenID Connect Core 1.0, Section 5.1 (e.g. `name`, `email`, `phone_number`, `address`, `birthdate`), `events`, `active`, `token_type`, `username`, `client_id`, `scope`, `cnf`, `act`, `may_act`, `authorization_details`, `roles`, `groups`, `entitlements`. Nor a name that applications commonly use for authorization or identity: `role`, `group`, `permission`, `permissions`, `scp`, `scopes`, `is_admin`, `nameid`, `unique_name`, `upn`, `oid`, `tid`, and everything that starts with `http://schemas.microsoft.com/` or `http://schemas.xmlsoap.org/`. |
-| `type` | `String` (JSON string), `Number` (JSON number, a decimal), `Boolean` (`true` or `false`), `Date` (string `YYYY-MM-DD`) or `StringList` (array of strings, at most 100 entries and 10,000 characters in total). |
-| `pattern` | Only for `String` and `StringList`: a .NET regular expression that the whole text, or each entry, must match, at most 500 characters. Checked for at most 100 ms per text and about 250 ms per list; a value that takes longer is refused. |
-| `maxLength` | Only for `String` and `StringList`: 1 to 1000, the longest text or entry. Without it, 1000. |
-| `isUserEditable` | Whether Users may set the value themselves on their account page. Otherwise only administrators can, with `PUT /api/users/{id}`, and Users only see it there. |
-
-Texts and list entries are trimmed, empty list entries are left out, and texts must not contain control characters. A value that becomes empty removes it.
 
 ## Clients
 
@@ -239,7 +217,6 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Groups | `groups.read`, `groups.create`, `groups.update`, `groups.delete`, `groups.manage-members`, `groups.assign-roles`, `groups.assign-api-roles` |
 | Roles | `roles.read`, `roles.create`, `roles.update`, `roles.delete`, `roles.grant-permissions` |
 | Permissions | `permissions.read` |
-| User attributes | `user-attributes.read`, `user-attributes.manage` |
 | Scopes | `scopes.read`, `scopes.create`, `scopes.update`, `scopes.delete` |
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
@@ -258,16 +235,14 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 
 **`registration.update` decides who can get an account.** Turning on registration lets anyone with an email address create one, so only an administrator can grant it or assign a Role that has it.
 
-**`user-attributes.manage` decides which claims Users can give themselves.** Its holder can let Users edit an attribute that applications trust, so only an administrator can grant it or assign a Role that has it.
-
 ## Nobody grants more than they hold
 
 A caller who is not an administrator (has no `admin` Role) can never give out more rights than they hold, and can never act on a User who has more rights than they do. "Rights" are the effective Permissions, from direct Roles and Groups.
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update` and `user-attributes.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update` and `user-attributes.manage`. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `sign-in-policy.update` and `registration.update`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `sign-in-policy.update` and `registration.update`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |
@@ -275,6 +250,6 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 | `PUT /api/groups/{id}/api-roles/{apiRoleId}` | the caller is not a member of the Group, and it is no default Group of an identity provider. |
 | `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/deactivate`, `/activate`, `/unlock`, `/revoke-sessions`, `DELETE /api/users/{id}/sessions/{sessionId}`, `/invitation`, `/password-reset`, `PUT /api/users/{id}/password`, `DELETE /api/users/{id}/mfa`, `DELETE /api/users/{id}/passkeys/{passkeyId}`, `DELETE /api/users/{id}/consents/{clientId}`, `DELETE /api/users/{id}/roles/{roleId}` | the User has no `admin` Role and every effective Permission of the User is also held by the caller. |
 
-A caller may act on themselves and on Users with the same rights, except that only an administrator gives themselves API Roles, directly or through a Group, or changes their own value of a [User attribute](#user-attributes) that Users may not edit. An administrator is never restricted by this rule.
+A caller may act on themselves and on Users with the same rights, except that only an administrator gives themselves API Roles, directly or through a Group. An administrator is never restricted by this rule.
 
 A violation returns `403 Forbidden` with problem details whose `detail` names the reason, e.g. the missing Permissions. It is recorded in the audit log as the event of the attempted change (e.g. `user.password-set`) with outcome `Failed`, see [Audit events](audit-events.md), and logged as event 13001, see [Log events](log-events.md). These changes are serialized with a database lock, so a check stays valid until the change is saved: the target cannot gain the `admin` Role between the check and, say, setting its password.
