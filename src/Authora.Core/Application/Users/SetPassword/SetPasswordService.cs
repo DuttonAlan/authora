@@ -59,6 +59,17 @@ public sealed class SetPasswordService(
 
         PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
 
+        var entry = AuditEntry.ForUser(AuditEventTypes.Users.PasswordSet, id);
+
+        // Checked twice: here, so that a caller who may not act on the User causes no request and the attempt is
+        // recorded, and again under the lock, because the rights may change meanwhile. Loaded without tracking, so
+        // the second check does not see the values of the first.
+        var target = await userRepository.GetUserWithPermissionsById(id, cancellationToken)
+            ?? throw new NotFoundException($"User '{id}' was not found.");
+
+        DeletedUserGuard.EnsureNotDeleted(target);
+        await privilegeGuard.EnsureCanActOnUserAsync(id, entry, cancellationToken);
+
         // Before the transaction, whose lock would make other changes wait for the check.
         await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
 
@@ -68,8 +79,6 @@ public sealed class SetPasswordService(
             ?? throw new NotFoundException($"User '{id}' was not found.");
 
         DeletedUserGuard.EnsureNotDeleted(user);
-
-        var entry = AuditEntry.ForUser(AuditEventTypes.Users.PasswordSet, user.Id);
 
         await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 

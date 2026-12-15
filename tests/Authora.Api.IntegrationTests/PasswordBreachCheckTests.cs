@@ -13,10 +13,12 @@ using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Registration;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Security;
@@ -84,6 +86,39 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
         Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
         Assert.True(await HasPasswordAsync(userId, clean));
         Assert.Single(_factory.PwnedPasswords.RequestsFor(clean));
+    }
+
+    [Fact]
+    public async Task SetPassword_OfAUserTheCallerMayNotActOn_IsDeniedAndRecordedWithoutACheck()
+    {
+        var callerId = await _factory.CreateUserAsync(PermissionNames.Users.SetPassword);
+        var administratorId = await _factory.CreateAdministratorAsync();
+        var breached = NewBreachedPassword();
+
+        using var response = await SendAsync(callerId, HttpMethod.Put, $"/api/users/{administratorId}/password", new { password = breached });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(_factory.PwnedPasswords.RequestsFor(breached));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var target = administratorId.ToString();
+        var auditEvent = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.SingleAsync(
+            auditEvent => auditEvent.Type == AuditEventTypes.Users.PasswordSet && auditEvent.TargetId == target,
+            Cancellation);
+
+        Assert.Equal(AuditOutcome.Failed, auditEvent.Outcome);
+        Assert.Equal(callerId, auditEvent.ActorUserId);
+    }
+
+    [Fact]
+    public async Task SetPassword_OfAnUnknownUser_IsNotFoundWithoutACheck()
+    {
+        var breached = NewBreachedPassword();
+
+        using var response = await SendAdminAsync(HttpMethod.Put, $"/api/users/{Guid.NewGuid()}/password", new { password = breached });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Empty(_factory.PwnedPasswords.RequestsFor(breached));
     }
 
     [Fact]
@@ -415,8 +450,11 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     }
 
     private async Task<HttpResponseMessage> SendAdminAsync(HttpMethod method, string path, object? body = null)
+        => await SendAsync(await _factory.CreateAdministratorAsync(), method, path, body);
+
+    private async Task<HttpResponseMessage> SendAsync(Guid callerId, HttpMethod method, string path, object? body = null)
     {
-        var token = await _factory.IssueAccessTokenAsync(await _factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        var token = await _factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
