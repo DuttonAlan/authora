@@ -42,8 +42,8 @@ public sealed record EmailBranding(string ProductName, string AccentColor, strin
 ///     and as HTML with the same content.
 /// </summary>
 /// <remarks>
-///     The texts are plain text: everything in the HTML version, texts and values alike, is HTML encoded, so neither a
-///     template nor a name like <c>&lt;b&gt;</c> can add markup. The layout is fixed and follows the Branding.
+///     The texts are plain text: everything in the HTML version, texts and values alike, is HTML encoded, so a name
+///     like <c>&lt;b&gt;</c> cannot add markup. The layout is fixed and follows the Branding.
 /// </remarks>
 public static class EmailRenderer
 {
@@ -53,7 +53,7 @@ public static class EmailRenderer
     ///     Renders an email.
     /// </summary>
     /// <param name="definition">The email.</param>
-    /// <param name="texts">The texts that apply, built-in or chosen by an administrator.</param>
+    /// <param name="texts">The texts of the email in the language.</param>
     /// <param name="content">The recipient, the values and the link or code.</param>
     /// <param name="branding">The product name, the logo and the accent color.</param>
     /// <param name="language">The language of the texts, e.g. <c>en</c>.</param>
@@ -76,8 +76,7 @@ public static class EmailRenderer
             ? content.Code ?? throw new ArgumentException("The email needs a code.", nameof(content))
             : null;
 
-        // Durations and points in time in the language of the texts, which may be the default language when the
-        // email falls back to a template in it.
+        // Durations and points in time in the language of the texts.
         var values = content.Values.ToDictionary(
             entry => entry.Key,
             entry => EmailFormat.Value(entry.Value, language),

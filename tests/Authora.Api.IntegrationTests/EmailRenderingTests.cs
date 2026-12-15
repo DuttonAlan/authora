@@ -5,7 +5,6 @@
 using Authora.Core.Application.Email;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
-using Authora.Core.Domain.Exceptions;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -13,7 +12,7 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the rendering of the emails: both versions contain the link or code, values and texts are HTML encoded,
 ///     and the layout follows the Branding.
 /// </summary>
-public sealed class EmailTemplateTests
+public sealed class EmailRenderingTests
 {
     private static readonly Uri Link = new("https://auth.example.com/account/reset-password?token=abc&x=1");
 
@@ -97,17 +96,13 @@ public sealed class EmailTemplateTests
 
     [Theory]
     [MemberData(nameof(AllTypes))]
-    public void BuiltInTexts_FillEveryPlaceholder_AndOnlyUseOfferedOnes(EmailType type)
+    public void Texts_FillEveryPlaceholder(EmailType type)
     {
         var definition = EmailCatalog.Get(type);
 
-        foreach (var text in new[] { definition.Defaults.Subject, definition.Defaults.Intro, definition.Defaults.ButtonText, definition.Defaults.Outro })
-        {
-            EmailText.EnsurePlaceholdersAreKnown(definition, text, "Text", "text");
-        }
+        Assert.Equal(definition.HasButton, definition.TextsFor("en").ButtonText is not null);
 
-        Assert.Equal(definition.HasButton, definition.Defaults.ButtonText is not null);
-
+        // A placeholder the email has no value for would stay as typed.
         var message = Render(SampleContent(type));
 
         Assert.DoesNotContain("{{", message.Subject, StringComparison.Ordinal);
@@ -119,34 +114,17 @@ public sealed class EmailTemplateTests
 
     [Theory]
     [MemberData(nameof(AllTypes))]
-    public void Override_ReplacesTheTexts_AndKeepsTheLinkOrCode(EmailType type)
+    public void LinkOrCode_IsBetweenTheTexts(EmailType type)
     {
         var definition = EmailCatalog.Get(type);
 
-        // The email to confirm a registration does not offer the name, which a stranger may have entered.
-        var (first, last) = type == EmailType.Registration ? ("Ada", "Lovelace") : ("{{user.firstName}}", "{{user.lastName}}");
-        var texts = new EmailTexts(
-            $"Custom {first} at {{{{productName}}}}",
-            $"Hi {first} {last} ({{{{user.email}}}})\nsecond line\n\nfrom {{{{issuer}}}}",
-            definition.HasButton ? $"Go, {first}" : null,
-            "Bye");
-
-        var message = EmailRenderer.Render(definition, texts, SampleContent(type), Branding, EmailTemplate.DefaultLanguage);
-
-        Assert.Equal("Custom Ada at Authora", message.Subject);
-        Assert.StartsWith(
-            "Hi Ada Lovelace (ada@example.com)\r\nsecond line\r\n\r\nfrom https://auth.example.com\r\n\r\n",
-            message.TextBody,
-            StringComparison.Ordinal);
-        Assert.EndsWith("\r\n\r\nBye\r\n", message.TextBody, StringComparison.Ordinal);
-        Assert.Contains("<p>Hi Ada Lovelace (ada@example.com)<br>\r\nsecond line</p>", message.HtmlBody, StringComparison.Ordinal);
-        Assert.DoesNotContain(definition.Defaults.Outro, message.TextBody, StringComparison.Ordinal);
+        var message = Render(SampleContent(type));
 
         switch (definition.Action)
         {
             case EmailAction.Link:
-                Assert.Contains(Link.AbsoluteUri, message.TextBody, StringComparison.Ordinal);
-                Assert.Contains(">Go, Ada</a>", message.HtmlBody, StringComparison.Ordinal);
+                Assert.Contains($"\r\n\r\n{Link.AbsoluteUri}\r\n\r\n", message.TextBody, StringComparison.Ordinal);
+                Assert.Contains($">{definition.TextsFor("en").ButtonText}</a>", message.HtmlBody, StringComparison.Ordinal);
                 break;
             case EmailAction.Code:
                 Assert.Contains("\r\n\r\n123456\r\n\r\n", message.TextBody, StringComparison.Ordinal);
@@ -162,7 +140,7 @@ public sealed class EmailTemplateTests
     public void Texts_AreEncodedInHtml_SoTheyCannotAddMarkup()
     {
         var definition = EmailCatalog.Get(EmailType.PasswordReset);
-        var texts = definition.Defaults with
+        var texts = definition.TextsFor("en") with
         {
             Subject = "<i>Reset</i>",
             Intro = "<a href=\"https://evil.example\">click</a> {{user.firstName}}",
@@ -194,18 +172,11 @@ public sealed class EmailTemplateTests
         var now = new DateTime(2026, 11, 20, 14, 5, 0, DateTimeKind.Utc);
         var registration = PendingRegistration.Create(
             Core.Domain.ValueObjects.SecretHash.FromHashedValue("hash"), "ada@example.com", Entered, "https://evil.example", null, now, TimeSpan.FromHours(1));
-        var definition = EmailCatalog.Get(EmailType.Registration);
 
         var message = Render(EmailContents.Registration(registration, Link, TimeSpan.FromHours(1)));
 
         Assert.Null(message.ToName);
         Assert.DoesNotContain("evil", message.Subject + message.TextBody + message.HtmlBody, StringComparison.Ordinal);
-
-        // Nor can a template bring it back.
-        foreach (var placeholder in new[] { "{{user.firstName}}", "{{user.lastName}}" })
-        {
-            Assert.Throws<DomainValidationException>(() => EmailText.EnsurePlaceholdersAreKnown(definition, placeholder, "Intro", "intro"));
-        }
     }
 
     [Fact]
@@ -229,8 +200,8 @@ public sealed class EmailTemplateTests
         var withLogo = new EmailBranding("Northwind", "#0b6e4f", "https://auth.example.com/branding/logo?v=abc", "https://auth.example.com");
         var definition = EmailCatalog.Get(EmailType.PasswordReset);
 
-        var logo = EmailRenderer.Render(definition, definition.Defaults, SampleContent(EmailType.PasswordReset), withLogo, "en");
-        var name = EmailRenderer.Render(definition, definition.Defaults, SampleContent(EmailType.PasswordReset), withLogo with { LogoUrl = null }, "en");
+        var logo = EmailRenderer.Render(definition, definition.TextsFor("en"), SampleContent(EmailType.PasswordReset), withLogo, "en");
+        var name = EmailRenderer.Render(definition, definition.TextsFor("en"), SampleContent(EmailType.PasswordReset), withLogo with { LogoUrl = null }, "en");
 
         Assert.Contains("<img src=\"https://auth.example.com/branding/logo?v=abc\" alt=\"Northwind\"", logo.HtmlBody, StringComparison.Ordinal);
         Assert.Contains("background:#0b6e4f;", logo.HtmlBody, StringComparison.Ordinal);
@@ -238,34 +209,20 @@ public sealed class EmailTemplateTests
         Assert.Contains("font-weight:600;\">Northwind</p>", name.HtmlBody, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("{{user.password}}")]
-    [InlineData("{{ validFor }} and {{resetAt}}")]
-    [InlineData("{{}}")]
-    public void UnknownPlaceholders_AreRejected(string text)
-    {
-        var definition = EmailCatalog.Get(EmailType.PasswordReset);
-
-        var exception = Assert.Throws<DomainValidationException>(() => EmailText.EnsurePlaceholdersAreKnown(definition, text, "Intro", "intro"));
-
-        Assert.Contains("unknown placeholder", exception.Message, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void Placeholders_AllowSpacesInsideTheBraces()
     {
-        var definition = EmailCatalog.Get(EmailType.PasswordReset);
-
-        EmailText.EnsurePlaceholdersAreKnown(definition, "{{ user.firstName }}", "Intro", "intro");
-
         Assert.Equal("Hi Ada", EmailText.FillLine("Hi {{ user.firstName }}", new Dictionary<string, string?> { ["user.firstName"] = "Ada" }));
     }
 
-    private static EmailMessage Render(EmailContent content)
+    /// <summary>
+    ///     Renders an email in a language with the default Branding.
+    /// </summary>
+    internal static EmailMessage Render(EmailContent content, string language = "en")
     {
         var definition = EmailCatalog.Get(content.Type);
 
-        return EmailRenderer.Render(definition, definition.Defaults, content, Branding, EmailTemplate.DefaultLanguage);
+        return EmailRenderer.Render(definition, definition.TextsFor(language), content, Branding, language);
     }
 
     private static EmailContent Content(string template, User user, TimeSpan validFor) => template switch

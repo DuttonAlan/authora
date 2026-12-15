@@ -45,7 +45,6 @@ public sealed class PrivilegeGuard(
         [PermissionNames.Clients.ManageFirstParty] = "a first-party Client gets the codes of any signed-in User without consent",
         [PermissionNames.SignInPolicy.Update] = "the sign-in policy decides how every User signs in",
         [PermissionNames.Registration.Update] = "turning on registration lets anyone create an account",
-        [PermissionNames.EmailTemplates.Update] = "the email templates are the texts of every security email, also those to administrators",
         [PermissionNames.UserAttributes.Manage] = "the definitions decide which claims Users can give themselves"
     };
 

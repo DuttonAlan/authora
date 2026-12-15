@@ -116,7 +116,7 @@ The sign-in, consent, sign-out and account pages are shown in the first offered 
 3. The browser's `Accept-Language`.
 4. `Authora:Localization:DefaultLanguage` (see [Configuration](configuration.md#languages)).
 
-`<html lang>`, dates and the response header `Content-Language` follow the language. Emails are written in the recipient's chosen language, not in the one of the page that caused them; see [Customize the emails](../how-to/customize-the-emails.md#languages). Error descriptions that are also sent to the Client, e.g. of an invalid authorization request, stay English. `ui_locales` travels through the browser like every request parameter, and only chooses the language.
+`<html lang>`, dates and the response header `Content-Language` follow the language. Emails are written in the recipient's chosen language, not in the one of the page that caused them; see [Languages](configuration.md#languages). Error descriptions that are also sent to the Client, e.g. of an invalid authorization request, stay English. `ui_locales` travels through the browser like every request parameter, and only chooses the language.
 
 ## Authentication levels
 

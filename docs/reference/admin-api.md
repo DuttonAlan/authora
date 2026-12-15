@@ -209,20 +209,6 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 Self-registered Users who wait for approval have the state `PendingApproval`; list them with `GET /api/users?state=PendingApproval`, approve them with `POST /api/users/{id}/approve`, or delete them to reject the registration.
 
-## Email templates
-
-The texts of the emails Authora sends, see [Customize the emails](../how-to/customize-the-emails.md). `{type}` is one of `password-reset`, `invitation`, `invitation-without-password`, `email-verification`, `password-changed`, `password-was-reset`, `email-changed`, `sign-in-code`, `registration`, `already-registered`, `account-approved` and `account-deleted`; another is `404`. The texts are stored per language: every endpoint takes the query parameter `language`, one of the offered languages (`Authora:Localization:Languages`, see [Configuration](configuration.md#languages)), e.g. `?language=de`; without it, the default language. Another language is `400`.
-
-| Endpoint | Permission | Description |
-|---|---|---|
-| `GET /api/email-templates` | `email-templates.read` | Every email: `type`, `name`, `description`, `customized` (an administrator changed one of its texts in the language) and `modifiedAt`, and `customizedLanguages`, the languages whose texts were changed, e.g. `["en", "de"]`. |
-| `GET /api/email-templates/{type}` | `email-templates.read` | `texts` (`subject`, `intro`, `buttonText`, `outro`: the texts that apply), `defaults` (the built-in texts of the language), `customized`, `language`, `languages` (the offered ones), `defaultLanguage`, `action` (what Authora inserts between `intro` and `outro`: `Link`, a button and the plain link; `Code`; or `None`), `placeholders` (`name`, `description`, `optional`, `example`), `preview` (`productName`, `accentColor`, `logoUrl`, and the sample `link` or `code`) and `modifiedAt`. `buttonText` is `null` for an email without a link. |
-| `PUT /api/email-templates/{type}` | `email-templates.update` | Replace the four texts; one that is `null` or empty keeps the built-in text. Returns the email like `GET`. `400` for an unknown placeholder, a text that is too long (subject 200, button 60, intro and outro 2000 characters), a line break in the subject or button, or a `buttonText` for an email without a link. |
-| `DELETE /api/email-templates/{type}` | `email-templates.update` | Reset the texts of the language to the built-in ones. `204`, also if the email used them already. |
-| `POST /api/email-templates/{type}/test` | `email-templates.update` | Send the email with sample values to the caller's own address; the subject starts with `[Test]`, the link opens the sign-in page and the code is `123456`. Without a body it has the texts a recipient with the language gets, including the fallback to the changed texts of the default language; with a body like `PUT`, those texts, checked like for saving but not saved. `204` once the mail server accepted it; `400` for invalid texts; `409` if email delivery is not configured or the Access Token belongs to no User; `502` if the mail server could not be reached or rejected the email. |
-
-An email is written in the language of its recipient. It uses the changed texts of that language; without them, the changed texts of the default language, in that language; without those, the built-in texts of the recipient's language. The texts are plain text: in the HTML version of an email, texts and values alike are HTML encoded. Changes are recorded as `email-template.updated` and `email-template.reset`, see [Audit events](audit-events.md#event-types).
-
 ## Signing keys
 
 The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
@@ -260,7 +246,6 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Branding | `branding.read`, `branding.update` |
 | Sign-in policy | `sign-in-policy.read`, `sign-in-policy.update` |
 | Registration | `registration.read`, `registration.update` |
-| Email templates | `email-templates.read`, `email-templates.update` |
 | Signing keys | `signing-keys.read`, `signing-keys.rotate` |
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify`, `audit.export` |
@@ -273,8 +258,6 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 
 **`registration.update` decides who can get an account.** Turning on registration lets anyone with an email address create one, so only an administrator can grant it or assign a Role that has it.
 
-**`email-templates.update` writes the security emails.** Its holder controls the text of every email, e.g. a password reset sent to an administrator, and can add an address to it, so only an administrator can grant it or assign a Role that has it.
-
 **`user-attributes.manage` decides which claims Users can give themselves.** Its holder can let Users edit an attribute that applications trust, so only an administrator can grant it or assign a Role that has it.
 
 ## Nobody grants more than they hold
@@ -283,8 +266,8 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update`, `email-templates.update` and `user-attributes.manage`. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update` and `user-attributes.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `sign-in-policy.update`, `registration.update` and `user-attributes.manage`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |

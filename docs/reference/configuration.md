@@ -156,12 +156,12 @@ The certificate of the SMTP server is always validated; there is no setting to t
 
 ## Languages
 
-The sign-in, consent, sign-out and account pages and the emails are shown in English or German. A page takes the first offered language of: the `ui_locales` of the authorization or logout request, the language the signed-in User chose at `/account`, the browser's `Accept-Language`, and `DefaultLanguage`. An email takes the recipient's chosen language, for a registration the language of the registration page, otherwise `DefaultLanguage` (see [Customize the emails](../how-to/customize-the-emails.md#languages)). The admin interface and the APIs stay English.
+The sign-in, consent, sign-out and account pages and the emails are shown in English or German. A page takes the first offered language of: the `ui_locales` of the authorization or logout request, the language the signed-in User chose at `/account`, the browser's `Accept-Language`, and `DefaultLanguage`. An email takes the recipient's chosen language, for a registration the language of the registration page, otherwise `DefaultLanguage`. The admin interface and the APIs stay English.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Localization:Languages` | empty: `en`, `de` | `en`, `de`, each once | The offered languages, published as `ui_locales_supported`. A language Authora has no translation for is refused at startup. |
-| `Authora:Localization:DefaultLanguage` | `en` | one of the offered languages | The language when nothing asks for an offered one. Changed email texts of this language are also used for emails in a language whose texts were not changed. |
+| `Authora:Localization:DefaultLanguage` | `en` | one of the offered languages | The language when nothing asks for an offered one. |
 
 ## Invitations
 

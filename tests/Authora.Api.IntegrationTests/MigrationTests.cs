@@ -36,7 +36,7 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
     private const string InstalledMigration = "AddBrandingBackgroundPattern";
 
     // The last migration of version 0.7.0.
-    private const string LastMigrationWithWebhooks = "RemoveBrandingDesignAndPattern";
+    private const string LastMigrationOfVersion07 = "RemoveBrandingDesignAndPattern";
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -95,15 +95,65 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
     public async Task RemovedWebhooks_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
     {
         await using var context = await CreateDatabaseAsync("authora_webhooks");
-        await context.GetService<IMigrator>().MigrateAsync(LastMigrationWithWebhooks, Cancellation);
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
         await AddWebhookAsync(context);
+        await AddRoleAsync(context, "audit.read", "webhooks.read", "webhooks.manage");
 
         var webhookId = Guid.NewGuid().ToString();
         var occurredAt = DateTime.UtcNow.AddMinutes(-5);
 
-        context.AddRange(
+        await AssertRemovedFeatureAsync(
+            context,
+            "webhook",
+            "webhooks.",
+            "webhook%",
             AuditEvent.Create("webhook.created", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "webhook", webhookId, "Name 'SIEM'"),
             AuditEvent.Create("webhook.disabled", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "webhook", webhookId, "TooManyFailures"));
+    }
+
+    [Fact]
+    public async Task RemovedEmailTemplates_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
+    {
+        await using var context = await CreateDatabaseAsync("authora_email_templates");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO identity.email_templates ("Id", "Type", "Language", "Subject", "CreatedAt")
+            VALUES (gen_random_uuid(), 'PasswordReset', 'en', 'Custom subject', now());
+            """,
+            Cancellation);
+        await AddRoleAsync(context, "audit.read", "email-templates.read", "email-templates.update");
+
+        var occurredAt = DateTime.UtcNow.AddMinutes(-5);
+
+        await AssertRemovedFeatureAsync(
+            context,
+            "email-template",
+            "email-templates.",
+            "email_templates",
+            AuditEvent.Create("email-template.updated", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "email-template", "password-reset", "Language en, subject 'Custom subject', button built-in, intro built-in, outro built-in"),
+            AuditEvent.Create("email-template.reset", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "email-template", "password-reset", "Language en"));
+    }
+
+    /// <summary>
+    ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables and
+    ///     Permissions are gone, while the events can still be searched, exported and verified.
+    /// </summary>
+    /// <param name="context">The database with the older schema.</param>
+    /// <param name="area">The Area of the events, which is also their target type.</param>
+    /// <param name="permissionPrefix">The start of the names of the removed Permissions.</param>
+    /// <param name="tablePattern">The removed tables, as a pattern for <c>LIKE</c>.</param>
+    /// <param name="first">The earlier event.</param>
+    /// <param name="second">The later event, with the same target.</param>
+    private async Task AssertRemovedFeatureAsync(
+        AuthoraContext context,
+        string area,
+        string permissionPrefix,
+        string tablePattern,
+        AuditEvent first,
+        AuditEvent second)
+    {
+        context.AddRange(first, second);
         await context.SaveChangesAsync(Cancellation);
 
         var sealer = new AuditChainSealer(context, Options.Create(new AuditChainOptions()), TimeProvider.System, NullLogger<AuditChainSealer>.Instance);
@@ -119,27 +169,28 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         await using var scope = upgraded.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
 
-        Assert.False(await context.Permissions.AnyAsync(permission => permission.Name.StartsWith("webhooks."), Cancellation));
+        Assert.False(await context.Permissions.AnyAsync(permission => permission.Name.StartsWith(permissionPrefix), Cancellation));
 
         // The Role keeps its other Permissions.
         var role = await context.Roles.AsNoTracking().Include(role => role.Permissions).SingleAsync(role => role.Name == "operations", Cancellation);
         Assert.Equal("audit.read", Assert.Single(role.Permissions).Name);
 
         Assert.Equal(0, await context.Database
-            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_name LIKE 'webhook%'")
+            .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_name LIKE {tablePattern}")
             .SingleAsync(Cancellation));
 
         var byArea = await services.GetRequiredService<SearchAuditEventsService>()
-            .ExecuteAsync(new AuditEventFilter(Type: "webhook"), new PageRequest(1, 50), Cancellation);
-        Assert.Equal(["webhook.disabled", "webhook.created"], byArea.Items.Select(auditEvent => auditEvent.Type));
+            .ExecuteAsync(new AuditEventFilter(Type: area), new PageRequest(1, 50), Cancellation);
+        Assert.Equal([second.Type, first.Type], byArea.Items.Select(auditEvent => auditEvent.Type));
+        Assert.Equal([second.Details, first.Details], byArea.Items.Select(auditEvent => auditEvent.Details));
 
         var byTarget = await services.GetRequiredService<SearchAuditEventsService>()
-            .ExecuteAsync(new AuditEventFilter(TargetType: "webhook", TargetId: webhookId), new PageRequest(1, 50), Cancellation);
+            .ExecuteAsync(new AuditEventFilter(TargetType: area, TargetId: first.TargetId), new PageRequest(1, 50), Cancellation);
         Assert.Equal(2, byTarget.Total);
 
         using var output = new MemoryStream();
         var export = await services.GetRequiredService<AuditExportService>().ExecuteAsync(
-            new AuditExportRequest(occurredAt.AddHours(-1), occurredAt.AddHours(1), "webhook"), output, Cancellation);
+            new AuditExportRequest(first.OccurredAt.AddHours(-1), first.OccurredAt.AddHours(1), area), output, Cancellation);
         Assert.Equal(2, export.Count);
         Assert.Contains(head.Hash, Encoding.UTF8.GetString(output.ToArray()), StringComparison.Ordinal);
 
@@ -148,7 +199,7 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         Assert.True(verification.CheckpointMatches);
     }
 
-    // With SQL, because the entities no longer exist. The Permissions are granted to a Role of the installation.
+    // With SQL, because the entities no longer exist.
     private static async Task AddWebhookAsync(AuthoraContext context)
     {
         await context.Database.ExecuteSqlRawAsync(
@@ -163,10 +214,14 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             VALUES (gen_random_uuid(), 'user.created', 0, now());
             """,
             Cancellation);
+    }
 
+    // A Role of the installation with the Permissions.
+    private static async Task AddRoleAsync(AuthoraContext context, params string[] permissions)
+    {
         var role = Role.Create("operations", "Operations", null);
 
-        foreach (var name in new[] { "audit.read", "webhooks.read", "webhooks.manage" })
+        foreach (var name in permissions)
         {
             role.GrantPermission(new Permission { Name = name });
         }

@@ -5,48 +5,14 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-using Authora.Core.Domain.Exceptions;
-
 namespace Authora.Core.Application.Email;
 
 /// <summary>
-///     Checks and fills the placeholders in the texts of an email. A placeholder is written as <c>{{name}}</c>, with
+///     Fills the placeholders in the texts of an email. A placeholder is written as <c>{{name}}</c>, with
 ///     optional spaces inside the braces.
 /// </summary>
 public static partial class EmailText
 {
-    /// <summary>
-    ///     Ensures that a text only contains placeholders the email offers.
-    /// </summary>
-    /// <param name="definition">The email.</param>
-    /// <param name="text">The text, or null.</param>
-    /// <param name="label">The name of the text in the message, e.g. <c>Intro</c>.</param>
-    /// <param name="paramName">The name of the parameter in the message.</param>
-    /// <exception cref="DomainValidationException">Thrown when the text contains an unknown placeholder.</exception>
-    public static void EnsurePlaceholdersAreKnown(EmailDefinition definition, string? text, string label, string paramName)
-    {
-        ArgumentNullException.ThrowIfNull(definition);
-
-        if (text is null)
-        {
-            return;
-        }
-
-        foreach (Match match in PlaceholderPattern().Matches(text))
-        {
-            var name = match.Groups["name"].Value.Trim();
-
-            if (!definition.Offers(name))
-            {
-                var allowed = string.Join(", ", definition.Placeholders.Select(placeholder => $"{{{{{placeholder.Name}}}}}"));
-
-                throw new DomainValidationException(
-                    $"{label} contains the unknown placeholder {match.Value}. The email '{definition.Slug}' offers {allowed}.",
-                    paramName);
-            }
-        }
-    }
-
     /// <summary>
     ///     Fills the placeholders of a single line, e.g. the subject. An empty optional placeholder becomes empty text.
     /// </summary>
@@ -113,7 +79,7 @@ public static partial class EmailText
         }
     }
 
-    // An unknown placeholder, e.g. in a template saved before a placeholder was removed, stays as typed.
+    // An unknown placeholder stays as typed, so the tests notice a mistake in the texts.
     private static string? Value(Match match, IReadOnlyDictionary<string, string?> values)
         => values.TryGetValue(match.Groups["name"].Value.Trim(), out var value) ? value : match.Value;
 
