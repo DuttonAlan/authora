@@ -35,8 +35,8 @@ public sealed class BrandingController(
     ///     Gets the appearance of the sign-in and account pages.
     /// </summary>
     /// <remarks>
-    ///     Until an administrator changes it, the defaults apply: "Authora", indigo, cool greys, rounded corners and
-    ///     following the system's light or dark appearance.
+    ///     Until an administrator changes it, the defaults apply: "Authora", indigo and following the system's
+    ///     light or dark appearance.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the Branding.</returns>
@@ -52,7 +52,7 @@ public sealed class BrandingController(
     }
 
     /// <summary>
-    ///     Changes the product name, the colors, the corners, the color scheme and the footer links.
+    ///     Changes the product name, the accent color, the color scheme and the footer links.
     /// </summary>
     /// <remarks>
     ///     White text on the accent color must reach a contrast of 4.5:1 (WCAG 2, AA). A lighter color is rejected,

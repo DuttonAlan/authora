@@ -75,16 +75,6 @@ public sealed class Branding
     public string AccentColor { get; private set; } = DefaultAccentColor;
 
     /// <summary>
-    ///     The greys of the pages.
-    /// </summary>
-    public NeutralTone NeutralTone { get; private set; } = NeutralTone.Cool;
-
-    /// <summary>
-    ///     How round the corners are.
-    /// </summary>
-    public CornerStyle CornerStyle { get; private set; } = CornerStyle.Rounded;
-
-    /// <summary>
     ///     Whether the pages are light, dark or follow the system.
     /// </summary>
     public ColorScheme ColorScheme { get; private set; } = ColorScheme.System;
@@ -131,7 +121,7 @@ public sealed class Branding
     public DateTime? ModifiedAt { get; set; }
 
     /// <summary>
-    ///     Creates the Branding with the defaults: "Authora", indigo, cool greys, rounded corners, following the system.
+    ///     Creates the Branding with the defaults: "Authora", indigo, following the system.
     /// </summary>
     /// <returns>The default Branding.</returns>
     public static Branding CreateDefault()
@@ -187,21 +177,17 @@ public sealed class Branding
     }
 
     /// <summary>
-    ///     Sets the greys, the corners and whether the pages are light or dark.
+    ///     Sets whether the pages are light or dark.
     /// </summary>
-    /// <param name="neutralTone">The greys.</param>
-    /// <param name="cornerStyle">The corners.</param>
     /// <param name="colorScheme">Light, dark or following the system.</param>
-    /// <exception cref="DomainValidationException">Thrown when a value is not defined.</exception>
-    public void SetStyle(NeutralTone neutralTone, CornerStyle cornerStyle, ColorScheme colorScheme)
+    /// <exception cref="DomainValidationException">Thrown when the value is not defined.</exception>
+    public void SetColorScheme(ColorScheme colorScheme)
     {
-        if (!Enum.IsDefined(neutralTone) || !Enum.IsDefined(cornerStyle) || !Enum.IsDefined(colorScheme))
+        if (!Enum.IsDefined(colorScheme))
         {
-            throw new DomainValidationException("Neutral tone, corner style or color scheme is not supported.");
+            throw new DomainValidationException("Color scheme is not supported.", nameof(colorScheme));
         }
 
-        NeutralTone = neutralTone;
-        CornerStyle = cornerStyle;
         ColorScheme = colorScheme;
     }
 

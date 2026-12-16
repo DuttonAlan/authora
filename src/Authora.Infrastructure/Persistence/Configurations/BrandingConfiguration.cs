@@ -34,12 +34,6 @@ public sealed class BrandingConfiguration : IEntityTypeConfiguration<Branding>
             .IsRequired()
             .HasMaxLength(7);
 
-        builder.Property(x => x.NeutralTone)
-            .IsRequired();
-
-        builder.Property(x => x.CornerStyle)
-            .IsRequired();
-
         builder.Property(x => x.ColorScheme)
             .IsRequired();
 

@@ -19,8 +19,6 @@ namespace Authora.Core.Application.Appearance.Update;
 ///     The accent color as #rrggbb. White text on it must reach a contrast of 4.5:1; a lighter color is rejected with a
 ///     readable suggestion.
 /// </param>
-/// <param name="NeutralTone" example="Cool">The greys of the pages: Warm, Neutral or Cool.</param>
-/// <param name="CornerStyle" example="Rounded">How round the corners are: Sharp, Rounded or Round.</param>
 /// <param name="ColorScheme" example="System">Whether the pages are light, dark or follow the system: System, Light or Dark.</param>
 /// <param name="PrivacyUrl" example="https://example.com/privacy">The privacy policy linked at the bottom of every page: an absolute HTTPS link, or null for none.</param>
 /// <param name="TermsUrl" example="https://example.com/terms">The terms of use linked at the bottom of every page: an absolute HTTPS link, or null for none.</param>
@@ -29,8 +27,6 @@ namespace Authora.Core.Application.Appearance.Update;
 public sealed record UpdateBrandingRequest(
     [Required, StringLength(Branding.ProductNameMaxLength, MinimumLength = 1)] string ProductName,
     [Required, RegularExpression("^#[0-9a-fA-F]{6}$")] string AccentColor,
-    NeutralTone NeutralTone,
-    CornerStyle CornerStyle,
     ColorScheme ColorScheme,
     [StringLength(WebLink.MaxLength)] string? PrivacyUrl = null,
     [StringLength(WebLink.MaxLength)] string? TermsUrl = null,

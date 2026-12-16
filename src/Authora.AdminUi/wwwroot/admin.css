@@ -6,7 +6,7 @@
 
 /*
  * Tokens, shared in look with the sign-in and account pages (Authora.Api/wwwroot/css/site.css): the same cool greys,
- * corners and faint card shadow, so both read as one product. /branding.css sets the accent and the greys of both.
+ * corners and faint card shadow, so both read as one product. /branding.css sets the accent of both.
  * Quiet neutrals and hairlines carry the layout, so the few colors stand out. One accent (Authora's indigo,
  * from the logo and the website, or the one from Appearance page) marks what you can act on and where you
  * are; teal, red and amber only ever mean a state: succeeded or active, failed or removed, needs a look. The charts
@@ -17,8 +17,7 @@
  * fonts, so the type is the system's: SF on Apple devices, Segoe UI on Windows.
  */
 :root {
-    /* The greys are those of the sign-in and account pages (site.css, the Cool tone of the Branding); /branding.css
-       replaces them, like the accent, with the tone chosen on the Appearance page. */
+    /* The greys are those of the sign-in and account pages (site.css). */
     --bg: #f5f7fa;
     --sidebar: var(--bg);
     --surface: #ffffff;
@@ -84,7 +83,7 @@
     }
 }
 
-/* The values of site.css; /branding.css repeats the first three for its tone. */
+/* The values of site.css. */
 @media (prefers-contrast: more) {
     :root {
         --text-2: #3d4350;
@@ -2680,8 +2679,8 @@ button.accent-swatch[aria-pressed="true"] {
 }
 
 /*
- * Choices as tiles (js/views/appearance.js), each with a small picture: light or dark, the greys
- * and the corners. The pictures keep their own light colors; only the accent is the current one.
+ * Choices as tiles (js/views/appearance.js), each with a small picture. The pictures keep
+ * their own colors; only the accent is the current one.
  * The chosen tile is framed in the accent with a check mark.
  */
 .tile-options {
@@ -2788,12 +2787,6 @@ button.accent-swatch[aria-pressed="true"] {
     background: var(--text-3);
 }
 
-.tile-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 16px;
-}
-
 /* The pictures of the small choices. They use fixed light colors, see above. */
 :where(.tile-visual) span {
     display: block;
@@ -2840,65 +2833,6 @@ button.accent-swatch[aria-pressed="true"] {
     background: color-mix(in srgb, var(--accent) 55%, #ffffff);
 }
 
-/* Greys: the background of the tone with a card and its lines (set from js/views/appearance.js). */
-.tone-thumb {
-    display: grid;
-    place-items: center;
-    height: 44px;
-    background: var(--t-background);
-}
-
-.tone-thumb-card {
-    display: grid;
-    gap: 4px;
-    width: 60%;
-    padding: 5px 6px;
-    border: 1px solid var(--t-border-strong);
-    border-radius: 3px;
-    background: var(--t-surface);
-}
-
-.tone-thumb-card span {
-    height: 3px;
-    border-radius: 2px;
-    background: var(--t-text);
-}
-
-.tone-thumb-card span + span {
-    width: 60%;
-    background: var(--t-muted);
-}
-
-/* Corners: one corner of a box, drawn large. */
-.corner-thumb {
-    position: relative;
-    height: 44px;
-    background: #f5f7fa;
-}
-
-.corner-thumb::before {
-    content: "";
-    position: absolute;
-    top: 12px;
-    left: 18px;
-    width: 64px;
-    height: 48px;
-    border: 2px solid var(--accent);
-    background: #ffffff;
-}
-
-.corner-sharp::before {
-    border-radius: 2px 0 0;
-}
-
-.corner-rounded::before {
-    border-radius: 9px 0 0;
-}
-
-.corner-round::before {
-    border-radius: 18px 0 0;
-}
-
 .logo-current {
     display: flex;
     align-items: center;
@@ -2917,6 +2851,7 @@ button.accent-swatch[aria-pressed="true"] {
 .brand-preview-frame {
     --p-background: #f5f7fa;
     --p-surface: #ffffff;
+    --p-surface-2: #eef1f5;
     --p-text: #171b22;
     --p-muted: #5a6270;
     --p-border: #dfe3ea;
@@ -2983,7 +2918,7 @@ button.accent-swatch[aria-pressed="true"] {
     gap: 10px;
     padding: 10px 12px;
     border-radius: calc(var(--p-radius) * 1.25);
-    background: var(--p-surface2, var(--p-surface));
+    background: var(--p-surface-2);
     font-size: 13px;
 }
 

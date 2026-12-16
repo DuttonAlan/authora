@@ -322,9 +322,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("ColorScheme")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CornerStyle")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -337,9 +334,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("NeutralTone")
-                        .HasColumnType("integer");
 
                     b.Property<string>("PrivacyUrl")
                         .HasMaxLength(2048)

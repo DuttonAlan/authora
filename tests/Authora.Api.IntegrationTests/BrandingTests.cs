@@ -36,8 +36,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Acme Login",
             accentColor = "#1D4ED8",
-            neutralTone = "Cool",
-            cornerStyle = "Sharp",
             colorScheme = "Dark"
         }, PermissionNames.Branding.Update);
 
@@ -47,7 +45,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("Acme Login", branding.GetProperty("productName").GetString());
         Assert.Equal("#1d4ed8", branding.GetProperty("accentColor").GetString());
-        Assert.Equal("Cool", branding.GetProperty("neutralTone").GetString());
         Assert.Equal("Dark", branding.GetProperty("colorScheme").GetString());
 
         // The pages name the product and load the stylesheet of this version, which uses the new colors.
@@ -59,13 +56,11 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
         Assert.Contains("--accent: #1d4ed8;", css, StringComparison.Ordinal);
         Assert.Contains("color-scheme: dark;", css, StringComparison.Ordinal);
-        Assert.Contains("--radius: 2px;", css, StringComparison.Ordinal);
+        Assert.Contains("--background: #0f1217;", css, StringComparison.Ordinal);
 
-        // The admin interface gets the greys of the tone too, under its own names, light and dark as the system is.
-        Assert.Contains("--bg: #f5f7fa;", css, StringComparison.Ordinal);
-        Assert.Contains("--bg: #0f1217;", css, StringComparison.Ordinal);
-        Assert.Contains("--text-2: #5a6270;", css, StringComparison.Ordinal);
-        Assert.Contains("--line: #b9bfc9;", css, StringComparison.Ordinal);
+        // The admin interface gets the accent, light and dark as the system is, and keeps its own greys.
+        Assert.Contains(":root {", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--bg:", css, StringComparison.Ordinal);
 
         var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
         Assert.Equal(AuditTargetTypes.Branding, audit.TargetType);
@@ -75,7 +70,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     [Fact]
     public async Task FooterLinks_AreShownOnThePages()
     {
-        // Clients of version 0.7 may still send the layout, which is ignored.
+        // Clients of version 0.7 may still send the greys, the corners and the layout, which are ignored.
         using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
         {
             productName = "Acme Login",
@@ -154,8 +149,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Authora",
             accentColor = "#3451b2",
-            neutralTone = "Cool",
-            cornerStyle = "Rounded",
             colorScheme = "System",
             privacyUrl
         }, PermissionNames.Branding.Update);
@@ -170,8 +163,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Authora",
             accentColor = "#c5e1a5",
-            neutralTone = "Warm",
-            cornerStyle = "Rounded",
             colorScheme = "System"
         }, PermissionNames.Branding.Update);
 
@@ -186,8 +177,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Not allowed",
             accentColor = "#000000",
-            neutralTone = "Warm",
-            cornerStyle = "Rounded",
             colorScheme = "System"
         }, PermissionNames.Branding.Read);
 
@@ -254,8 +243,6 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName,
             accentColor = "#3451b2",
-            neutralTone = "Cool",
-            cornerStyle = "Rounded",
             colorScheme = "System",
             showSignInTarget
         }, PermissionNames.Branding.Update);

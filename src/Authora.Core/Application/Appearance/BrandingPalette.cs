@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.ValueObjects;
 
 namespace Authora.Core.Application.Appearance;
@@ -47,7 +46,7 @@ public sealed record ThemeColors(
     RgbColor WarnSoft);
 
 /// <summary>
-///     The light and the dark colors derived from the accent color and the neutral tone of a Branding.
+///     The light and the dark colors derived from the accent color of a Branding.
 /// </summary>
 /// <param name="Light">The colors of the light appearance.</param>
 /// <param name="Dark">The colors of the dark appearance.</param>
@@ -58,16 +57,22 @@ public sealed record BrandingPalette(ThemeColors Light, ThemeColors Dark)
     /// </summary>
     public const double DarkAccentContrast = 7;
 
+    // The greys have a touch of blue. site.css and admin.css have the same values as defaults.
+    private static readonly NeutralSet LightNeutrals =
+        new(Hex(0xf5f7fa), Hex(0xffffff), Hex(0xeef1f5), Hex(0x171b22), Hex(0x5a6270), Hex(0xdfe3ea), Hex(0xc9cfd9));
+
+    private static readonly NeutralSet DarkNeutrals =
+        new(Hex(0x0f1217), Hex(0x171b22), Hex(0x1d222a), Hex(0xe6e9ef), Hex(0xa3abb8), Hex(0x29303b), Hex(0x39414e));
+
     /// <summary>
     ///     Derives the colors. The accent is used as it is in the light appearance, which the Branding guarantees to
     ///     contrast with white; for the dark appearance it is lightened until it contrasts with the dark background.
     /// </summary>
     /// <param name="accent">The accent color.</param>
-    /// <param name="tone">The neutral tone.</param>
     /// <returns>The palette.</returns>
-    public static BrandingPalette Create(RgbColor accent, NeutralTone tone)
+    public static BrandingPalette Create(RgbColor accent)
     {
-        var (light, dark) = Neutrals(tone);
+        var (light, dark) = (LightNeutrals, DarkNeutrals);
 
         var lightColors = new ThemeColors(
             light.Background,
@@ -125,22 +130,6 @@ public sealed record BrandingPalette(ThemeColors Light, ThemeColors Dark)
         }
 
         return RgbColor.White;
-    }
-
-    private static (NeutralSet Light, NeutralSet Dark) Neutrals(NeutralTone tone)
-    {
-        return tone switch
-        {
-            NeutralTone.Neutral => (
-                new NeutralSet(Hex(0xf7f7f7), Hex(0xffffff), Hex(0xf1f1f1), Hex(0x1b1b1b), Hex(0x5f5f5f), Hex(0xe3e3e3), Hex(0xcfcfcf)),
-                new NeutralSet(Hex(0x111111), Hex(0x1a1a1a), Hex(0x212121), Hex(0xe8e8e8), Hex(0xa8a8a8), Hex(0x2d2d2d), Hex(0x3e3e3e))),
-            NeutralTone.Cool => (
-                new NeutralSet(Hex(0xf5f7fa), Hex(0xffffff), Hex(0xeef1f5), Hex(0x171b22), Hex(0x5a6270), Hex(0xdfe3ea), Hex(0xc9cfd9)),
-                new NeutralSet(Hex(0x0f1217), Hex(0x171b22), Hex(0x1d222a), Hex(0xe6e9ef), Hex(0xa3abb8), Hex(0x29303b), Hex(0x39414e))),
-            _ => (
-                new NeutralSet(Hex(0xf7f7f4), Hex(0xffffff), Hex(0xf2f2ed), Hex(0x1c1d18), Hex(0x5e5f56), Hex(0xe2e2da), Hex(0xcfcfc5)),
-                new NeutralSet(Hex(0x11120f), Hex(0x1a1b17), Hex(0x20211c), Hex(0xe9e9e3), Hex(0xa9aa9e), Hex(0x2d2e28), Hex(0x3e3f37)))
-        };
     }
 
     private static RgbColor Hex(int rgb)

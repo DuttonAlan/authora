@@ -15,7 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Remove `requireApproval` from scripts that call `PUT /api/registration-policy`. It is ignored, so a script that turns registration on now opens it without approval.
 - **Stop all instances before you apply the migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
 - The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read`, `email-templates.update`, `user-attributes.read` and `user-attributes.manage` are removed from all Roles. Other Permissions of these Roles stay.
-- **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, colors, corners and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
+- **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, accent color and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
+- **The migration `RemoveBrandingToneAndCorners` deletes the chosen greys and corners of the sign-in pages.** They always have cool greys and slightly rounded corners, the previous defaults.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 - **Remove `Authora:Oidc:AdditionalKeyPaths`; it no longer has an effect.** The keys in these files are no longer published, so tokens signed with them are rejected. From version 0.6 or earlier, upgrade to 0.7.0 first, and go on once the tokens of the old key file have expired. A leftover `Authora:Oidc:SigningKeyPath` is now ignored instead of stopping the start.
 
@@ -42,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Approval of self-registered Users by an administrator. Registration is on or off, still confirmed by email. The API no longer has `POST /api/users/{id}/approve`, the User state `PendingApproval` and `requireApproval` in the registration policy; the email about the approval (the `purpose` `account_approved` of the metric `authora.email.sent`) and the log events 29007 and 29008 are gone too. Audit events `user.approved` of earlier versions can still be searched, exported and verified.
 - The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`. Audit events `branding.background-changed` and `branding.background-removed` of earlier versions can still be searched, exported and verified.
 - Publishing signing keys from files, with the setting `Authora:Oidc:AdditionalKeyPaths` and the log event 25016. Authora generates and rotates all its keys itself. `GET /api/signing-keys` no longer returns `source` and the state `Published`.
+- The choice of greys and corners on the page **Appearance**. The API no longer returns `neutralTone` and `cornerStyle` at `GET /api/branding`, and ignores them at `PUT /api/branding`.
 
 ## [0.7.0] - 2026-12-15
 

@@ -563,7 +563,7 @@ public static class AuditEventTypes
     /// </summary>
     public static class Branding
     {
-        /// <summary>The product name, the colors, the corners, the color scheme or the footer links were changed.</summary>
+        /// <summary>The product name, the accent color, the color scheme or the footer links were changed.</summary>
         public const string Updated = "branding.updated";
 
         /// <summary>A logo was uploaded; the Details name its type and size.</summary>
