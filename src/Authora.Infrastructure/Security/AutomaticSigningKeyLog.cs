@@ -26,7 +26,4 @@ internal static partial class AutomaticSigningKeyLog
 
     [LoggerMessage(EventId = 25015, Level = LogLevel.Debug, Message = "The maintenance of the signing keys was skipped, because another instance holds the lock of the key set.")]
     public static partial void SigningKeyMaintenanceSkipped(this ILogger logger);
-
-    [LoggerMessage(EventId = 25016, Level = LogLevel.Error, Message = "The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded. The previously loaded files stay published.")]
-    public static partial void AdditionalKeyFilesLoadFailed(this ILogger logger, Exception exception);
 }

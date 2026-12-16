@@ -29,7 +29,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
 | 23001 – 23003 | Branding: changed appearance and logo, see below |
-| 25001 – 25006, 25011 – 25016 | Signing keys, see below |
+| 25001 – 25006, 25011 – 25015 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
 | 29001 – 29009 | Self-registration: the policy, registrations and their emails, and new accounts, see below |
@@ -275,7 +275,7 @@ See [Run several instances](../how-to/run-several-instances.md).
 
 ## Signing keys
 
-See [Rotate signing keys](../how-to/rotate-signing-keys.md). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25016) by every instance.
+See [Rotate signing keys](../how-to/rotate-signing-keys.md). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25015) by every instance.
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
@@ -290,7 +290,6 @@ See [Rotate signing keys](../how-to/rotate-signing-keys.md). The changes (25001 
 | 25013 | Error | The signing keys could not be loaded from the database | E.g. the database is unavailable; the previous keys stay in use, health check `signing-keys` is `Degraded`. |
 | 25014 | Error | The maintenance of the signing keys failed | Retried with the next run; health check `signing-keys` is `Degraded`. |
 | 25015 | Debug | The maintenance of the signing keys was skipped, because another instance holds the lock | Expected with several instances. |
-| 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published; health check `signing-keys` is `Degraded` until a load of the files succeeds. |
 
 ## Metrics and traces
 

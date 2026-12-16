@@ -10,7 +10,7 @@ using Microsoft.Extensions.Configuration;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that the settings of the signing keys are validated at startup. Needs no database.
+///     Checks that the settings of the signing keys and the lifetime of ID Tokens are validated at startup. Needs no database.
 /// </summary>
 public sealed class AutomaticKeysOptionsTests
 {
@@ -24,16 +24,31 @@ public sealed class AutomaticKeysOptionsTests
         Assert.True(result.Succeeded, result.FailureMessage);
     }
 
-    [Fact]
-    public void SigningKeyPathOfEarlierVersions_IsRejectedWithTheWayToKeepTheKeyPublished()
+    [Theory]
+    [InlineData("00:00:00")]
+    [InlineData("-00:01:00")]
+    [InlineData("01:00:01")]
+    public void IdTokenLifetimeOutOfLimits_IsRejected(string lifetime)
     {
-        var withSigningKey = _validator.Validate(null, new OidcOptions { SigningKeyPath = "signing-key.pem" });
-        var withAdditionalKey = _validator.Validate(null, new OidcOptions { AdditionalKeyPaths = ["previous-key.pem"] });
+        var result = _validator.Validate(
+            null,
+            new OidcOptions { IdTokenLifetime = TimeSpan.Parse(lifetime, System.Globalization.CultureInfo.InvariantCulture) });
 
-        Assert.True(withSigningKey.Failed);
-        Assert.Contains("SigningKeyPath", withSigningKey.FailureMessage, StringComparison.Ordinal);
-        Assert.Contains("AdditionalKeyPaths", withSigningKey.FailureMessage, StringComparison.Ordinal);
-        Assert.True(withAdditionalKey.Succeeded, withAdditionalKey.FailureMessage);
+        Assert.True(result.Failed);
+        Assert.Contains("IdTokenLifetime", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("00:00:09")]
+    [InlineData("01:00:01")]
+    public void KeyReloadIntervalOutOfLimits_IsRejected(string interval)
+    {
+        var result = _validator.Validate(
+            null,
+            new OidcOptions { KeyReloadInterval = TimeSpan.Parse(interval, System.Globalization.CultureInfo.InvariantCulture) });
+
+        Assert.True(result.Failed);
+        Assert.Contains("KeyReloadInterval", result.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]

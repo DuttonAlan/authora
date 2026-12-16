@@ -44,6 +44,8 @@ Things libraries sometimes assume that Authora does not do:
 
 ## Example: ASP.NET Core
 
+A small app you can run right away is in [`examples/aspnet-core`](../../examples/aspnet-core/README.md). The important part:
+
 ```csharp
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;

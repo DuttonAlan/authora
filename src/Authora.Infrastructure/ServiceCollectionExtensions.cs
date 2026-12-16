@@ -6,7 +6,6 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
@@ -72,7 +71,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<IPasskeyRelyingParty, Fido2PasskeyRelyingParty>();
         serviceCollection.AddSingleton<IDpopProofReader, JwtDpopProofReader>();
         serviceCollection.AddTransient<ISigningKeyRepository, SigningKeyRepository>();
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcSigningKeysValidator>());
 
         // The encryption of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
         serviceCollection.AddSingleton<DatabaseSigningKeyProvider>();

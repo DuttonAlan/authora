@@ -2,7 +2,7 @@
 
 Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.json`, environment variables and command-line arguments, in this order; later sources win.
 
-- **Environment variables** use `__` instead of `:`, e.g. `Authora__OAuth__Issuer`. List items get an index: `Authora__Oidc__AdditionalKeyPaths__0`.
+- **Environment variables** use `__` instead of `:`, e.g. `Authora__OAuth__Issuer`. List items get an index: `Authora__Localization__Languages__0`.
 - **Durations** use the format `[d.]hh:mm:ss`, e.g. `00:15:00` for 15 minutes or `90.00:00:00` for 90 days. A plain number is read as days (`15` is 15 days), and the upper limits make startup fail on that mistake.
 - **Validation:** Authora checks every setting at startup and refuses to start with an invalid one, naming the setting.
 
@@ -43,9 +43,8 @@ Authora generates and rotates its signing keys itself, see [Rotate signing keys]
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys (at least 2048 bits, unencrypted) that are published in the JWKS but never sign, e.g. the key file of version 0.6 or earlier, see [Switch from a key file](../how-to/rotate-signing-keys.md#switch-from-a-key-file). Public keys are enough. Startup fails if a file is missing or invalid. |
 | `Authora:Oidc:IdTokenLifetime` | `00:05:00` | at most 1 hour | Lifetime of ID Tokens. |
-| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often every instance maintains the signing keys and reads them and the files of `AdditionalKeyPaths` again, so a new active key reaches every instance within one interval. Changing it needs a restart. |
+| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often every instance maintains the signing keys and reads them again, so a new active key reaches every instance within one interval. Changing it needs a restart. |
 | `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | How long a key signs before the next one takes over. |
 | `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | How long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
 | `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | How long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |

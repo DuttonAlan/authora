@@ -12,15 +12,12 @@ using Authora.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Provides the signing keys: reads them from the database, decrypts the private part of the active key, and adds the key files of
-///     <see cref="OidcOptions.AdditionalKeyPaths"/> to the published keys.
+///     Provides the signing keys: reads them from the database and decrypts the private part of the active key.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -38,15 +35,11 @@ namespace Authora.Infrastructure.Security;
 /// </remarks>
 /// <param name="scopeFactory">Creates a scope with its own DbContext for each load.</param>
 /// <param name="protector">Decrypts the private keys.</param>
-/// <param name="options">The settings with the key files.</param>
-/// <param name="environment">The host environment, whose content root relative paths are resolved against.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record the loaded keys and failures.</param>
 public sealed class DatabaseSigningKeyProvider(
     IServiceScopeFactory scopeFactory,
     ISigningKeyProtector protector,
-    IOptionsMonitor<OidcOptions> options,
-    IHostEnvironment environment,
     TimeProvider timeProvider,
     ILogger<DatabaseSigningKeyProvider> logger) : ISigningKeyProvider, ISigningKeyReloader, IDisposable
 {
@@ -61,12 +54,6 @@ public sealed class DatabaseSigningKeyProvider(
 
     // Keys whose private part could not be decrypted, so the failure is logged once per key.
     private readonly HashSet<Guid> _reportedFailures = [];
-
-    private IReadOnlyList<SigningKey> _fileKeys = [];
-    private string? _fileFingerprint;
-
-    // The reason the last load of the key files failed, or null; reported as the LoadFailure of the snapshot.
-    private string? _fileLoadFailure;
 
     private volatile SigningKeySnapshot _current = SigningKeySnapshot.Empty;
 
@@ -105,9 +92,8 @@ public sealed class DatabaseSigningKeyProvider(
     }
 
     /// <summary>
-    ///     Loads the keys from the database and the key files, and uses the key the schedule makes active at
-    ///     <paramref name="now"/>. For tests that simulate a point in time; a live load uses
-    ///     <see cref="ReloadAsync(CancellationToken)"/>.
+    ///     Loads the keys from the database and uses the key the schedule makes active at <paramref name="now"/>. For
+    ///     tests that simulate a point in time; a live load uses <see cref="ReloadAsync(CancellationToken)"/>.
     /// </summary>
     /// <param name="now">The point in time (UTC) the active key is chosen for.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the load.</param>
@@ -122,7 +108,7 @@ public sealed class DatabaseSigningKeyProvider(
     /// </summary>
     public void Dispose()
     {
-        foreach (var key in _loaded.Values.Concat(_discarded).Concat(_fileKeys))
+        foreach (var key in _loaded.Values.Concat(_discarded))
         {
             key.Dispose();
         }
@@ -157,17 +143,15 @@ public sealed class DatabaseSigningKeyProvider(
                 throw;
             }
 
-            var fileKeys = LoadFileKeys();
             var active = SigningKeySchedule.GetActive(keys, now);
             var signingKey = active is null ? null : TryGetKey(active, withPrivateKey: true);
 
-            // The active key first, then the next one, then the retired ones, newest first; then the key files.
+            // The active key first, then the next one, then the retired ones, newest first.
             var published = keys
                 .OrderByDescending(key => key == active)
                 .ThenByDescending(key => key.ActivatesAt)
                 .Select(key => key == active && signingKey is not null ? signingKey : TryGetKey(key, withPrivateKey: false))
                 .OfType<SigningKey>()
-                .Concat(fileKeys)
                 .ToList();
 
             var previous = _current;
@@ -179,7 +163,7 @@ public sealed class DatabaseSigningKeyProvider(
                 active is not null && signingKey is null,
                 active is null ? null : active.ActivatesAt,
                 SigningKeySchedule.GetNext(keys, now) is not null,
-                _fileLoadFailure,
+                null,
                 now);
 
             DiscardUnpublished(keys);
@@ -272,34 +256,6 @@ public sealed class DatabaseSigningKeyProvider(
         {
             rsa?.Dispose();
         }
-    }
-
-    // Reads the key files again, and parses them only if a file or a path changed. A failure keeps the previous keys
-    // and is reported by the health check until a load of the files succeeds.
-    private IReadOnlyList<SigningKey> LoadFileKeys()
-    {
-        try
-        {
-            var files = AdditionalKeyFiles.Read(options.CurrentValue, environment.ContentRootPath);
-            var fingerprint = AdditionalKeyFiles.ComputeFingerprint(files);
-
-            if (fingerprint != _fileFingerprint)
-            {
-                var fileKeys = AdditionalKeyFiles.Parse(files);
-                _discarded.AddRange(_fileKeys);
-                _fileKeys = fileKeys;
-                _fileFingerprint = fingerprint;
-            }
-
-            _fileLoadFailure = null;
-        }
-        catch (InvalidOperationException exception)
-        {
-            _fileLoadFailure = $"The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded: {exception.Message}";
-            logger.AdditionalKeyFilesLoadFailed(exception);
-        }
-
-        return _fileKeys;
     }
 
     private void DiscardUnpublished(List<ManagedSigningKey> keys)

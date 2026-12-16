@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read`, `email-templates.update`, `user-attributes.read` and `user-attributes.manage` are removed from all Roles. Other Permissions of these Roles stay.
 - **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, colors, corners and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
+- **Remove `Authora:Oidc:AdditionalKeyPaths`; it no longer has an effect.** The keys in these files are no longer published, so tokens signed with them are rejected. From version 0.6 or earlier, upgrade to 0.7.0 first, and go on once the tokens of the old key file have expired. A leftover `Authora:Oidc:SigningKeyPath` is now ignored instead of stopping the start.
+
+### Added
+
+- A small ASP.NET Core app that signs in with Authora, ready to run: [`examples/aspnet-core`](examples/aspnet-core/README.md).
 
 ### Changed
 
@@ -26,7 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The quick start on the website did not create the certificate of the mail catcher, which `docker compose up` needs.
+- The quick start on the website and in the README did not create the certificate of the mail catcher, so Authora stopped at startup. Both, and the tutorial, now also say what Git Bash on Windows needs for the `openssl` commands.
+- The page of an application in the admin interface, and the tutorial, said that Users are asked for consent on every sign-in. They are asked the first time, and again only for Scopes they have not approved yet.
 
 ### Removed
 
@@ -35,12 +41,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - User attributes, with their page in the admin interface, **More information** on the account page, the endpoints under `/api/user-attributes` and the log events 3101 – 3103. The API no longer has `attributes` at Users and Consents or `releasedAttributes` at Scopes, and the data export no longer has `attributes` in `profile`. The consent screen lists only Scopes. Audit events `user-attribute.*` of earlier versions can still be searched, exported and verified.
 - Approval of self-registered Users by an administrator. Registration is on or off, still confirmed by email. The API no longer has `POST /api/users/{id}/approve`, the User state `PendingApproval` and `requireApproval` in the registration policy; the email about the approval (the `purpose` `account_approved` of the metric `authora.email.sent`) and the log events 29007 and 29008 are gone too. Audit events `user.approved` of earlier versions can still be searched, exported and verified.
 - The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`. Audit events `branding.background-changed` and `branding.background-removed` of earlier versions can still be searched, exported and verified.
+- Publishing signing keys from files, with the setting `Authora:Oidc:AdditionalKeyPaths` and the log event 25016. Authora generates and rotates all its keys itself. `GET /api/signing-keys` no longer returns `source` and the state `Published`.
 
 ## [0.7.0] - 2026-12-15
 
 ### Upgrading
 
-- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. See [Switch from a key file](docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
+- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. See [Switch from a key file](https://github.com/DuttonAlan/Authora/blob/v0.7.0/docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
 - **`Authora:DataProtection:KeysPath` is required outside `Development`.** The container image sets it to `/var/lib/authora/keys`; mount a volume there and back it up, because these keys encrypt the signing keys.
 - **Stop all instances before you apply the eleven new migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.6.0 does not work with the new schema.
 - **`users.update` now also covers User attributes**, which applications get as claims. Check who holds it, e.g. a helpdesk Role, before you define attributes.

@@ -53,7 +53,7 @@ echo "https://localhost:8443/oauth/authorize?response_type=code&client_id=$CLIEN
 
 Open the printed URL in the browser where you are signed in to the admin interface.
 
-This time Authora asks: **My first app wants to access your account**. It lists what each Scope releases, and where you will be sent back. `My first app` is a third-party Client, so Authora asks on every sign-in. You did not see this for the admin interface, because that is a first-party Client.
+This time Authora asks: **My first app wants to access your account**. It lists what each Scope releases, and where you will be sent back. `My first app` is a third-party Client, so Authora asks the first time and remembers your answer. You did not see this for the admin interface, because that is a first-party Client.
 
 You did not have to sign in again: you already have a Session at Authora from the admin interface. That is single sign-on.
 

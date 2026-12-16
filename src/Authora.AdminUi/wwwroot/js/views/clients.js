@@ -267,7 +267,7 @@ export async function detail(context, id) {
             panel('Client',
                 details([
                     ['Client Id', copyable(client.id, 'Client Id')],
-                    ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked on every sign-in'],
+                    ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked the first time'],
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
                     ...client.requiresPushedAuthorizationRequests ? [['Pushed authorization requests', 'Required']] : [],

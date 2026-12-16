@@ -26,7 +26,7 @@ Authora needs two certificates that you create yourself:
 - a **TLS certificate**, because Authora only works over HTTPS: the sign-in page refuses to work without it, and
 - a **TLS certificate for the mail catcher**, a local mail server that keeps the emails Authora sends. Authora sends email only over an encrypted connection.
 
-Create them in a folder called `secrets` (Git ignores it):
+Create them in a folder called `secrets` (Git ignores it). On Windows, run the commands in Git Bash and enter `export MSYS_NO_PATHCONV=1` first. Otherwise Git Bash turns `/CN=localhost` into a file path, and `openssl` fails.
 
 ```sh
 mkdir -p secrets
@@ -132,5 +132,6 @@ Sign in with your new password.
 
 ## Next steps
 
-- Continue with [Your first application](first-application.md).
+- Sign in to a small app: run the [ASP.NET Core example](../../examples/aspnet-core/README.md).
+- See how sign-in works step by step: continue with [Your first application](first-application.md).
 - To stop Authora, press `Ctrl+C`. `docker compose down` removes the containers but keeps the data; `docker compose down -v` also deletes the database.

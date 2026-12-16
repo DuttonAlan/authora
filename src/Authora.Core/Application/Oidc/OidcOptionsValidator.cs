@@ -10,8 +10,7 @@ using Microsoft.Extensions.Options;
 namespace Authora.Core.Application.Oidc;
 
 /// <summary>
-///     Validates the <see cref="OidcOptions"/> at startup. The key files themselves are checked by the Infrastructure,
-///     which loads them.
+///     Validates the <see cref="OidcOptions"/> at startup.
 /// </summary>
 public sealed class OidcOptionsValidator : IValidateOptions<OidcOptions>
 {
@@ -38,19 +37,6 @@ public sealed class OidcOptionsValidator : IValidateOptions<OidcOptions>
 
         var failures = new List<string>();
         var section = OidcOptions.SectionName;
-
-        if (!string.IsNullOrWhiteSpace(options.SigningKeyPath))
-        {
-            failures.Add(
-                $"'{section}:{nameof(OidcOptions.SigningKeyPath)}' is no longer supported: Authora generates its signing keys itself. "
-                + $"Remove the setting, and list the file in '{section}:{nameof(OidcOptions.AdditionalKeyPaths)}' until the tokens it "
-                + "signed have expired.");
-        }
-
-        if (options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
-        {
-            failures.Add($"'{section}:{nameof(OidcOptions.AdditionalKeyPaths)}' must not contain empty paths.");
-        }
 
         if (options.IdTokenLifetime <= TimeSpan.Zero || options.IdTokenLifetime > OidcOptions.MaxIdTokenLifetime)
         {

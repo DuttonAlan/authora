@@ -75,24 +75,21 @@ public sealed class OidcMetadataTests(AuthoraApiFactory factory) : IClassFixture
     }
 
     [Fact]
-    public async Task Jwks_PublishesSigningKeyAndPreviousKeyWithoutPrivateParts()
+    public async Task Jwks_PublishesSigningKeyWithoutPrivateParts()
     {
         using var response = await _client.GetAsync("/.well-known/jwks.json", TestContext.Current.CancellationToken);
         var jwks = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var keys = jwks.GetProperty("keys").EnumerateArray().ToList();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(2, keys.Count);
-        Assert.Equal(2, keys.Select(key => key.GetProperty("kid").GetString()).Distinct().Count());
 
-        foreach (var key in keys)
-        {
-            // Only public members: no d, p, q, dp, dq or qi.
-            Assert.All(key.EnumerateObject(), member => Assert.Contains(member.Name, PublicJwkMembers));
-            Assert.Equal("RSA", key.GetProperty("kty").GetString());
-            Assert.Equal("sig", key.GetProperty("use").GetString());
-            Assert.Equal("RS256", key.GetProperty("alg").GetString());
-        }
+        var key = Assert.Single(keys);
+
+        // Only public members: no d, p, q, dp, dq or qi.
+        Assert.All(key.EnumerateObject(), member => Assert.Contains(member.Name, PublicJwkMembers));
+        Assert.Equal("RSA", key.GetProperty("kty").GetString());
+        Assert.Equal("sig", key.GetProperty("use").GetString());
+        Assert.Equal("RS256", key.GetProperty("alg").GetString());
     }
 
     [Fact]

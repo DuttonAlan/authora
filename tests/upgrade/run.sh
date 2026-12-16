@@ -10,12 +10,11 @@
 # Needs bash, Git, Docker with Compose and OpenSSL. Used by .github/workflows/upgrade.yml; locally:
 #
 #   bash tests/upgrade/run.sh
-#   PREVIOUS_VERSION=0.4.0 bash tests/upgrade/run.sh   # from another release
+#   PREVIOUS_VERSION=0.7.0 bash tests/upgrade/run.sh   # from another release, 0.7.0 or later
 set -euo pipefail
 
 # Git Bash on Windows would turn the OpenSSL subject "/CN=…" and paths in the containers into Windows paths.
 export MSYS_NO_PATHCONV=1
-export MSYS2_ENV_CONV_EXCL="Authora__Oidc"
 
 cd "$(dirname "$0")"
 
@@ -47,23 +46,12 @@ sql() {
     compose exec -T db psql --quiet --set ON_ERROR_STOP=1 --username "$1" --dbname "$2"
 }
 
-# Up to 0.6 the signing key was a file. Later versions generate their keys and only keep publishing that file, as
-# docs/how-to/rotate-signing-keys.md describes.
-use_key_file() {
-    unset Authora__Oidc__SigningKeyPath Authora__Oidc__AdditionalKeyPaths__0
-    case "$PREVIOUS_VERSION" in
-        0.[0-6].*) export "Authora__Oidc__$1=/run/authora/signing-key.pem" ;;
-    esac
-}
-
 use_previous_release() {
     export AUTHORA_IMAGE="$REGISTRY/authora:$PREVIOUS_VERSION" MIGRATOR_IMAGE="$REGISTRY/authora-migrator:$PREVIOUS_VERSION"
-    use_key_file SigningKeyPath
 }
 
 use_this_version() {
     export AUTHORA_IMAGE=authora:upgrade MIGRATOR_IMAGE=authora-migrator:upgrade
-    use_key_file AdditionalKeyPaths__0
 }
 
 migrate() {
@@ -94,12 +82,11 @@ restore() {
     start
 }
 
-echo "==> Preparing keys and passwords"
+echo "==> Preparing the certificate and passwords"
 compose down --volumes --remove-orphans
 rm -rf .work
 mkdir -p .work/secrets
 
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .work/secrets/signing-key.pem 2> /dev/null
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=authora" -addext "subjectAltName=DNS:authora" \
     -keyout .work/secrets/tls.key -out .work/secrets/tls.crt 2> /dev/null
 # Authora runs as a non-root user in its container.

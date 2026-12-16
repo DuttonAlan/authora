@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Security.Cryptography;
-
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Domain;
@@ -91,12 +89,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The connection string of the database, as its owner.
     /// </summary>
     internal string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
-
-    /// <summary>
-    ///     Path of the PEM file with the public key of a previous signing key, which is only published, like the key file
-    ///     of an earlier version.
-    /// </summary>
-    public string PreviousKeyPath => Path.Combine(_keyDirectory, "previous-key.pem");
 
     /// <summary>
     ///     Receives the emails the Api sends instead of an SMTP server.
@@ -192,11 +184,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         {
             // Shares the database and keys, which the owner set up.
             return;
-        }
-
-        using (var previousKey = RSA.Create(2048))
-        {
-            await File.WriteAllTextAsync(PreviousKeyPath, previousKey.ExportSubjectPublicKeyInfoPem());
         }
 
         await _database.StartAsync();
@@ -484,7 +471,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // Small keys are generated faster.
         builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
         builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
-        builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
 
         // Most tests use administrators without a second factor; the tests of the requirement turn it on again.
         builder.UseSetting("Authora:Mfa:RequireForAdministrators", "false");

@@ -14,12 +14,10 @@ namespace Authora.Core.Application.SigningKeys.Get;
 ///     The Service to get the signing keys.
 /// </summary>
 /// <param name="repository">An Instance of a ISigningKeyRepository to load the keys Authora manages.</param>
-/// <param name="provider">The keys in use, for the key files.</param>
 /// <param name="options">The settings of the keys.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed class GetSigningKeysService(
     ISigningKeyRepository repository,
-    ISigningKeyProvider provider,
     IOptions<OidcOptions> options,
     TimeProvider timeProvider)
 {
@@ -27,7 +25,7 @@ public sealed class GetSigningKeysService(
     ///     Gets the keys. Never returns a private key.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The keys Authora manages, newest first, including removed ones, then the key files.</returns>
+    /// <returns>The keys Authora manages, newest first, including removed ones.</returns>
     public async Task<SigningKeysResponse> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         var keys = await repository.GetKeys(includeRemoved: true, cancellationToken);
@@ -38,22 +36,6 @@ public sealed class GetSigningKeysService(
             .ThenByDescending(key => key.CreatedAt)
             .Select(key => ToResponse(key, keys, options.Value.AutomaticKeys, now))
             .ToList();
-
-        // The key files of AdditionalKeyPaths.
-        responses.AddRange(provider.PublishedKeys
-            .Where(key => responses.All(response => response.KeyId != key.KeyId))
-            .Select(key => new SigningKeyResponse(
-                null,
-                key.KeyId,
-                SigningKey.Algorithm,
-                SigningKeyState.Published,
-                SigningKeySource.File,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null)));
 
         return new SigningKeysResponse(responses);
     }
@@ -89,7 +71,6 @@ public sealed class GetSigningKeysService(
             key.KeyId,
             key.Algorithm,
             state,
-            SigningKeySource.Automatic,
             key.CreatedAt,
             key.ActivatesAt,
             retiresAt,

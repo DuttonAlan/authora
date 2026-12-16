@@ -51,6 +51,8 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=mailpit" \
 chmod 644 secrets/*
 ```
 
+On Windows, run the commands in Git Bash and enter `export MSYS_NO_PATHCONV=1` first. Otherwise Git Bash turns `/CN=localhost` into a file path, and `openssl` fails.
+
 </div>
 </li>
 <li>

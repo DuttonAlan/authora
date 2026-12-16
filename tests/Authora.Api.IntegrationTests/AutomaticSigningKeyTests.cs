@@ -92,7 +92,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
 
         Assert.Contains(first.KeyId, jwks);
         Assert.Contains(next.KeyId, jwks);
-        Assert.Equal(3, jwks.Count); // With the key file of AdditionalKeyPaths.
+        Assert.Equal(2, jwks.Count);
 
         var idToken = SignIdToken(GetProvider(instances.First));
 
@@ -180,8 +180,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         var body = await list.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         var keys = body.GetProperty("keys").EnumerateArray().ToList();
 
-        Assert.Equal(["Next", "Active", "Published"], keys.Select(key => key.GetProperty("state").GetString()));
-        Assert.Equal("File", keys[2].GetProperty("source").GetString());
+        Assert.Equal(["Next", "Active"], keys.Select(key => key.GetProperty("state").GetString()));
         Assert.True((activatesAt - keys[1].GetProperty("retiresAt").GetDateTime()).Duration() < TimeSpan.FromMilliseconds(1));
         Assert.DoesNotContain("PrivateKey", await list.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.OrdinalIgnoreCase);
 
@@ -341,39 +340,6 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         await RunAsync(DateTime.UtcNow);
 
         Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
-    }
-
-    [Fact]
-    public async Task HealthCheck_IsDegradedWhileAKeyFileCannotBeLoaded_AndThePreviousFileKeyStaysPublished()
-    {
-        await ResetAsync();
-        var path = instances.First.PreviousKeyPath;
-        var content = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
-        var fileKeyId = GetProvider(instances.First).PublishedKeys[^1].KeyId;
-
-        Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
-
-        try
-        {
-            await File.WriteAllTextAsync(path, "not a key", TestContext.Current.CancellationToken);
-            await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
-
-            Assert.Equal(HealthStatus.Degraded, await CheckHealthAsync());
-            Assert.Contains(fileKeyId, await GetJwksKeyIdsAsync());
-
-            // Still reported by the next load, although nothing changed.
-            await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(HealthStatus.Degraded, await CheckHealthAsync());
-        }
-        finally
-        {
-            await File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
-        }
-
-        await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
-        Assert.Contains(fileKeyId, await GetJwksKeyIdsAsync());
     }
 
     // PostgreSQL stores microseconds, so points in time are compared at whole seconds.

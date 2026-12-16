@@ -34,8 +34,7 @@ public sealed class SigningKeysController(
     ///     Gets the signing keys.
     /// </summary>
     /// <remarks>
-    ///     The keys Authora manages, newest first, including removed ones, then the key files of
-    ///     <c>Authora:Oidc:AdditionalKeyPaths</c>. Private keys are never returned.
+    ///     The keys, newest first, including removed ones. Private keys are never returned.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the keys.</returns>
