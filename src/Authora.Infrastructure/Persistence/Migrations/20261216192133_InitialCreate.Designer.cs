@@ -12,15 +12,15 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Authora.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AuthoraContext))]
-    [Migration("20261206183824_Webhooks")]
-    partial class Webhooks
+    [Migration("20261216192133_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -322,24 +322,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
 
-                    b.Property<byte[]>("Background")
-                        .HasColumnType("bytea");
-
-                    b.Property<string>("BackgroundContentType")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
                     b.Property<int>("ColorScheme")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("CornerStyle")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Layout")
-                        .HasColumnType("integer");
 
                     b.Property<byte[]>("Logo")
                         .HasColumnType("bytea");
@@ -350,9 +337,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("NeutralTone")
-                        .HasColumnType("integer");
 
                     b.Property<string>("PrivacyUrl")
                         .HasMaxLength(2048)
@@ -556,6 +540,58 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("consents", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.EmailSignInCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsKnownBrowser")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<Guid?>("SecurityStamp")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("email_sign_in_codes", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.EmailToken", b =>
@@ -800,6 +836,40 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("identity_providers", "identity");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.KnownDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LockoutEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId", "TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("known_devices", "auth");
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.ManagedSigningKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -856,6 +926,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("AaGuid")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("CanSignIn")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -927,7 +1000,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -942,7 +1015,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("passkey_challenges", "auth");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.Permission", b =>
+            modelBuilder.Entity("Authora.Core.Domain.Entities.PendingRegistration", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -950,20 +1023,52 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("ModifiedAt")
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Name")
+                    b.Property<string>("FirstName")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("ReturnUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("NormalizedEmail");
+
+                    b.HasIndex("TokenHash")
                         .IsUnique();
 
-                    b.ToTable("permissions", "identity");
+                    b.ToTable("registration_requests", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
@@ -1072,40 +1177,51 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("refresh_tokens", "auth");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.Role", b =>
+            modelBuilder.Entity("Authora.Core.Domain.Entities.RegistrationEmail", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("NormalizedEmail", "SentAt");
+
+                    b.ToTable("registration_emails", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.RegistrationPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AllowAccountDeletion")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<bool>("IsSystem")
+                    b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("roles", "identity");
+                    b.ToTable("registration_policy", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_registration_policy_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000002'");
+                        });
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.Scope", b =>
@@ -1157,14 +1273,26 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("Browser")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
                     b.Property<DateTime>("LastActivityAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OperatingSystem")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1241,6 +1369,37 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("sign_in_challenges", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.SignInPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EmailCodeEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PasskeyEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("PasswordEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequireMfa")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("sign_in_policy", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_sign_in_policy_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
+                        });
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.TotpAuthenticator", b =>
@@ -1324,6 +1483,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<bool>("IsSelfRegistered")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1331,6 +1493,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Locale")
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)");
 
                     b.Property<DateTime?>("LockoutEndAt")
                         .HasColumnType("timestamp with time zone");
@@ -1346,6 +1512,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("Role")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("SecurityStamp")
                         .HasColumnType("uuid");
@@ -1365,138 +1534,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("users", "identity");
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.Webhook", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("ConsecutiveGivenUp")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("DisabledReason")
-                        .HasColumnType("integer");
-
-                    b.PrimitiveCollection<string[]>("EventTypes")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.Property<DateTime>("EventsFrom")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<int?>("Outcome")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("PreviousProtectedSecret")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("PreviousSecretExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ProtectedSecret")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<uint>("xmin")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("webhooks", "auth");
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookDelivery", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("AuditEventId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("DeliveredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<DateTime?>("GivenUpAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int?>("LastStatusCode")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("NextAttemptAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid>("WebhookId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NextAttemptAt")
-                        .HasFilter("\"DeliveredAt\" IS NULL AND \"GivenUpAt\" IS NULL");
-
-                    b.HasIndex("WebhookId", "CreatedAt");
-
-                    b.ToTable("webhook_deliveries", "auth");
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookOutboxEntry", b =>
-                {
-                    b.Property<Guid>("AuditEventId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<DateTime>("OccurredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("Outcome")
-                        .HasColumnType("integer");
-
-                    b.HasKey("AuditEventId");
-
-                    b.HasIndex("OccurredAt");
-
-                    b.ToTable("webhook_outbox", "auth");
                 });
 
             modelBuilder.Entity("ClientScope", b =>
@@ -1574,21 +1611,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("group_members", "identity");
                 });
 
-            modelBuilder.Entity("GroupRole", b =>
-                {
-                    b.Property<Guid>("GroupId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("GroupId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("group_roles", "identity");
-                });
-
             modelBuilder.Entity("IdentityProviderDefaultGroup", b =>
                 {
                     b.Property<Guid>("IdentityProviderId")
@@ -1604,21 +1626,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("identity_provider_default_groups", "identity");
                 });
 
-            modelBuilder.Entity("RolePermission", b =>
-                {
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("PermissionId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("RoleId", "PermissionId");
-
-                    b.HasIndex("PermissionId");
-
-                    b.ToTable("role_permissions", "identity");
-                });
-
             modelBuilder.Entity("UserApiRole", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1632,21 +1639,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApiRoleId");
 
                     b.ToTable("user_api_roles", "identity");
-                });
-
-            modelBuilder.Entity("UserRole", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("UserId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("user_roles", "identity");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.AccessToken", b =>
@@ -1773,6 +1765,14 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.EmailSignInCode", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.EmailToken", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
@@ -1811,6 +1811,15 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.KnownDevice", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.Passkey", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
@@ -1825,8 +1834,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
@@ -1881,15 +1889,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookDelivery", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Webhook", null)
-                        .WithMany()
-                        .HasForeignKey("WebhookId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1969,21 +1968,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("GroupRole", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Group", null)
-                        .WithMany()
-                        .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("IdentityProviderDefaultGroup", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.Group", null)
@@ -1999,41 +1983,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RolePermission", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Permission", null)
-                        .WithMany()
-                        .HasForeignKey("PermissionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("UserApiRole", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.ApiRole", null)
                         .WithMany()
                         .HasForeignKey("ApiRoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("UserRole", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

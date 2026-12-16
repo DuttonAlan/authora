@@ -1,4 +1,5 @@
-# The previous release of Authora and the one built from this repository, one after the other on the same database.
+# The previous release of Authora, if it can be upgraded, and the one built from this repository, one after the other
+# on the same database.
 # Start it through run.sh, which sets the images and creates the certificate in .work/.
 
 name: authora-upgrade

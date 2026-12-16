@@ -81,9 +81,10 @@ public sealed class Branding
 
     /// <summary>
     ///     Whether the sign-in and two-step verification pages name the application the User signs in to, with its
-    ///     logo and the address they return to. The consent screen always names it, because the User decides there.
+    ///     logo and the address they return to. Off by default. The consent screen
+    ///     always names it, because the User decides there.
     /// </summary>
-    public bool ShowSignInTarget { get; private set; } = true;
+    public bool ShowSignInTarget { get; private set; }
 
     /// <summary>
     ///     The link to the privacy policy, shown at the bottom of every page, or null.

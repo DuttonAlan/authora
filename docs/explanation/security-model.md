@@ -78,7 +78,7 @@ A User downloads what Authora keeps about them at `/account/data` and deletes th
 - **Deleting also needs the Email typed out**, because it is final. A notice goes to the address the account had, so the owner learns of a deletion they did not make. The last administrator cannot delete themselves, under the same lock as every privilege change, so Authora is never left without one.
 - **Deleting ends everything at once.** It is the same soft delete an administrator uses: Sessions, Grants and tokens are revoked in one transaction and applications are told by back-channel logout; passkeys, the authenticator app, recovery codes and linked accounts are removed, so they cannot be reused; the name and Email are replaced, so the address is free for a new account. The audit log keeps the User Id, because it is insert-only by design and must still explain what happened.
 
-Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available. It is on for a new installation and off after an upgrade from a version without it, so Users of an existing installation do not get an irreversible action nobody decided on.
+Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available. It is on by default.
 
 ### Outgoing requests stay out of your network
 

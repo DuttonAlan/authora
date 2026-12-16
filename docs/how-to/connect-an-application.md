@@ -132,7 +132,7 @@ Keep `secrets/tls.key` to yourself and remove the certificate from the trust sto
 
 Sign in through your application. The first time, Authora shows a consent screen that lists the requested Scopes. Afterwards it remembers the approval and asks again only for Scopes the user has not approved yet, or when your application sends `prompt=consent`. Users withdraw it under *Connected applications* (`/account/consents`). In the admin interface, the **Audit log** shows the sign-in.
 
-The sign-in and consent pages name your application. To show its logo, homepage, privacy policy and terms of service there too, see [Customize the sign-in pages](customize-the-sign-in-pages.md#_4-present-your-applications).
+The consent screen names your application, and the sign-in pages do too if you turn that on. To show its logo, homepage, privacy policy and terms of service there too, see [Customize the sign-in pages](customize-the-sign-in-pages.md#_4-present-your-applications).
 
 ## Troubleshooting
 

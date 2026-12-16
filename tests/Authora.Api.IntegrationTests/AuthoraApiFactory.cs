@@ -4,6 +4,7 @@
 
 using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Appearance.Update;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.SigningKeys;
@@ -216,6 +217,18 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
             Directory.Delete(_keyDirectory, recursive: true);
         }
+    }
+
+    /// <summary>
+    ///     Lets the sign-in pages name the application the User comes from, which is off by default.
+    /// </summary>
+    /// <returns>A Task that completes once the Branding is changed.</returns>
+    public async Task ShowSignInTargetAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<UpdateBrandingService>()
+            .ExecuteAsync(new UpdateBrandingRequest("Authora", "#3451b2", ColorScheme.System, ShowSignInTarget: true));
     }
 
     /// <summary>

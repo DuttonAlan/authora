@@ -10,4 +10,4 @@ paths:
 - `AuthorizationCodeFlow` drives the full browser flow. External services have fakes (`Fake*.cs`).
 - Clients use HTTPS. Clients created with own options must set `AuthoraApiFactory.BaseAddress`, because the antiforgery cookie is only issued over HTTPS.
 - Test-wide build settings are in `tests/Directory.Build.props`.
-- `tests/conformance` compares results with `expected-*.json` and fails on any difference, so a change to OIDC behaviour may need an update there. `tests/upgrade` tests the upgrade from the previous release. Both run in CI.
+- `tests/conformance` compares results with `expected-*.json` and fails on any difference, so a change to OIDC behaviour may need an update there. `tests/upgrade` tests the upgrade from the previous release (none up to 0.7.0 can be upgraded) and restored backups. Both run in CI.

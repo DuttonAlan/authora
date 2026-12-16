@@ -139,6 +139,12 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
 
         var shown = await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken);
         Assert.Contains("<div class=\"sign-in-target\">", shown, StringComparison.Ordinal);
+
+        // Without the setting, the default applies, which is off.
+        using var withoutSetting = await SendAsync(
+            HttpMethod.Put, "/api/branding", new { productName = "Authora", accentColor = "#3451b2", colorScheme = "System" }, AdminRole.Administrator);
+        Assert.Equal(HttpStatusCode.NoContent, withoutSetting.StatusCode);
+        Assert.DoesNotContain("sign-in-target", await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]

@@ -28,7 +28,7 @@ Good to know:
 
 ## Let Users delete their account
 
-The same page has **Let Users delete their account**, on for a new installation and off after an upgrade from a version without it. While it is on, anyone who can sign in, also Users you created, can delete their own account on their account page. Keep it off if accounts are managed centrally. See [Answer data protection requests](manage-users-and-access.md#answer-data-protection-requests).
+The same page has **Let Users delete their account**, on by default. While it is on, anyone who can sign in, also Users you created, can delete their own account on their account page. Keep it off if accounts are managed centrally. See [Answer data protection requests](manage-users-and-access.md#answer-data-protection-requests).
 
 ## With the API
 

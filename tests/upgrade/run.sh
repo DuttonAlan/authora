@@ -7,10 +7,13 @@
 #   3. Back up, change something, then restore that backup (check.py restored).
 #   4. Restore the backup of the previous release and migrate it (check.py restored).
 #
+# Without a previous release that can be upgraded, this version is filled with data instead, and only step 3 runs.
+# Releases up to 0.7.0 cannot be upgraded: they have other migrations than this repository.
+#
 # Needs bash, Git, Docker with Compose and OpenSSL. Used by .github/workflows/upgrade.yml; locally:
 #
 #   bash tests/upgrade/run.sh
-#   PREVIOUS_VERSION=0.7.0 bash tests/upgrade/run.sh   # from another release, 0.7.0 or later
+#   PREVIOUS_VERSION=1.2.3 bash tests/upgrade/run.sh   # from another release
 set -euo pipefail
 
 # Git Bash on Windows would turn the OpenSSL subject "/CN=…" and paths in the containers into Windows paths.
@@ -18,12 +21,32 @@ export MSYS_NO_PATHCONV=1
 
 cd "$(dirname "$0")"
 
-# The newest release that does not contain this commit, so a release is tested against the one before it.
-PREVIOUS_VERSION="${PREVIOUS_VERSION:-$(git tag --list 'v*.*.*' --no-contains HEAD --sort=-version:refname | sed -n '1s/^v//p')}"
+# A release can be upgraded if it has the first migration of this repository.
+MIGRATIONS=src/Authora.Infrastructure/Persistence/Migrations
+FIRST_MIGRATION="$(cd "../../$MIGRATIONS" && ls | grep -E '^[0-9]{14}_[A-Za-z0-9]+\.cs$' | sed -n 1p)"
 
-if [ -z "$PREVIOUS_VERSION" ]; then
-    echo "No previous release found. Fetch the Git tags or set PREVIOUS_VERSION." >&2
-    exit 1
+can_be_upgraded() {
+    git cat-file -e "v$1:$MIGRATIONS/$FIRST_MIGRATION" 2> /dev/null
+}
+
+if [ -n "${PREVIOUS_VERSION:-}" ]; then
+    if ! can_be_upgraded "$PREVIOUS_VERSION"; then
+        echo "Version $PREVIOUS_VERSION cannot be upgraded, or its Git tag is missing." >&2
+        exit 1
+    fi
+else
+    # The newest release that does not contain this commit, so a release is tested against the one before it.
+    PREVIOUS_VERSION="$(git tag --list 'v*.*.*' --no-contains HEAD --sort=-version:refname | sed -n '1s/^v//p')"
+
+    if [ -z "$PREVIOUS_VERSION" ]; then
+        echo "No previous release found. Fetch the Git tags or set PREVIOUS_VERSION." >&2
+        exit 1
+    fi
+
+    if ! can_be_upgraded "$PREVIOUS_VERSION"; then
+        echo "==> Version $PREVIOUS_VERSION cannot be upgraded, so only the restore is tested"
+        PREVIOUS_VERSION=""
+    fi
 fi
 
 REGISTRY="${REGISTRY:-ghcr.io/duttonalan}"
@@ -102,8 +125,12 @@ echo "==> Building Authora from this repository"
 docker build --quiet --target runtime --tag authora:upgrade ../..
 docker build --quiet --target migrator --tag authora-migrator:upgrade ../..
 
-echo "==> Starting Authora $PREVIOUS_VERSION"
-use_previous_release
+echo "==> Starting Authora ${PREVIOUS_VERSION:-from this repository}"
+if [ -n "$PREVIOUS_VERSION" ]; then
+    use_previous_release
+else
+    use_this_version
+fi
 compose up --detach --quiet-pull --wait db runner
 compose exec -T runner pip install --quiet httpx==0.28.1 < /dev/null
 sql postgres postgres <<'SQL'
@@ -116,13 +143,15 @@ sql authora_migrator authora < grants.sql
 start
 check seed
 
-echo "==> Upgrading from $PREVIOUS_VERSION to this version"
-compose stop authora
-backup previous
-use_this_version
-migrate
-start
-check upgraded
+if [ -n "$PREVIOUS_VERSION" ]; then
+    echo "==> Upgrading from $PREVIOUS_VERSION to this version"
+    compose stop authora
+    backup previous
+    use_this_version
+    migrate
+    start
+    check upgraded
+fi
 
 echo "==> Restoring a backup of this version"
 backup current
@@ -130,9 +159,13 @@ check change
 restore current
 check restored
 
-echo "==> Restoring the backup of $PREVIOUS_VERSION"
-check change
-restore previous
-check restored
+if [ -n "$PREVIOUS_VERSION" ]; then
+    echo "==> Restoring the backup of $PREVIOUS_VERSION"
+    check change
+    restore previous
+    check restored
 
-echo "==> The upgrade from $PREVIOUS_VERSION and both restores work."
+    echo "==> The upgrade from $PREVIOUS_VERSION and both restores work."
+else
+    echo "==> The restore works. There was no release to upgrade from."
+fi

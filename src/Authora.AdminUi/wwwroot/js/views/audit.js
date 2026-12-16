@@ -13,7 +13,6 @@ const areas = [
     { value: 'account', label: 'Sign-in and account' },
     { value: 'user', label: 'Users' },
     { value: 'group', label: 'Groups' },
-    { value: 'role', label: 'Roles (up to 0.7)' },
     { value: 'client', label: 'Clients' },
     { value: 'scope', label: 'Scopes' },
     { value: 'oauth', label: 'Attacks on tokens' },
@@ -26,8 +25,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-// Roles, user attributes and the texts of the emails could be changed up to version 0.7; the events stay in the log.
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'user-attribute', 'email-template'];
+const targetTypes = ['', 'user', 'group', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];

@@ -480,7 +480,7 @@ function presentationPanel(context, client, canUpdate) {
 
     if (!canUpdate) {
         return panel('Sign-in page',
-            hint('What Users see about this application when they sign in or allow it access.'),
+            hint('What Users see about this application when they allow it access, and when they sign in if that is turned on under Appearance.'),
             logo,
             details([
                 ['Homepage', client.clientUri ?? '–'],
@@ -490,7 +490,7 @@ function presentationPanel(context, client, canUpdate) {
     }
 
     return panel('Sign-in page',
-        hint('What Users see about this application when they sign in or allow it access.'),
+        hint('What Users see about this application when they allow it access, and when they sign in if that is turned on under Appearance.'),
         logo,
         imageField({
             id: `client-logo-${client.id}`,

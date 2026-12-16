@@ -33,6 +33,8 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
     [Fact]
     public async Task PresentationAndLogo_AreShownOnSignInAndConsentPages()
     {
+        await factory.ShowSignInTargetAsync();
+
         var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
 
         using var links = await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}/presentation", new

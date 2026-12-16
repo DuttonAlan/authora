@@ -1,7 +1,7 @@
 """Fills Authora with data and checks that it survives an upgrade and a restore. Called by run.sh with a step:
 
-seed      on the previous release: creates a User with an authenticator app, a Group with a Role and a Client, and
-          signs the User in to the Client.
+seed      on the previous release, or on this version if there is none to upgrade from: creates a User with an
+          authenticator app and an admin role, a Group and a Client, and signs the User in to the Client.
 upgraded  the User is still signed in, the Refresh Token works, and so does everything in check_data.
 change    creates a User who must be gone after the restore.
 restored  that User is gone, the old Session and Refresh Token do not work, and everything in check_data does.
@@ -161,7 +161,7 @@ def check_data(state):
 
     api = administrator()
     user = api("GET", f"/users/{state['user_id']}")
-    expect(user["role"] is None, f"A custom Role became the admin role {user['role']}.")
+    expect(user["role"] == "Viewer", f"The User has another admin role: {user['role']}")
     groups = {group["name"] for group in api("GET", f"/users/{state['user_id']}/groups")}
     expect(groups == {"staff"}, f"The User is in other Groups: {groups}")
     verification = api("GET", "/audit-events/verification")
@@ -176,12 +176,8 @@ def seed(state):
                                      "password": state["password"]}, 201)["id"]
     state["user_id"] = user_id
 
-    # Custom Roles end with the upgrade; the Group and its members stay.
-    permission = next(p["id"] for p in api("GET", "/permissions") if p["name"] == "groups.read")
-    role = api("POST", "/roles", {"name": "reader", "displayName": "Reader"}, 201)["id"]
-    api("PUT", f"/roles/{role}/permissions/{permission}", status=204)
+    api("PUT", f"/users/{user_id}/role", {"role": "Viewer"}, 204)
     group = api("POST", "/groups", {"name": "staff", "displayName": "Staff"}, 201)["id"]
-    api("PUT", f"/groups/{group}/roles/{role}", status=204)
     api("PUT", f"/groups/{group}/members/{user_id}", status=204)
 
     scopes = [scope["id"] for scope in api("GET", "/scopes") if scope["name"] in ("openid", "email")]

@@ -219,8 +219,6 @@ Each of the following ends Sessions explicitly. It revokes them and the Grants a
 
 A Session that ends because its lifetime is over (`Authora:SignIn:SessionLifetime`) or it was not used for `Authora:SignIn:SessionIdleTimeout` ends **without** a notification and keeps its Grants: Clients see the expiry of their own tokens. The Grants of the Client Credentials Grant have no Session and are never revoked by a logout.
 
-Sessions from before Authora recorded the Session ID count as ended, so Users sign in again after the upgrade.
-
 ### Logout Token
 
 `POST` to the Back-Channel Logout URI with `Content-Type: application/x-www-form-urlencoded` and the single parameter `logout_token`: a JWT signed like ID Tokens (`alg: RS256`, the `kid` of the current signing key, published in the JWKS), with the header `typ: logout+jwt`, so it is never accepted as an ID Token.

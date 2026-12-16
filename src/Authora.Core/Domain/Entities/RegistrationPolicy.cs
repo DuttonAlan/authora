@@ -34,9 +34,8 @@ public sealed class RegistrationPolicy
     public bool Enabled { get; private set; }
 
     /// <summary>
-    ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. Defaults to on
-    ///     for a new installation; the upgrade of an installation that has Users saves a policy with it off. Applies to
-    ///     every User, also those an administrator created; administrators can delete Users either way.
+    ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. On by default.
+    ///     Applies to every User, also those an administrator created; administrators can delete Users either way.
     /// </summary>
     public bool AllowAccountDeletion { get; private set; } = true;
 

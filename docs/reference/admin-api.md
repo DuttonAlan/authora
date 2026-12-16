@@ -154,7 +154,7 @@ The appearance of the sign-in, consent and account pages: one for the whole serv
 | Endpoint | Description |
 |---|---|
 | `GET /api/branding` | `productName`, `accentColor` (`#rrggbb`), `colorScheme` (`System`, `Light` or `Dark`), `showSignInTarget`, the footer links `privacyUrl`, `termsUrl` and `supportUrl`, `logoContentType` and `logoUrl` (`null` when not set), `modifiedAt`. |
-| `PUT /api/branding` | Change all values at once: `productName` (at most 60 characters), `accentColor` and `colorScheme` are required; `showSignInTarget` (name the application on the sign-in and two-step verification pages; the consent screen always does) defaults to `true`; a missing or `null` footer link is removed. The footer links must be absolute HTTPS links, `supportUrl` may also be a `mailto:` address (`400` otherwise). White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
+| `PUT /api/branding` | Change all values at once: `productName` (at most 60 characters), `accentColor` and `colorScheme` are required; `showSignInTarget` (name the application on the sign-in and two-step verification pages; the consent screen always does) defaults to `false`; a missing or `null` footer link is removed. The footer links must be absolute HTTPS links, `supportUrl` may also be a `mailto:` address (`400` otherwise). White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
 | `PUT /api/branding/logo` | Set the logo, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 256 KiB, recognized from the content. `400` for SVG or any other type. |
 | `DELETE /api/branding/logo` | Remove the logo. Succeeds also without one. |
 
@@ -176,7 +176,7 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/registration-policy` | `enabled` (default `false`), `allowAccountDeletion` (whether signed-in Users can delete their own account at `/account/delete`; `true` for a new installation, `false` after an upgrade from a version without this setting), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
+| `GET /api/registration-policy` | `enabled` (default `false`), `allowAccountDeletion` (whether signed-in Users can delete their own account at `/account/delete`; default `true`), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
 | `PUT /api/registration-policy` | Change the policy. `enabled` is required; `allowAccountDeletion` is optional and keeps its value when left out. `400` if `enabled` is `true` while email delivery is not configured. |
 
 ## Signing keys

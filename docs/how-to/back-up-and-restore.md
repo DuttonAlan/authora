@@ -2,7 +2,7 @@
 
 This guide shows what to back up, how, and how to restore Authora without bringing revoked sessions and tokens back to life.
 
-Every change to Authora is tested with these steps: `tests/upgrade/run.sh` restores a backup of the same version and one of the previous release.
+Every change to Authora is tested with these steps: `tests/upgrade/run.sh` restores a backup of the same version and, if it can be upgraded, one of the previous release.
 
 ## What to back up
 

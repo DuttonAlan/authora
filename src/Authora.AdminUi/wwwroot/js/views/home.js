@@ -20,12 +20,11 @@ const areas = [
     { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', count: async () => (await api('GET', '/identity-providers')).length }
 ];
 
-// The areas of the audit log, as the audit page names them. Roles were removed after version 0.7; their events stay.
+// The areas of the audit log, as the audit page names them.
 const eventAreas = {
     account: 'Sign-in and account',
     user: 'Users',
     group: 'Groups',
-    role: 'Roles',
     'api-role': 'API Roles',
     client: 'Applications',
     scope: 'Scopes',
