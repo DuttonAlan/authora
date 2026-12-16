@@ -39,7 +39,7 @@ Note the **Issuer** (the `issuer` of the provider's `/.well-known/openid-configu
 
 ## 3. Create the provider in Authora
 
-In the admin interface, open **Security → Identity providers → New provider**, choose the kind *OpenID Connect provider*, and enter the values from steps 1 and 2. Or with the [admin API](../reference/admin-api.md#identity-providers):
+In the admin interface, open **Identity providers → New provider**, choose the kind *OpenID Connect provider*, and enter the values from steps 1 and 2. Or with the [admin API](../reference/admin-api.md#identity-providers):
 
 ```sh
 curl -X POST https://auth.example.com/api/identity-providers \

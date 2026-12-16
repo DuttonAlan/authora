@@ -4,7 +4,8 @@
 
 import { api } from '../api.js';
 import { basePath } from '../auth.js';
-import { badge, button, copyable, details, entityHeader, form, formatDate, formDialog, h, hint, initials, onceOnlyValue, pageHeader, panel, table, toast } from '../dom.js';
+import { badge, button, codeBlock, copyable, details, entityHeader, form, formatDate, formDialog, h, hint, initials, onceOnlyValue, pageHeader, panel, table, toast } from '../dom.js';
+import { icon } from '../icons.js';
 import { auditLink, confirmed, emptyToNull, filteredTable, imageField, run } from './common.js';
 
 const grantTypes = [
@@ -13,17 +14,40 @@ const grantTypes = [
     { value: 'client_credentials', label: 'Client Credentials – tokens for the Client itself, without a User (Confidential only)' }
 ];
 
+// What a new application can be. Everything else about it follows from the kind and can be changed on its page.
+const kinds = [
+    {
+        value: 'web', label: 'Web app with a server', type: 'Confidential', signsIn: true, placeholder: 'https://app.example.com/signin-oidc',
+        help: 'ASP.NET Core, Django, Spring, Next.js and others that can keep a secret.'
+    },
+    {
+        value: 'browser', label: 'Single-page, mobile or desktop app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
+        help: 'Runs on the device of the User, so it gets no secret.'
+    },
+    {
+        value: 'api', label: 'API', type: 'Confidential', signsIn: false,
+        help: 'Accepts tokens of your applications. Signs nobody in.'
+    },
+    {
+        value: 'service', label: 'Background service', type: 'Confidential', signsIn: false, grantTypes: ['client_credentials'],
+        help: 'Calls your APIs on its own, without a User.'
+    }
+];
+
+const defaultGrantTypes = ['authorization_code', 'refresh_token'];
+const defaultScopes = ['openid', 'profile', 'email'];
+
 // Client Credentials is opt-in, and only Confidential Clients can use it. The server refuses to newly allow it for a
 // first-party Client, so it is only offered there when already allowed, to keep or remove it.
-const defaultGrantTypes = ['authorization_code', 'refresh_token'];
 const canHaveClientCredentials = client => client.type === 'Confidential'
     && (!client.isFirstParty || client.grantTypes.includes('client_credentials'));
 const grantTypesFor = client => canHaveClientCredentials(client)
     ? grantTypes
     : grantTypes.filter(grantType => grantType.value !== 'client_credentials');
 
-// A Secret is shown only once, right after it was created. It is kept here only until the page is left.
-let issuedSecret = null;
+// What was just created: the Client and, for a Confidential one, its Secret, which is shown only once. It is kept here
+// only until the page is shown.
+let issued = null;
 
 /**
  * The list of Clients.
@@ -34,13 +58,13 @@ export async function list(context) {
     const clients = await api('GET', '/clients');
 
     return h('div', { class: 'stack' },
-        pageHeader('Clients', 'Applications that sign Users in with Authora.',
-            context.can('clients.create') ? button('Register Client', event => openRegister(context, event.currentTarget), 'primary') : null),
+        pageHeader('Applications', 'Apps that sign Users in with Authora, and the APIs they call. In OAuth, they are called Clients.',
+            context.can('clients.create') ? button('New application', event => openRegister(context, event.currentTarget), 'primary') : null),
         filteredTable(context, {
             rows: clients,
             columns: [
                 {
-                    label: 'Client', render: client => h('span', { class: 'person' },
+                    label: 'Application', render: client => h('span', { class: 'person' },
                         h('span', { class: 'avatar square', 'aria-hidden': 'true', text: initials(client.name).toUpperCase() }),
                         h('span', { class: 'person-text' },
                             h('span', { class: 'person-name', text: client.name }),
@@ -50,7 +74,7 @@ export async function list(context) {
                 { label: 'Status', render: client => statusBadge(client.status) }
             ],
             href: client => `#/clients/${client.id}`,
-            empty: 'No Clients exist yet. Register one to let an application sign Users in.',
+            empty: 'No applications yet. Add one to let it sign Users in.',
             placeholder: 'Search by name, Client Id or Resource Identifier',
             searchIn: client => [client.name, client.id, client.resourceIdentifier],
             filters: [
@@ -108,66 +132,94 @@ async function openRegister(context, trigger) {
     }
 
     formDialog({
-        title: 'Register Client',
-        description: 'An application that signs Users in with Authora, or an API that accepts its tokens.',
+        title: 'New application',
+        description: 'You get the settings for your app in the next step.',
         wide: true,
         content: close => registerForm(context, scopes, close)
     });
 }
 
 function registerForm(context, scopes, close) {
+    const missing = defaultScopes.filter(name => !scopes.some(scope => scope.name === name));
+
     const element = form([
-        { name: 'name', label: 'Name', required: true, maxLength: 100 },
+        { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Users see it when they sign in.' },
+        { name: 'kind', label: 'Type', type: 'choices', value: kinds[0].value, options: kinds },
         {
-            name: 'type', label: 'Type', type: 'select', value: 'Public', options: [
-                { value: 'Public', label: 'Public – a browser, mobile or desktop app without a Secret' },
-                { value: 'Confidential', label: 'Confidential – a server-side app with a Secret' }
-            ]
+            name: 'redirectUri', label: 'Redirect address', type: 'url', required: true, maxLength: 2048, placeholder: kinds[0].placeholder,
+            help: 'Where Users return after signing in; your library or framework names the path. HTTPS, or for tests on your computer http://127.0.0.1 with a port.'
         },
-        { name: 'grantTypes', label: 'Grant Types', type: 'checks', options: grantTypes, value: defaultGrantTypes },
-        { name: 'redirectUris', label: 'Redirect URIs', type: 'textarea', help: 'One per line. HTTPS, or HTTP only for 127.0.0.1 and [::1].' },
-        { name: 'postLogoutRedirectUris', label: 'Post-logout Redirect URIs', type: 'textarea', help: 'Optional. Where the application may send Users back after signing them out. One per line, same rules.' },
-        { name: 'accessTokenTTL', advanced: true, label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, help: 'Defaults to 3600.' },
-        { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, help: 'Must be longer than the Access Token lifetime.' },
         {
-            name: 'scopeIds', label: 'Allowed Scopes', type: 'checks',
-            options: scopes.map(scope => ({ value: scope.id, label: scope.name }))
+            name: 'postLogoutRedirectUris', advanced: true, label: 'Addresses after signing out', type: 'textarea',
+            help: 'Optional. Where the application may send Users after signing them out (Post-logout Redirect URIs). One per line, same rules.'
+        },
+        {
+            name: 'scopeIds', advanced: true, label: 'Allowed Scopes', type: 'checks',
+            options: scopes.map(scope => ({ value: scope.id, label: scope.name })),
+            value: scopes.filter(scope => defaultScopes.includes(scope.name)).map(scope => scope.id),
+            help: 'What the application may ask for. openid, profile and email are enough to sign Users in.'
         }
-    ], 'Register Client', async values => {
+    ], 'Create application', async values => {
+        const kind = kinds.find(candidate => candidate.value === values.kind);
+
+        // Hidden fields keep their values, so switching the type back and forth loses nothing; they are not sent.
+        const offered = new Set(scopes.filter(scope => isOffered(kind, scope)).map(scope => scope.id));
+
         const registered = await run(() => api('POST', '/clients', {
             name: values.name,
-            type: values.type,
-            grantTypes: values.grantTypes,
-            accessTokenTTL: values.accessTokenTTL,
-            refreshTokenTTL: values.refreshTokenTTL,
-            redirectUris: lines(values.redirectUris),
-            postLogoutRedirectUris: lines(values.postLogoutRedirectUris),
-            scopeIds: values.scopeIds
-        }), 'The Client was registered.');
+            type: kind.type,
+            grantTypes: kind.grantTypes ?? defaultGrantTypes,
+            redirectUris: kind.signsIn ? [values.redirectUri.trim()] : [],
+            postLogoutRedirectUris: kind.signsIn ? lines(values.postLogoutRedirectUris) : [],
+            scopeIds: values.scopeIds.filter(id => offered.has(id))
+        }), 'The application was created.');
 
         if (registered) {
-            issuedSecret = registered.secret ? { clientId: registered.id, secret: registered.secret.secret } : null;
+            issued = { clientId: registered.id, secret: registered.secret?.secret ?? null };
             close();
             context.navigate(`/clients/${registered.id}`);
         }
     }, { onCancel: close });
 
-    // Client Credentials is only for Confidential Clients: hide and clear it while Public is selected.
-    const type = element.querySelector('select[name="type"]');
-    const clientCredentials = element.querySelector('input[name="grantTypes"][value="client_credentials"]');
-    const showGrantTypes = () => {
-        const confidential = type.value === 'Confidential';
-        clientCredentials.closest('label').hidden = !confidential;
+    const fieldOf = name => element.querySelector(`[name="${name}"]`)?.closest('.field');
+    const warning = h('p', {
+        class: 'error',
+        text: `Not allowed for the application, because you cannot see the Scopes or they are missing: ${missing.join(', ')}. It cannot sign Users in until someone with the Permissions scopes.read and clients.update allows openid on its page.`
+    });
+    fieldOf('redirectUri').after(warning);
 
-        if (!confidential) {
-            clientCredentials.checked = false;
+    const showKind = () => {
+        const kind = kinds.find(candidate => candidate.value === element.elements.kind.value);
+        const redirectUri = element.elements.redirectUri;
+
+        fieldOf('redirectUri').hidden = !kind.signsIn;
+        redirectUri.required = kind.signsIn;
+        // A hidden field must not block the form with a value the browser rejects.
+        redirectUri.disabled = !kind.signsIn;
+        redirectUri.placeholder = kind.placeholder ?? '';
+        warning.hidden = !kind.signsIn || !missing.includes('openid');
+        fieldOf('postLogoutRedirectUris').hidden = !kind.signsIn;
+        // An API requests nothing; the Scopes it serves are chosen on its page.
+        element.querySelector('.advanced').hidden = kind.value === 'api';
+
+        for (const scope of scopes) {
+            element.querySelector(`input[name="scopeIds"][value="${scope.id}"]`).closest('label').hidden = !isOffered(kind, scope);
         }
     };
 
-    type.addEventListener('change', showGrantTypes);
-    showGrantTypes();
+    element.addEventListener('change', event => {
+        if (event.target.name === 'kind') {
+            showKind();
+        }
+    });
+    showKind();
 
     return element;
+}
+
+// System Scopes such as openid need a User, so a service cannot request them.
+function isOffered(kind, scope) {
+    return kind.signsIn || (kind.value === 'service' && !scope.isSystem);
 }
 
 function lines(text) {
@@ -188,15 +240,16 @@ function duration(seconds) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const [client, scopes, apiRoles] = await Promise.all([
+    const [client, scopes, apiRoles, discovery] = await Promise.all([
         api('GET', `/clients/${id}`),
         context.can('scopes.read') && context.can('clients.update') ? api('GET', '/scopes') : Promise.resolve(null),
-        api('GET', `/clients/${id}/api-roles`)
+        api('GET', `/clients/${id}/api-roles`),
+        loadDiscovery()
     ]);
 
-
-    const secret = issuedSecret?.clientId === id ? issuedSecret.secret : null;
-    issuedSecret = null;
+    const isNew = issued?.clientId === id;
+    const secret = isNew ? issued.secret : null;
+    issued = null;
 
     const canUpdate = context.can('clients.update');
 
@@ -209,6 +262,7 @@ export async function detail(context, id) {
             actions: [auditLink(context, 'client', client.id)]
         }),
         secret ? onceOnlyValue('Client Secret', secret) : null,
+        client.isAdminInterface ? null : connectPanel(client, discovery, isNew),
         h('div', { class: 'grid' },
             panel('Client',
                 details([
@@ -230,7 +284,7 @@ export async function detail(context, id) {
                 clientActions(context, client)),
             canUpdate ? panel('Edit', form([
                 { name: 'name', label: 'Name', required: true, value: client.name, maxLength: 100 },
-                { name: 'grantTypes', label: 'Grant Types', type: 'checks', options: grantTypesFor(client), value: client.grantTypes },
+                { name: 'grantTypes', advanced: true, label: 'Grant Types', type: 'checks', options: grantTypesFor(client), value: client.grantTypes },
                 { name: 'accessTokenTTL', advanced: true, label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, value: client.accessTokenTTL },
                 { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, value: client.refreshTokenTTL },
                 {
@@ -278,9 +332,143 @@ export async function detail(context, id) {
         postLogoutRedirectUrisPanel(context, client, canUpdate),
         presentationPanel(context, client, canUpdate),
         scopesPanel(context, client, scopes, canUpdate),
-        client.type === 'Confidential' ? apiPanel(context, client, canUpdate) : null,
-        client.resourceIdentifier || apiRoles.length > 0 ? apiRolesPanel(context, client, apiRoles, canUpdate) : null,
-        client.type === 'Confidential' ? secretsPanel(context, client) : null);
+        client.type === 'Confidential' ? secretsPanel(context, client) : null,
+        client.type === 'Confidential' ? apiSection(context, client, apiRoles, canUpdate) : null);
+}
+
+// The Issuer and the endpoints as applications see them. Without them, only the settings to copy are missing.
+async function loadDiscovery() {
+    try {
+        const response = await fetch(`${basePath()}/.well-known/openid-configuration`);
+
+        return response.ok ? await response.json() : null;
+    } catch {
+        return null;
+    }
+}
+
+// What the developer enters in the application, ready to copy, with an example that is open right after creating it.
+function connectPanel(client, discovery, isNew) {
+    if (discovery === null) {
+        return panel('Connect your application', h('p', { class: 'error', text: 'The settings could not be loaded. Reload the page.' }));
+    }
+
+    const signsIn = client.grantTypes.includes('authorization_code') && client.redirectUris.length > 0;
+    const scope = client.scopes.map(allowed => allowed.name).join(' ');
+    const rows = [
+        ['Issuer (authority)', copyable(discovery.issuer, 'Issuer')],
+        ['Client Id', copyable(client.id, 'Client Id')],
+        ...client.type === 'Confidential' ? [['Client Secret', 'Shown once when it is created. Lost it? Create a new one under Secrets.']] : []
+    ];
+
+    if (!signsIn) {
+        return panel('Connect your application',
+            hint('Enter these settings in your API or service.'),
+            details([
+                ...rows,
+                ...client.grantTypes.includes('client_credentials') ? [['Token endpoint', copyable(discovery.token_endpoint, 'token endpoint')]] : [],
+                ['Introspection endpoint', copyable(discovery.introspection_endpoint, 'introspection endpoint')]
+            ]),
+            guideLink('protect-an-api', 'How to protect an API'));
+    }
+
+    return panel('Connect your application',
+        hint('Enter these settings in any OpenID Connect library, or start from the example.'),
+        details([
+            ...rows,
+            ['Redirect URI', h('span', { class: 'badge-row' }, client.redirectUris.map(uri => copyable(uri, 'Redirect URI')))],
+            ['Scopes', scope ? copyable(scope, 'Scopes') : '–']
+        ]),
+        client.scopes.some(allowed => allowed.name === 'openid')
+            ? null
+            : h('p', { class: 'error', text: 'Allow the Scope openid below, so the application can sign Users in.' }),
+        h('details', { class: 'advanced', open: isNew },
+            h('summary', {}, icon('chevron'), 'Example code'),
+            h('div', { class: 'advanced-fields' }, client.type === 'Confidential'
+                ? codeBlock('ASP.NET Core', aspNetCoreExample(client, discovery))
+                : codeBlock('JavaScript with oidc-client-ts', javaScriptExample(client, discovery, scope)))),
+        guideLink('connect-an-application', 'More examples and troubleshooting'));
+}
+
+function guideLink(page, label) {
+    return h('p', {}, h('a', { class: 'more-link', href: `https://getauthora.dev/how-to/${page}`, target: '_blank', rel: 'noopener noreferrer' }, label, icon('chevron')));
+}
+
+// JSON strings are valid in C# and JavaScript, so no address can break out of the example.
+function aspNetCoreExample(client, discovery) {
+    const signedOut = client.postLogoutRedirectUris[0];
+
+    return [
+        '// dotnet add package Microsoft.AspNetCore.Authentication.OpenIdConnect',
+        '// dotnet user-secrets init',
+        '// dotnet user-secrets set "Authora:ClientSecret" "<your Client Secret>"',
+        '',
+        '// At the top of Program.cs:',
+        'using Microsoft.AspNetCore.Authentication.Cookies;',
+        'using Microsoft.AspNetCore.Authentication.OpenIdConnect;',
+        'using Microsoft.IdentityModel.Protocols.OpenIdConnect;',
+        '',
+        '// Before builder.Build():',
+        'builder.Services',
+        '    .AddAuthentication(options =>',
+        '    {',
+        '        options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;',
+        '        options.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;',
+        '    })',
+        '    .AddCookie()',
+        '    .AddOpenIdConnect(options =>',
+        '    {',
+        `        options.Authority = ${JSON.stringify(discovery.issuer)};`,
+        `        options.ClientId = ${JSON.stringify(client.id)};`,
+        '        options.ClientSecret = builder.Configuration["Authora:ClientSecret"];',
+        `        options.CallbackPath = ${JSON.stringify(new URL(client.redirectUris[0]).pathname)};`,
+        ...signedOut ? [`        options.SignedOutCallbackPath = ${JSON.stringify(new URL(signedOut).pathname)};`] : [],
+        '        options.ResponseType = OpenIdConnectResponseType.Code;',
+        '        options.ResponseMode = OpenIdConnectResponseMode.Query;',
+        '        options.MapInboundClaims = false;',
+        '        options.SaveTokens = true;',
+        '',
+        '        options.Scope.Clear();',
+        ...client.scopes.map(allowed => `        options.Scope.Add(${JSON.stringify(allowed.name)});`),
+        '    });',
+        'builder.Services.AddAuthorization();',
+        '',
+        '// After builder.Build(), a page that asks for sign-in:',
+        'app.MapGet("/me", (HttpContext context) => context.User.FindFirst("name")?.Value).RequireAuthorization();'
+    ].join('\n');
+}
+
+function javaScriptExample(client, discovery, scope) {
+    const signedOut = client.postLogoutRedirectUris[0];
+
+    return [
+        '// npm install oidc-client-ts',
+        "import { UserManager } from 'oidc-client-ts';",
+        '',
+        'const userManager = new UserManager({',
+        `  authority: ${JSON.stringify(discovery.issuer)},`,
+        `  client_id: ${JSON.stringify(client.id)},`,
+        `  redirect_uri: ${JSON.stringify(client.redirectUris[0])},`,
+        ...signedOut ? [`  post_logout_redirect_uri: ${JSON.stringify(signedOut)},`] : [],
+        "  response_type: 'code',",
+        `  scope: ${JSON.stringify(scope)},`,
+        '});',
+        '',
+        "await userManager.signinRedirect();              // on \"Sign in\"",
+        'const user = await userManager.signinCallback(); // on the page of the redirect address',
+        "await userManager.signoutRedirect();             // on \"Sign out\""
+    ].join('\n');
+}
+
+// Most applications are no API, so this stays closed for them.
+function apiSection(context, client, apiRoles, canUpdate) {
+    const isApi = Boolean(client.resourceIdentifier) || apiRoles.length > 0 || client.servedScopes.length > 0 || client.redirectUris.length === 0;
+
+    return h('details', { class: 'advanced', open: isApi },
+        h('summary', {}, icon('chevron'), 'Advanced: use as an API'),
+        h('div', { class: 'advanced-fields' },
+            apiPanel(context, client, canUpdate),
+            client.resourceIdentifier || apiRoles.length > 0 ? apiRolesPanel(context, client, apiRoles, canUpdate) : null));
 }
 
 // How the application appears to Users on the sign-in and consent pages: its logo and links (RFC 7591 client_uri,
@@ -641,7 +829,7 @@ function secretsPanel(context, client) {
 
             if (secret) {
                 // The page is shown again with the new Secret at the top.
-                issuedSecret = { clientId: client.id, secret: secret.secret };
+                issued = { clientId: client.id, secret: secret.secret };
                 await context.reload();
             }
         })) : null);

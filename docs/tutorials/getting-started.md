@@ -108,9 +108,9 @@ You are now in the admin interface. Outside of this local setup, Authora would f
 Click through the pages in the navigation:
 
 - **Users** shows one User: you. Open it to see your Roles and your effective Permissions. You have the Role `admin`, which holds every Permission.
-- **Roles** shows the `admin` Role. It is a System Role, which Authora created and protects.
-- **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile` and `email` for OpenID Connect, and `authora.admin` for the admin API.
-- **Clients** lists the Client `Authora Admin UI`. It is the admin interface you are using right now: it signs in at Authora like any other application.
+- **Advanced** → **Roles** shows the `admin` Role. It is a System Role, which Authora created and protects.
+- **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile` and `email` for OpenID Connect, and `authora.admin` for the admin API.
+- **Applications** lists `Authora Admin UI`. It is the admin interface you are using right now: it signs in at Authora like any other application.
 - **Audit log** shows what has happened so far, including your sign-in (`account.sign-in`) and the creation of the first administrator (`system.administrator-bootstrapped`).
 
 ## 7. Remove the bootstrap password

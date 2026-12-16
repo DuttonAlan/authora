@@ -289,7 +289,8 @@ export function details(entries) {
 /**
  * A form with fields.
  * @param {Array<object>} fields The fields: name, label, type ("text", "email", "password", "number", "textarea",
- *     "select", "checkbox", "checks", "datetime-local"), and optional value, required, options, help, disabled, ...
+ *     "select", "checkbox", "checks", "choices", "datetime-local"), and optional value, required, options, help,
+ *     disabled, ... "choices" are radio buttons; each option can have its own help and be disabled.
  *     Fields with "advanced" are shown in a collapsed section at the end.
  * @param {string} submitLabel The label of the submit button.
  * @param {(values: object, form: HTMLFormElement) => Promise<void>} onSubmit Called with the values.
@@ -372,6 +373,23 @@ function field(definition) {
                     }),
                     h('span', { text: option.label })))),
                 help);
+        case 'choices':
+            return h('fieldset', { class: 'field' },
+                h('legend', { text: definition.label }),
+                h('div', { class: 'choices' }, (definition.options ?? []).map((option, index) => h('label', { class: 'check choice' },
+                    h('input', {
+                        type: 'radio',
+                        name: definition.name,
+                        value: option.value,
+                        checked: option.value === definition.value,
+                        disabled: definition.disabled || option.disabled,
+                        'aria-labelledby': `${id}-${index}`,
+                        'aria-describedby': option.help ? `${id}-${index}-help` : null
+                    }),
+                    h('span', { class: 'choice-text' },
+                        h('span', { class: 'choice-label', id: `${id}-${index}`, text: option.label }),
+                        option.help ? h('span', { class: 'help', id: `${id}-${index}-help`, text: option.help }) : null)))),
+                help);
         default:
             input = h('input', {
                 ...common,
@@ -428,6 +446,18 @@ export function copyable(value, label) {
     return h('span', { class: 'copyable' },
         h('code', { text: value }),
         h('button', { type: 'button', class: 'icon-button', 'aria-label': `Copy ${label}`, title: 'Copy', onClick: () => copy(value) }, icon('copy')));
+}
+
+/**
+ * A block of code with a copy button.
+ * @param {string} title What the code is, e.g. "ASP.NET Core".
+ * @param {string} code The code.
+ * @returns {HTMLElement} The element.
+ */
+export function codeBlock(title, code) {
+    return h('figure', { class: 'code-block' },
+        h('figcaption', {}, h('span', { text: title }), button('Copy', () => copy(code), 'small')),
+        h('pre', { tabindex: '0', 'aria-label': title }, h('code', { text: code })));
 }
 
 /**

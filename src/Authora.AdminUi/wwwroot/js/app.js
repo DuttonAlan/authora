@@ -46,33 +46,33 @@ const routes = [
     { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
 ];
 
-// Two levels at most: a group heading and its pages.
+// The pages most administrators need in groups, then the rest in a collapsed one.
 const navigation = [
-    { items: [{ path: '/', label: 'Overview', icon: 'overview' }] },
     {
-        label: 'Directory', items: [
-            { path: '/users', label: 'Users', icon: 'users', permission: 'users.read' },
-            { path: '/groups', label: 'Groups', icon: 'groups', permission: 'groups.read' },
-            { path: '/roles', label: 'Roles', icon: 'roles', permission: 'roles.read' }
-        ]
-    },
-    {
-        label: 'Applications', items: [
-            { path: '/clients', label: 'Clients', icon: 'clients', permission: 'clients.read' },
-            { path: '/scopes', label: 'Scopes', icon: 'scopes', permission: 'scopes.read' }
-        ]
-    },
-    {
-        label: 'Security', items: [
-            { path: '/sign-in-policy', label: 'Sign-in', icon: 'shield', permission: 'sign-in-policy.read' },
-            { path: '/registration', label: 'Registration', icon: 'userPlus', permission: 'registration.read' },
-            { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
+        items: [
+            { path: '/', label: 'Overview', icon: 'overview' },
+            { path: '/clients', label: 'Applications', icon: 'clients', permission: 'clients.read' },
             { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify', 'audit.export'] }
         ]
     },
     {
+        label: 'Directory', items: [
+            { path: '/users', label: 'Users', icon: 'users', permission: 'users.read' },
+            { path: '/groups', label: 'Groups', icon: 'groups', permission: 'groups.read' }
+        ]
+    },
+    {
         label: 'Settings', items: [
-            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
+            { path: '/sign-in-policy', label: 'Sign-in', icon: 'shield', permission: 'sign-in-policy.read' },
+            { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
+            { path: '/registration', label: 'Registration', icon: 'userPlus', permission: 'registration.read' },
+            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' }
+        ]
+    },
+    {
+        label: 'Advanced', collapsed: true, items: [
+            { path: '/roles', label: 'Roles', icon: 'roles', permission: 'roles.read' },
+            { path: '/scopes', label: 'Scopes', icon: 'scopes', permission: 'scopes.read' },
             { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
         ]
     }
@@ -88,6 +88,7 @@ const narrow = window.matchMedia('(max-width: 899px)');
 const listAddresses = new Map();
 let me = null;
 let renderCount = 0;
+let advancedOpen = false;
 
 async function start() {
     menuButton.appendChild(icon('menu'));
@@ -248,11 +249,22 @@ function renderNavigation(path) {
             return null;
         }
 
-        return h('div', { class: 'nav-group' },
-            group.label ? h('p', { class: 'nav-heading', text: group.label }) : null,
-            h('ul', {}, items.map(item => h('li', {},
-                h('a', { href: `#${item.path}`, class: item.path === current ? 'active' : null, 'aria-current': item.path === current ? 'page' : null },
-                    icon(item.icon), h('span', { text: item.label }))))));
+        const links = h('ul', {}, items.map(item => h('li', {},
+            h('a', { href: `#${item.path}`, class: item.path === current ? 'active' : null, 'aria-current': item.path === current ? 'page' : null },
+                icon(item.icon), h('span', { text: item.label })))));
+
+        if (!group.collapsed) {
+            return h('div', { class: 'nav-group' }, group.label ? h('p', { class: 'nav-heading', text: group.label }) : null, links);
+        }
+
+        // Open on its own pages, and otherwise as the User left it: the navigation is built again on every page.
+        const section = h('details', { class: 'nav-group advanced', open: advancedOpen || items.some(item => item.path === current) },
+            h('summary', {}, icon('chevron'), group.label),
+            links);
+
+        section.querySelector('summary').addEventListener('click', () => { advancedOpen = !section.open; });
+
+        return section;
     }));
 }
 

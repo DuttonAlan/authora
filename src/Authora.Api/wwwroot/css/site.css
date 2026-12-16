@@ -3,7 +3,7 @@
  * decoration (the account pages lift their cards with a faint shadow), and one accent for what you can act on.
  * Teal, red and amber only ever mean a state.
  * The values here are the defaults; /branding.css, loaded after this file, replaces them with the Branding that an
- * administrator chose (Settings > Appearance). The Content Security Policy loads no fonts, so the type is the
+ * administrator chose (page Appearance). The Content Security Policy loads no fonts, so the type is the
  * system's. The page follows the system appearance unless the Branding fixes it.
  */
 :root {

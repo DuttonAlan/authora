@@ -2,23 +2,25 @@
 
 This guide shows how to let users of your application sign in with Authora through OpenID Connect. Any certified OpenID Connect library works; this guide gives the settings Authora needs and examples for ASP.NET Core and for single-page applications.
 
-## 1. Register the Client
+## 1. Create the application
 
-In the admin interface, open **Clients** → **Register Client**:
+In the admin interface, open **Applications** → **New application** and enter a name, the type and the redirect address:
 
-| Your application | Type | Redirect URI |
+| Your application | Type | Redirect address |
 |---|---|---|
-| Server-side web app (ASP.NET Core, Spring, Django, Node with sessions, …) | `Confidential` | e.g. `https://app.example.com/signin-oidc` |
-| Single-page app, mobile or desktop app | `Public` | e.g. `https://app.example.com/callback`, or `http://127.0.0.1:{port}/callback` for desktop apps |
+| Server-side web app (ASP.NET Core, Spring, Django, Node with sessions, …) | **Web app with a server** (a Confidential Client) | e.g. `https://app.example.com/signin-oidc` |
+| Single-page app, mobile or desktop app | **Single-page, mobile or desktop app** (a Public Client) | e.g. `https://app.example.com/callback`, or `http://127.0.0.1:{port}/callback` for desktop apps |
 
-- Allow the Scopes the application needs, at least `openid`. Add `profile` for the name and `email` for the Email address.
-- Keep the Grant Type `Refresh Token` only if the application needs tokens while the user is away.
-- Redirect URIs must match exactly, including the path and a trailing slash. They must use HTTPS; plain HTTP is only allowed for `127.0.0.1` and `[::1]`.
-- To sign users out of Authora from the application, also enter a **Post-logout Redirect URI**: where Authora sends the user back after signing out, e.g. `https://app.example.com/signout-callback-oidc` for ASP.NET Core. Same rules as Redirect URIs.
+- The redirect address (Redirect URI) is where Authora sends users back after they signed in. Your library or framework names its path. Redirect URIs must match exactly, including the path and a trailing slash. They must use HTTPS; plain HTTP is only allowed for `127.0.0.1` and `[::1]`.
+- To sign users out of Authora from the application, also enter **Advanced** → **Addresses after signing out** (Post-logout Redirect URIs): where Authora sends the user back, e.g. `https://app.example.com/signout-callback-oidc` for ASP.NET Core. Same rules as Redirect URIs.
+- The application may ask for `openid`, `profile` (the name) and `email` (the Email address). Change that under **Advanced** → **Allowed Scopes**.
+- The application also gets Refresh Tokens. If it needs no tokens while the user is away, clear **Refresh Token** under **Edit** → **Advanced** on its page.
 
-For a Confidential Client, Authora shows the **Client Secret once**, right after registration. Store it in your application's secret store. Secrets expire after one year by default; create a new one under **Secrets** before that, deploy it, then revoke the old one.
+For a Confidential Client, Authora shows the **Client Secret once**, right after you create the application. Store it in your application's secret store. Secrets expire after one year by default; create a new one under **Secrets** before that, deploy it, then revoke the old one.
 
 ## 2. Configure the library
+
+The page of the application shows its settings under **Connect your application**, ready to copy, with example code for ASP.NET Core or `oidc-client-ts`. For any other library:
 
 | Setting | Value |
 |---|---|
@@ -116,6 +118,15 @@ await userManager.signoutRedirect();                // on "Sign out": ends the A
 Authora allows cross-origin calls to `/oauth/token`, `/oauth/revoke` and `/oauth/userinfo` from the origins of the Redirect URIs of enabled Clients, so a browser app can call them directly.
 
 ## 3. Test it
+
+With the Authora of [Getting started](../tutorials/getting-started.md) on your own computer, your application must first trust its self-signed certificate, because it calls Authora itself. Otherwise the sign-in fails with a certificate error. Run this in the folder of Authora:
+
+- **Windows:** `certutil -user -addstore Root secrets\tls.crt`
+- **macOS:** `security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db secrets/tls.crt`
+- **Debian and Ubuntu:** `sudo cp secrets/tls.crt /usr/local/share/ca-certificates/authora-local.crt && sudo update-ca-certificates`
+- **Node.js** ignores these by default: start the application with `NODE_EXTRA_CA_CERTS` set to the path of `secrets/tls.crt`.
+
+Keep `secrets/tls.key` to yourself and remove the certificate from the trust store when you are done. In production, use a certificate from a public authority instead.
 
 Sign in through your application. The first time, Authora shows a consent screen that lists the requested Scopes. Afterwards it remembers the approval and asks again only for Scopes the user has not approved yet, or when your application sends `prompt=consent`. Users withdraw it under *Connected applications* (`/account/consents`). In the admin interface, the **Audit log** shows the sign-in.
 

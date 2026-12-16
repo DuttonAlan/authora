@@ -6,7 +6,7 @@ The example protects an orders API that applications may read with the Scope `or
 
 ## 1. Create a Scope for the API
 
-In the admin interface, open **Scopes** → **New Scope**:
+In the admin interface, open **Advanced** → **Scopes** → **New Scope**:
 
 | Field | Value |
 |---|---|
@@ -18,13 +18,12 @@ Write the display name for users: it is what they approve.
 
 ## 2. Register the API as a Confidential Client
 
-The API needs credentials to call the introspection endpoint. Open **Clients** → **Register Client**:
+The API needs credentials to call the introspection endpoint. Open **Applications** → **New application**:
 
 - **Name:** `Orders API`
-- **Type:** `Confidential`
-- No Redirect URIs and no allowed Scopes: the API never signs users in.
+- **Type:** **API**. It gets no Redirect URIs and no allowed Scopes, because it never signs users in.
 
-Copy the **Client Secret** shown after registration; it is shown only once. Copy the **Client Id** too.
+Copy the **Client Secret** shown after creating it; it is shown only once. Copy the **Client Id** too.
 
 ## 3. Let the API serve the Scope
 
@@ -34,7 +33,7 @@ An API only learns about tokens that are meant for it and contain a Scope it ser
 
 ## 4. Give the API a Resource Identifier
 
-In the **API** panel of the `Orders API` Client, set the **Resource Identifier**, e.g. `https://orders.example.com`, and save. It is an absolute HTTPS URI without query or fragment, usually the API's base URL, and unique among all Clients. Applications name it with the `resource` parameter ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) to get a token that is meant for this API only: other APIs that serve the same Scopes see it as inactive, and it keeps only the Scopes this API serves.
+On the page of the `Orders API` Client, in the **API** panel at the end, set the **Resource Identifier**, e.g. `https://orders.example.com`, and save. It is an absolute HTTPS URI without query or fragment, usually the API's base URL, and unique among all Clients. Applications name it with the `resource` parameter ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) to get a token that is meant for this API only: other APIs that serve the same Scopes see it as inactive, and it keeps only the Scopes this API serves.
 
 With **Advanced** → **Require the resource parameter**, the API no longer sees tokens requested without `resource`, only those that name it. Turn it on once all applications send `resource`; for a new API whose applications send it from the start, turn it on right away.
 
@@ -131,8 +130,8 @@ Many frameworks have a ready-made OAuth 2.0 introspection handler; configure it 
 
 A service without a user, e.g. a nightly job that reads orders, gets a token for itself with the Client Credentials Grant (`grant_type=client_credentials`).
 
-1. Register the service as a Client: **Clients** → **Register Client**, Type `Confidential`, no Redirect URIs. Under **Grant Types**, check only **Client Credentials**. Copy the Client Id and the Secret.
-2. In its **Scopes** panel, check **Allowed** for `orders.read`. Only Scopes you allow can be requested; System Scopes such as `openid` never can, because they need a user.
+1. Register the service as a Client: **Applications** → **New application**, Type **Background service**. It may use only the Client Credentials Grant. Copy the Client Id and the Secret.
+2. In its **Scopes** panel, check **Allowed** for `orders.read`, or do it right away in the form under **Advanced**. Only Scopes you allow can be requested; System Scopes such as `openid` never can, because they need a user.
 3. Request a token with the service's credentials:
 
    ```sh

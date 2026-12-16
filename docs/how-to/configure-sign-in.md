@@ -6,15 +6,17 @@ You need the Permission `sign-in-policy.update` (to look only: `sign-in-policy.r
 
 ## Pick the settings
 
-Open **Security** → **Sign-in** in the admin interface.
+Open **Sign-in** in the admin interface and choose how Users sign in:
 
-| Users sign in with | Turn on |
+| Choice | Users sign in with |
 |---|---|
-| Email and password (the default) | **Email and password** |
-| Email and a code sent to it | **Email and code** |
-| Only a passkey | **Passkey** |
-| Password, then a code by email | **Email and password**, **Send a code by email after the password** |
-| Password, then an app or passkey | **Email and password**, **Require a second step for everyone** |
+| **Password** (the default) | Email and password |
+| **Code by email** | Email and a code sent to it, without a password |
+| **Password or passkey** | either of them, as they like |
+| **Passkey only** | a passkey |
+| **Custom** | any combination of **Email and password**, **Email and code** and **Passkey**; also **Send a code by email after the password** |
+
+With each choice, **Require a second step for everyone** makes Users also use an authenticator app or a passkey.
 
 If several ways are on, Users choose on the sign-in page. Accounts at [identity providers](add-an-external-identity-provider.md) are turned on and off on their own.
 
@@ -26,9 +28,9 @@ Good to know:
 
 ## Switch to passkeys only
 
-1. Turn on **Passkey** and leave the other ways on. From now on, new passkeys work without an email address.
+1. Choose **Password or passkey**. If Users also sign in with a code by email, choose **Custom** and turn on **Passkey** as well. From now on, new passkeys work without an email address.
 2. Ask Users to add a passkey under **Security** → **Passkeys**, or to sign in once with the one they have. Passkeys added earlier may only work as a second step; signing in with one shows that it works.
-3. Turn off the other ways. Before saving, Authora tells you how many Users would have no way to sign in.
+3. Choose **Passkey only**. Before saving, Authora tells you how many Users would have no way to sign in.
 
 Authora refuses settings with which you could not sign in yourself.
 

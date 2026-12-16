@@ -8,14 +8,14 @@ The admin API accepts Authora's own Access Tokens that contain the Scope `author
 
 ## 1. Register a Client for your scripts
 
-In the admin interface, **Clients** → **Register Client**:
+In the admin interface, **Applications** → **New application**:
 
 | Field | Value |
 |---|---|
 | Name | e.g. `Admin scripts` |
-| Type | `Public` |
-| Redirect URIs | `http://127.0.0.1:8080/callback` |
-| Allowed Scopes | `authora.admin` |
+| Type | **Single-page, mobile or desktop app** |
+| Redirect address | `http://127.0.0.1:8080/callback` |
+| **Advanced** → Allowed Scopes | only `authora.admin` |
 
 Only allow `authora.admin` for Clients you control. Users still have to approve it on the consent screen (*Manage Authora*).
 

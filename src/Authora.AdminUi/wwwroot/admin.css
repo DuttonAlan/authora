@@ -8,7 +8,7 @@
  * Tokens, shared in look with the sign-in and account pages (Authora.Api/wwwroot/css/site.css): the same cool greys,
  * corners and faint card shadow, so both read as one product. /branding.css sets the accent and the greys of both.
  * Quiet neutrals and hairlines carry the layout, so the few colors stand out. One accent (Authora's indigo,
- * from the logo and the website, or the one from Settings > Appearance) marks what you can act on and where you
+ * from the logo and the website, or the one from Appearance page) marks what you can act on and where you
  * are; teal, red and amber only ever mean a state: succeeded or active, failed or removed, needs a look. The charts
  * have their own two colors (--chart-*), checked for color blindness against both surfaces, so a custom accent
  * cannot make the series hard to tell apart.
@@ -18,7 +18,7 @@
  */
 :root {
     /* The greys are those of the sign-in and account pages (site.css, the Cool tone of the Branding); /branding.css
-       replaces them, like the accent, with the tone chosen under Settings > Appearance. */
+       replaces them, like the accent, with the tone chosen on the Appearance page. */
     --bg: #f5f7fa;
     --sidebar: var(--bg);
     --surface: #ffffff;
@@ -268,7 +268,7 @@ main:focus, main:focus-visible {
     margin-top: 20px;
 }
 
-/* Small mono labels in capitals name the groups: they organize the page and stay out of the way. */
+/* Small mono labels in capitals organize the page and stay out of the way. */
 .nav-heading, .kpi-label {
     color: var(--text-2);
     font-family: var(--mono);
@@ -280,6 +280,18 @@ main:focus, main:focus-visible {
 
 .nav-heading {
     padding: 0 10px 8px;
+}
+
+.nav-group.advanced summary {
+    display: flex;
+    gap: 10px;
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+}
+
+.nav-group.advanced summary:hover {
+    background: var(--hover);
 }
 
 .sidebar ul {
@@ -992,6 +1004,82 @@ select {
     display: grid;
     gap: 16px;
     margin-top: 12px;
+}
+
+/* Radio buttons with an explanation each, e.g. the kind of a new application. */
+.choices {
+    display: grid;
+    gap: 8px;
+}
+
+.field label.choice {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
+.field label.choice:hover {
+    border-color: var(--line-strong);
+}
+
+.field label.choice:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.field label.choice:has(input:disabled) {
+    cursor: not-allowed;
+}
+
+.choice input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.choice-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.choice-label {
+    font-weight: 600;
+}
+
+.choice-text .help {
+    margin-top: 0;
+}
+
+.code-block {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.code-block figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 6px 6px 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.code-block pre {
+    margin: 0;
+    padding: 12px;
+    overflow-x: auto;
+    background: var(--surface-2);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+
+.code-block pre code {
+    white-space: pre;
+    overflow-wrap: normal;
 }
 
 .form-actions {
