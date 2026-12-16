@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The quick start on the website and in the README did not create the certificate of the mail catcher, so Authora stopped at startup.
 - The page of an application in the admin interface, and the tutorial, said that Users are asked for consent on every sign-in. They are asked the first time, and again only for Scopes they have not approved yet.
+- When the shutdown timeout passed while Authora was stopping, an email in progress was sometimes not cancelled, and the log showed an `ObjectDisposedException`.
 
 ### Removed
 

@@ -51,14 +51,7 @@ public sealed class BackgroundEmailDeliveryService(
         // The timeout passed first: give up on the email in progress and the rest of the queue.
         if (ExecuteTask is { IsCompleted: false })
         {
-            try
-            {
-                await _abort.CancelAsync();
-            }
-            catch (ObjectDisposedException)
-            {
-                // The host gave up waiting at the same timeout and disposed the service meanwhile; Dispose cancelled it.
-            }
+            await _abort.CancelAsync();
         }
     }
 
@@ -72,8 +65,9 @@ public sealed class BackgroundEmailDeliveryService(
             return;
         }
 
+        // Not disposed: the host may dispose the service while CancelAsync in StopAsync is still running, and disposing
+        // the source then drops the cancellation. Without a timer or wait handle, it holds nothing to release.
         _abort.Cancel();
-        _abort.Dispose();
         base.Dispose();
     }
 
