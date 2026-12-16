@@ -1,8 +1,8 @@
 # Two Authora instances behind Caddy on https://localhost:8443, against one PostgreSQL database, for trying out a
 # deployment with several instances. Guide: docs/how-to/run-several-instances.md.
 #
-# Uses the .env and secrets/ of the repository root, created as in docs/tutorials/getting-started.md
-# (tls.crt, tls.key). Email is not configured. From the repository root:
+# Uses the .env of the repository root, created as in docs/tutorials/getting-started.md, and the certificate in its
+# secrets/, created on the first start. Email is not configured. From the repository root:
 #
 #   docker compose -f examples/several-instances/compose.yaml --env-file .env up --build
 #
@@ -38,6 +38,12 @@ x-authora: &authora
   networks: [authora]
 
 services:
+  # Creates the self-signed certificate in secrets/ of the repository root if it is missing, then exits.
+  certificates:
+    extends:
+      file: ../../docker-compose.yml
+      service: certificates
+
   db:
     image: postgres:18-alpine
     environment:
@@ -58,8 +64,9 @@ services:
   migrate:
     build:
       context: ../..
-      target: migrator
-    image: authora-migrator:local
+      target: runtime
+    image: authora:local
+    command: [migrate]
     environment:
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
     depends_on:
@@ -74,13 +81,18 @@ services:
   # Terminates TLS and spreads the requests over both instances, without sticky sessions.
   proxy:
     image: caddy:2-alpine
-    depends_on: [authora-1, authora-2]
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      authora-1:
+        condition: service_started
+      authora-2:
+        condition: service_started
     ports:
       - "8443:8443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ../../secrets/tls.crt:/run/caddy/tls.crt:ro
-      - ../../secrets/tls.key:/run/caddy/tls.key:ro
+      - ../../secrets:/run/caddy:ro
     networks: [authora]
 
 networks:

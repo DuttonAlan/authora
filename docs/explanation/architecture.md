@@ -57,7 +57,7 @@ The schemas separate data by how it is used and protected. `auth` changes consta
 
 Rules that must hold across concurrent requests, such as "never remove the last administrator" and "nobody grants more than they hold", run in a transaction with a PostgreSQL advisory lock, so two instances cannot both pass the check.
 
-Authora never changes its schema at startup. Migrations are a separate, explicit step, so a deployment never alters the database by accident and the application user needs no rights to change the schema.
+By default, Authora does not change its schema at startup. Migrations are a separate, explicit step, the command `migrate`, so a deployment never alters the database by accident and the application user needs no rights to change the schema. A small installation can trade that for simpler upgrades with [`Authora:Database:MigrateAtStartup`](../reference/configuration.md#database).
 
 ## What is not in the database
 

@@ -17,7 +17,8 @@ services:
       retries: 30
 
   migrate:
-    image: ${MIGRATOR_IMAGE:-authora-migrator:upgrade}
+    image: ${AUTHORA_IMAGE:-authora:upgrade}
+    command: [migrate]
     profiles: [tools]
     environment:
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora_migrator;Password=upgrade

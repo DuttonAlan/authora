@@ -12,6 +12,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 5001 – 5041 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035), setup links used without a password (5036), other devices signed out by the User at `/account/security` (5037: one Session, 5038: all other Sessions), a User who deleted their account at `/account/delete` (5039; 5040, a warning: the notice email was not queued because the queue was full) and a User who downloaded their data at `/account/data` (5041) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7003 – 7009 | Seeding at startup |
+| 7010 – 7011 | Database migrations: applied (7010), or pending at startup (7011) |
 | 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
 | 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10003, 10006 – 10007 | Groups |
@@ -315,6 +316,7 @@ See [Metrics and traces](telemetry.md).
 | 7006 | Warning | No administrator who can sign in exists | Nobody can manage Authora. |
 | 7007 | Warning | … a bootstrap password is still configured | Remove `Authora:Bootstrap:Administrator:Password`. |
 | 7009 | Warning | The Client of the admin interface was not created | The Issuer gives an invalid Redirect URI; the admin interface cannot be used. |
+| 7011 | Error | The database schema is outdated: … migration(s) are pending | Authora does not work correctly until they are applied, see [Apply database migrations and upgrade](../how-to/upgrade-authora.md). |
 | 8002 | Error | The cleanup of expired data failed | Retried with the next run. |
 | 18013 | Warning | Gave up sending the Logout Token … | A Client was not told that a User signed out. Check that its Back-Channel Logout URI is reachable from Authora. |
 | 18015 | Error | Sending back-channel logout notifications failed | Retried with the next run. |
@@ -342,6 +344,7 @@ See [Metrics and traces](telemetry.md).
 | 8004 | Information | The hash chain of the audit log starts at Sequence … | Written only by the cleanup; compare with `system.audit-chain-truncated` events. |
 | 25001 – 25005, 25011 | Information, Warning | Generated / signs from now on / retired / removed / revoked, Tokens are signed with key … | The lifecycle of the signing keys. The audit log records it too. |
 | 7004, 7008 | Warning, Information | Created the first administrator / the Client of the admin interface | Changes made by the seeding at startup. |
+| 7010 | Information | The database schema is now at migration … | When the schema was changed. |
 
 ## Log level
 

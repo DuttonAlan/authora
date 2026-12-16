@@ -85,7 +85,7 @@ Dependencies point inward only: `Api → Core ← Infrastructure`. [Architecture
   ```sh
   dotnet ef migrations add <Name> --project src/Authora.Infrastructure --startup-project src/Authora.Api
   ```
-- Authora never migrates at startup. Note in the changelog if a migration is not compatible with the previous version running.
+- Migrations can run while the server starts (`Authora:Database:MigrateAtStartup`) or before it (`migrate`). Note in the changelog if a migration is not compatible with the previous version running.
 
 **Admin interface**
 

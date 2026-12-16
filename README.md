@@ -75,31 +75,22 @@ sequenceDiagram
 - **An audit log you can prove**: every event is sealed into a hash chain you can verify and stream to other systems
 - **Automatic signing keys**: generated, published ahead, rotated and retired by Authora, without a restart
 - **Observable**: health checks, metrics, traces and documented log events
-- **Container images** for the server and its migrations on GitHub Container Registry
+- **One container image** on GitHub Container Registry, which also applies the database migrations
 
 ## Quick start
 
-Two container images and a PostgreSQL database. Start it on your laptop with Docker Compose, then move the same images to production. You need Docker and OpenSSL.
+One container image and a PostgreSQL database. Start it on your laptop with Docker Compose, then move the same image to production. You need Docker.
 
 ```sh
 git clone https://github.com/DuttonAlan/Authora.git && cd Authora
-
-mkdir -p secrets
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout secrets/tls.key -out secrets/tls.crt
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=mailpit" \
-  -addext "subjectAltName=DNS:mailpit" -keyout secrets/mail-tls.key -out secrets/mail-tls.crt
-chmod 644 secrets/*
 
 cp .env.example .env    # then set POSTGRES_PASSWORD and AUTHORA_ADMIN_PASSWORD
 docker compose up --build
 ```
 
-On Windows, run the commands in Git Bash and enter `export MSYS_NO_PATHCONV=1` first. Otherwise Git Bash turns `/CN=localhost` into a file path, and `openssl` fails.
-
 Open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in with the administrator from `.env`.
 
-From there, the [ASP.NET Core example](examples/aspnet-core/README.md) is a small app you can sign in to, and [Your first application](docs/tutorials/first-application.md) shows each step of the protocol by hand. For production, use the published images `ghcr.io/duttonalan/authora` and `ghcr.io/duttonalan/authora-migrator` and follow [Deploy to production](docs/how-to/deploy-to-production.md).
+From there, the [ASP.NET Core example](examples/aspnet-core/README.md) is a small app you can sign in to, and [Your first application](docs/tutorials/first-application.md) shows each step of the protocol by hand. For production, use the published image `ghcr.io/duttonalan/authora` and follow [Deploy to production](docs/how-to/deploy-to-production.md).
 
 ## Connect an application
 

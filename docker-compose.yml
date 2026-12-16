@@ -3,7 +3,6 @@
 #
 # Before the first start:
 #   cp .env.example .env              # then set the passwords in .env
-#   mkdir -p secrets                  # create the keys below, see the tutorial
 #   docker compose up --build
 #
 # With metrics and traces (Collector, Prometheus on http://localhost:9090, Jaeger on http://localhost:16686), see
@@ -13,6 +12,33 @@
 name: authora
 
 services:
+  # Creates the self-signed certificates in ./secrets if they are missing, then exits. To renew one, delete its files.
+  # Uses the base image of Authora, which contains openssl.
+  certificates:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    # Root, because Docker creates ./secrets as root on Linux. Needs no network.
+    user: "0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        create() {
+          if [ -s "$$1.crt" ] && [ -s "$$1.key" ]; then
+            echo "$$1.crt exists."
+            return
+          fi
+          openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=$$2" -addext "subjectAltName=$$3" \
+            -keyout "$$1.key" -out "$$1.crt" 2> /dev/null
+          # Authora runs as another user. Only acceptable for local evaluation.
+          chmod 644 "$$1.key" "$$1.crt"
+          echo "$$1.crt created."
+        }
+        cd /secrets
+        create tls localhost DNS:localhost,IP:127.0.0.1
+        create mail-tls mailpit DNS:mailpit
+    volumes:
+      - ./secrets:/secrets
+
   db:
     image: postgres:18-alpine
     environment:
@@ -28,31 +54,22 @@ services:
       timeout: 5s
       retries: 30
 
-  # Applies the database migrations, then exits. Authora never migrates at startup.
-  migrate:
-    build:
-      context: .
-      target: migrator
-    image: authora-migrator:local
-    environment:
-      ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
-    depends_on:
-      db:
-        condition: service_healthy
-
   # Catches every email Authora sends; read them at http://localhost:8025. Requires STARTTLS with the certificate
   # from ./secrets, like a real mail server outside Development.
   mailpit:
     image: axllent/mailpit:v1.34.1
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
     environment:
-      MP_SMTP_TLS_CERT: /run/mailpit/tls.crt
-      MP_SMTP_TLS_KEY: /run/mailpit/tls.key
+      MP_SMTP_TLS_CERT: /run/mailpit/mail-tls.crt
+      MP_SMTP_TLS_KEY: /run/mailpit/mail-tls.key
       MP_SMTP_REQUIRE_STARTTLS: "true"
     ports:
       - "127.0.0.1:8025:8025"
     volumes:
-      - ./secrets/mail-tls.crt:/run/mailpit/tls.crt:ro
-      - ./secrets/mail-tls.key:/run/mailpit/tls.key:ro
+      # The whole directory: Docker would create a directory for each single file that does not exist yet.
+      - ./secrets:/run/mailpit:ro
 
   authora:
     build:
@@ -60,8 +77,10 @@ services:
       target: runtime
     image: authora:local
     depends_on:
-      migrate:
+      certificates:
         condition: service_completed_successfully
+      db:
+        condition: service_healthy
       mailpit:
         condition: service_started
     ports:
@@ -73,6 +92,8 @@ services:
       Kestrel__Certificates__Default__KeyPath: /run/authora/tls.key
       AllowedHosts: localhost
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
+      # Creates and updates the tables when Authora starts. Off by default, see docs/how-to/upgrade-authora.md.
+      Authora__Database__MigrateAtStartup: "true"
       Authora__OAuth__Issuer: https://localhost:8443
       Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
       # Only needed until the first administrator exists. Remove it from .env afterwards.

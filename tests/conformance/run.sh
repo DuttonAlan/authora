@@ -73,7 +73,7 @@ trap cleanup EXIT
 
 echo "==> Building Authora and starting the stack"
 compose build
-compose up --detach --quiet-pull db migrate authora mongodb server nginx backchannel-proxy
+compose up --detach --quiet-pull db authora mongodb server nginx backchannel-proxy
 
 echo "==> Running $BASIC_PLAN, $LOGOUT_PLAN and $BACKCHANNEL_PLAN"
 # The Back-Channel Logout plan has a configuration of its own, with another alias, see setup.py.

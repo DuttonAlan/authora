@@ -105,8 +105,8 @@ internal static class ProductionSettingsCheck
     }
 
     /// <summary>
-    ///     Checks the settings only the server needs. The migration bundle builds the same host but never signs anything,
-    ///     so it runs without them.
+    ///     Checks the settings only the server needs. Commands like <c>recover-admin</c> and <c>dotnet ef</c> build the
+    ///     same host but never sign anything, so they run without them.
     /// </summary>
     /// <param name="configuration">The configuration.</param>
     /// <returns>The problem, or <see langword="null"/> if there is none.</returns>

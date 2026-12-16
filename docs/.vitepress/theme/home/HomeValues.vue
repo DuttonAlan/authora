@@ -3,7 +3,7 @@
 // database inside your own server. The three statements below are numbered like the parts of the drawing.
 import { withBase } from 'vitepress'
 
-const apps = ['Web app', 'Mobile app', 'API']
+const apps = ['Web app', 'Browser app', 'API']
 
 const values = [
   {

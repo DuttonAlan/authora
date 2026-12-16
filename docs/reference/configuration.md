@@ -15,6 +15,14 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 | `Authora:DataProtection:KeysPath` | Directory for the keys that encrypt the signing keys and other secrets, see [Data Protection](#data-protection). Not required in `Development`. The container image sets it; mount a volume there. |
 | `AllowedHosts` | Host names Authora answers to, separated by `;`, e.g. `auth.example.com`. Outside `Development`, it must be set and must not contain `*`. |
 
+## Database
+
+The connection string is under [Required settings](#required-settings).
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Database:MigrateAtStartup` | `false` | | Whether Authora applies pending migrations when it starts. The database user must then own the schema. With `false`, apply them before you start a new version, see [Apply database migrations and upgrade](../how-to/upgrade-authora.md). |
+
 ## OAuth
 
 | Setting | Default | Limits | Description |
