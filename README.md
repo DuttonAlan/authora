@@ -72,7 +72,7 @@ sequenceDiagram
 **For operators**
 
 - **Secure by default**: only hashes of secrets and tokens stored, strict headers and cookies, and Authora refuses to start with an insecure production configuration
-- **An audit log you can prove**: every event is sealed into a hash chain you can verify and stream to other systems
+- **An audit log you can prove**: every event is sealed into a hash chain you can verify and export
 - **Automatic signing keys**: generated, published ahead, rotated and retired by Authora, without a restart
 - **Observable**: health checks, metrics, traces and documented log events
 - **One container image** on GitHub Container Registry, which also applies the database migrations

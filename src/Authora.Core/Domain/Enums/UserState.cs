@@ -15,12 +15,6 @@ public enum UserState
     Active = 0,
 
     /// <summary>
-    ///     The User did not sign in for a defined period of time. The User can still sign in,
-    ///     which makes the User <see cref="Active"/> again.
-    /// </summary>
-    Inactive = 1,
-
-    /// <summary>
     ///     The User was deactivated by an administrator and cannot sign in. The data of the User is kept.
     /// </summary>
     Deactivated = 2,

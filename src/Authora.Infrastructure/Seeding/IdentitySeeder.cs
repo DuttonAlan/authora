@@ -108,7 +108,7 @@ public sealed class IdentitySeeder(
         var settings = options.Value;
 
         var administratorExists = await context.Users
-            .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
+            .Where(user => user.State == UserState.Active)
             .AnyAsync(user => user.Role == AdminRole.Administrator, cancellationToken);
 
         if (administratorExists)

@@ -53,7 +53,7 @@ public sealed class ApiRoleRepository(AuthoraContext context) : IApiRoleReposito
     {
         var users = context.Users
             .Where(user => user.Id == userId)
-            .Where(user => user.State == UserState.Active || user.State == UserState.Inactive);
+            .Where(user => user.State == UserState.Active);
 
         var direct = users
             .SelectMany(user => user.ApiRoles)

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrading
 
-- **The database must be created again. Databases of version 0.7.0 and earlier cannot be upgraded.** All migrations were replaced with a single one; on an old database it stops with an error and changes nothing. Users, Groups, applications, signing keys and the audit log are not taken over: save what you need through the admin API first, then follow [From version 0.7.0 or earlier](docs/how-to/upgrade-authora.md#from-version-0-7-0-or-earlier). Applications get a new Client Id and Client Secret, and Users a new password and a new `sub`.
+- **The database must be created again. Databases of version 0.7.0 and earlier cannot be upgraded.** All migrations were replaced with a single one; on an old database it stops with an error and changes nothing. Users, Groups, applications, signing keys and the audit log are not taken over: save what you need through the admin API first, then follow [From version 0.7.0 or earlier](docs/how-to/upgrade-authora.md#from-version-070-or-earlier). Applications get a new Client Id and Client Secret, and Users a new password and a new `sub`.
 - **The image `authora-migrator` is gone.** Apply the migrations with the server's image and the command `migrate`, e.g. `docker run --rm -e ConnectionStrings__Database=… ghcr.io/duttonalan/authora:<version> migrate`, or set `Authora__Database__MigrateAtStartup=true`. See [Apply database migrations and upgrade](docs/how-to/upgrade-authora.md).
 - Remove `requireApproval` from scripts that call `PUT /api/registration-policy`. It is ignored, so a script that turns registration on now opens it without approval.
 - Remove `emailCodeAfterPassword` from scripts that call `PUT /api/sign-in-policy`; it is ignored.
@@ -44,6 +44,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- The User state `Inactive`, which no User ever had. `GET /api/users?state=Inactive` now answers `400`.
 - The container image `authora-migrator`, replaced by the command `migrate`.
 - Custom Roles and the Permissions of the admin API, with the page **Roles** in the admin interface and Roles of Groups. The API no longer has `/api/roles`, `/api/permissions`, `/api/users/{id}/roles`, `/api/users/{id}/permissions` and `/api/groups/{id}/roles`. `GET /api/me` has `role` instead of `roles` and `permissions`, `GET /api/groups/{id}` no longer has `roles`, and the data export has `adminRole` in `profile` instead of `roles`. The log events 2001 – 2005, 7001, 7002, 10004, 10005 and 13001 are gone, and refused requests are no longer audited.
 - Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`.

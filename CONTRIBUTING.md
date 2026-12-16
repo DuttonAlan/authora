@@ -47,7 +47,8 @@ CI also runs the OpenID Foundation conformance suite against the container (`tes
 ```
 src/Authora.Core            domain entities and use cases; no ASP.NET Core or EF Core
 src/Authora.Infrastructure  EF Core, PostgreSQL, keys, background services
-src/Authora.Api             controllers, Razor Pages, admin interface, Program.cs
+src/Authora.Api             controllers, Razor Pages, Program.cs
+src/Authora.AdminUi         static files of the admin interface
 tests/Authora.Api.IntegrationTests
 docs/                       documentation (Diátaxis)
 ```

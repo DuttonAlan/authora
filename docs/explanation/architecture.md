@@ -35,7 +35,7 @@ Authora.AdminUi  ←  Authora.Api  →  Authora.Core  ←  Authora.Infrastructur
 - the **use cases**: one service class per action (`RegisterClientService`, `IssueTokenService`, …), each with a single `ExecuteAsync` method and its own request and response types.
 - **abstractions** for what it needs from the outside: repositories, password and secret hashing, signing keys, transactions.
 
-**Authora.Infrastructure** implements those abstractions with Entity Framework Core and PostgreSQL, loads keys from files, and runs the background services.
+**Authora.Infrastructure** implements those abstractions with Entity Framework Core and PostgreSQL, encrypts and loads the signing keys, and runs the background services.
 
 **Authora.Api** is the thin outer layer: controllers and Razor Pages that translate HTTP into calls to Core services, plus authentication, rate limiting, security headers and the wiring in `Program.cs`.
 
@@ -59,11 +59,13 @@ Rules that must hold across concurrent requests, such as "never remove the last 
 
 By default, Authora does not change its schema at startup. Migrations are a separate, explicit step, the command `migrate`, so a deployment never alters the database by accident and the application user needs no rights to change the schema. A small installation can trade that for simpler upgrades with [`Authora:Database:MigrateAtStartup`](../reference/configuration.md#database).
 
-## What is not in the database
+## What a copy of the database is worth
 
-- **Signing keys** are encrypted with the Data Protection keys, which are not in the database. A stolen database copy then cannot be used to forge ID Tokens.
-- **Plain-text secrets** are never stored. Passwords are hashed with PBKDF2; Client Secrets, codes and tokens with SHA-256. A database copy cannot be used to call APIs.
-- **Data Protection keys**, which encrypt cookies and the secrets of authenticator apps, live in a separate directory and must be backed up separately from the database.
+A stolen copy can neither call APIs nor forge ID Tokens:
+
+- **Passwords, Client Secrets, codes and tokens** are stored only as hashes: passwords with PBKDF2, the others with SHA-256.
+- **Signing keys, the secrets of authenticator apps and the Client Secrets of identity providers** are encrypted with the Data Protection keys.
+- **The Data Protection keys** are not in the database. They live in a separate directory and must be [backed up separately](../how-to/back-up-and-restore.md).
 
 ## Two ways to authenticate a request
 
@@ -84,7 +86,7 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 | Audit chain sealer | Seals new audit events into the hash chain every few seconds. |
 | Signing key maintenance | Creates, promotes, retires and removes signing keys on schedule, and reads them again on every instance. |
 | Back-channel logout delivery | Sends the Logout Tokens of ended Sessions to the Clients. |
-| Email delivery | Sends emails queued in memory, e.g. verification links, and handles password reset requests. |
+| Email delivery | Sends emails queued in memory, e.g. verification links, and handles password reset and registration requests. |
 
 ## Instances and background work
 
@@ -100,9 +102,7 @@ Everything a request needs from an earlier request lives in the database (Sessio
 
 Authora reports what it does in three ways: the [audit log](audit-log-integrity.md) in its own database, for who did what; structured [logs](../reference/log-events.md) with stable Event Ids; and, when `Authora:Telemetry:Enabled` is set, metrics and traces through OpenTelemetry (OTLP), see [Monitor Authora](../how-to/monitor-authora.md).
 
-The instrumentation lives in Authora.Core as plain `System.Diagnostics`: a Meter and an ActivitySource, both named `Authora`. Services add to counters (sign-ins, issued tokens, detected reuse) and open spans for the use cases with several steps (`IssueToken`, `Authorize`, sign-in, back-channel logout delivery, sealing, cleanup); without a listener, this costs next to nothing. Only Authora.Api references the OpenTelemetry SDK: it adds the instrumentation of ASP.NET Core, HttpClient and Npgsql and the OTLP exporter. Authora exports only OTLP and has no Prometheus endpoint, so no unauthenticated endpoint is added to the public listener; a Collector does the conversion.
-
-Telemetry leaves Authora, so it carries no personal data: metric tags take values from small fixed sets, and span attributes carry Client Ids and OAuth error codes but no User Ids, Emails, IP addresses, request paths or tokens. Incoming trace context is ignored unless trusted, so callers cannot choose trace Ids. See [Metrics and traces](../reference/telemetry.md).
+The instrumentation lives in Authora.Core as plain `System.Diagnostics`: a Meter and an ActivitySource, both named `Authora`. Only Authora.Api references the OpenTelemetry SDK, which exports them; without it, they cost next to nothing. What is measured, and why it contains no personal data, is in [Metrics and traces](../reference/telemetry.md).
 
 ## Startup
 

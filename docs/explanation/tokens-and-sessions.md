@@ -60,12 +60,12 @@ By default an Access Token is a **bearer** token: like cash, whoever holds it ca
 
 With DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) the application binds its tokens to a key pair it creates and never sends away. Each request carries a **proof**: a small JWT signed with the private key, naming the method and URL of that very request, the time, a unique Id and, at a resource, the hash of the token. Authora stores the key's thumbprint with the token (`cnf.jkt`), and whoever checks the token, Authora or an API, accepts it only with a proof of that key. A stolen token without the key is worthless, and so is a captured proof: it fits only its own request, expires within a minute and is accepted once.
 
-How Authora applies it:
+Why Authora applies it this way (exact rules: [DPoP](../reference/oauth-endpoints.md#dpop)):
 
-- **Optional, per request.** A token request with a proof gets a bound token (`token_type: DPoP`), one without gets a Bearer token. An administrator can require DPoP for a Client, once it always sends proofs. Bearer stays the default because every API that receives the tokens has to understand the `DPoP` scheme first.
+- **Optional by default.** Every API that receives the tokens has to understand the `DPoP` scheme first, so Bearer stays the default. An administrator can require DPoP for a Client once it always sends proofs.
 - **Refresh Tokens of Public Clients are bound too.** An SPA or native app cannot keep a Secret, so its Refresh Token was the most valuable thing to steal; bound to the key, it needs a proof on every refresh. A Confidential Client already proves itself with its Secret on refresh, so its Refresh Token stays unbound.
-- **Codes can be bound before they exist.** `dpop_jkt` in the authorization request, or a proof when pushing it, binds the Authorization Code, which travels through the browser, to the key that will redeem it.
-- **Replays are caught across instances.** The Id of each accepted proof is recorded in the database, not in memory, with a unique constraint: a proof replayed to another instance behind the load balancer fails as well. The records are deleted once the proof would be too old anyway.
+- **Codes can be bound before they exist**, because the Authorization Code travels through the browser on its way to the key that will redeem it.
+- **Replays are caught across instances.** Accepted proofs are recorded in the database, not in memory, so a proof replayed to another instance behind the load balancer fails as well.
 - **The admin interface stays on Bearer.** Its tokens never leave the server (they sit in an encrypted cookie), so a key would protect nothing a browser could steal.
 
 DPoP does not protect against an attacker who controls the application itself: malware that can ask the key to sign can make proofs. It complements, rather than replaces, short lifetimes and revocation.
@@ -101,15 +101,15 @@ Reuse can only be detected while the used row still exists; the cleanup keeps ro
 
 ## Lifetimes and their limits
 
-| What | Default | Bounded by |
+| What | Default | Limit |
 |---|---|---|
-| Authorization Code | 1 minute | at most 10 minutes |
+| Authorization Code | 1 minute | fixed |
 | Access Token | 1 hour, per Client | at most 1 day, and the Grant |
 | Refresh Token | 1 day, per Client | at most 90 days, and the Grant |
 | Grant | 90 days | at most 365 days |
 | Session | 2 hours idle, 12 hours absolute | at most 24 hours idle, 7 days absolute |
-| Pending sign-in (between password and second factor) | 5 minutes | at most 15 minutes |
-| ID Token | 5 minutes | at most 1 hour |
+| Pending sign-in (between the first step and the second factor) | 5 minutes | fixed |
+| ID Token | 5 minutes | fixed |
 
 The Grant's lifetime is absolute. Refreshing does not extend it, so a stolen Refresh Token cannot keep access alive forever. After it ends, the application has to send the user through Authora again; the consent screen only appears if the Consent was revoked or the application asks for more Scopes.
 
@@ -154,34 +154,33 @@ Revoking the Grants also covers applications without a Back-Channel Logout URI: 
 
 ### Devices
 
-Each Session also records **where** the User signed in: the browser and operating system, parsed from the `User-Agent` header into a coarse description such as *Firefox on Windows*, and the IP address of the sign-in request (behind a reverse proxy only the client's address if the [forwarded headers](../how-to/configure-a-reverse-proxy.md) are configured). The raw header is not stored. Sessions from before this was recorded show *Unknown device*. The browser chooses all of it, so it is only shown, never used for a decision.
+Each Session also records **where** the User signed in: the browser and operating system, parsed from the `User-Agent` header into a coarse description such as *Firefox on Windows*, and the IP address of the sign-in request (behind a reverse proxy only the client's address if the [forwarded headers](../how-to/configure-a-reverse-proxy.md) are configured). The raw header is not stored. The browser chooses all of it, so it is only shown, never used for a decision.
 
 Users see their active Sessions on `/account/security` under *Devices*: device, sign-in time, last activity, sign-in methods and the applications that received tokens in each, with the current one marked. *Sign out* ends another Session, *Sign out all other devices* all but the current one; both work like a sign-out on that device (see above) and are recorded as `session.revoked`. Unlike a password change, they do not change the security stamp, so Grants approved in the current Session keep working. Administrators see the same list and end single Sessions through `GET` and `DELETE /api/users/{id}/sessions` and on the User page of the admin interface.
 
 ### How a User signs in
 
-Signing in can take two steps. The password is always the first. A User who has enrolled a second factor gets **no Session** for the password alone, only a *pending sign-in*:
+Signing in can take two steps. The first is the password, a code by email or an external identity provider, whatever the [sign-in policy](../how-to/configure-sign-in.md) and the enabled providers offer. A User who has enrolled a second factor gets **no Session** for the first step alone, only a *pending sign-in*. A passkey used to sign in alone counts as both steps.
 
 ```mermaid
 flowchart LR
     accTitle: Two-step sign-in
-    accDescr: The password leads directly to a Session for a User without a second factor. For a User with a second factor it leads to a pending sign-in, and only the second factor turns it into a Session.
-    P[Password correct] -->|no second factor| S[New Session, amr pwd]
+    accDescr: The first step leads directly to a Session for a User without a second factor. For a User with a second factor it leads to a pending sign-in, and only the second factor turns it into a Session.
+    P[First step correct] -->|no second factor| S[New Session, e.g. amr pwd]
     P -->|second factor enrolled| C[Pending sign-in, 5 minutes, single use]
-    C -->|factor correct| S2[New Session, amr pwd + factor]
+    C -->|factor correct| S2[New Session, e.g. amr pwd + factor]
     C -->|expired, used, security stamp changed| R[Sign in again]
 ```
 
 - The pending sign-in is a database row in the `auth` schema; the browser holds its random token in a cookie of its own (`__Host-authora_pending_sign_in`, `SameSite=Strict`), never in the Session cookie. Until the second factor is done, the browser is not signed in, and an existing Session of the browser stays as it was.
 - It lasts 5 minutes, can be completed only once (an atomic update decides between concurrent requests), and only while the User has the security stamp it started with: a password reset, a deactivation or "sign out everywhere" in between ends it. The cleanup deletes it once it has expired.
 - A wrong second factor counts towards the same lockout as a wrong password. A correct password does not reset the failed attempts while a second factor is pending, so knowing the password does not allow guessing the second factor endlessly; only a complete sign-in resets them.
-- A password reset by email sets the password and nothing else: it never signs in and never skips the second factor.
 
-The second factor is an authenticator app (TOTP), with single-use recovery codes for a lost phone, or a passkey; Users without one sign in with the password alone. See [Authenticator app and recovery codes](#authenticator-app-and-recovery-codes) and [Passkeys](#passkeys).
+The second factor is an authenticator app (TOTP), with single-use recovery codes for a lost phone, or a passkey; Users without one sign in with the first step alone. See [Authenticator app and recovery codes](#authenticator-app-and-recovery-codes) and [Passkeys](#passkeys).
 
 ### What a Session knows about the sign-in
 
-Each Session records **how** the User authenticated, as Authentication Method Reference values of RFC 8176 (`pwd` for the password, `fed` for an external identity provider, e.g. `otp` for a one-time code), and **when** the User last authenticated in it. Both are copied into every Authorization Code issued in the Session and from there into the Grant, so the ID Token's `auth_time` is the latest authentication, its `amr` lists the methods and its `acr` names the level they reach (`urn:authora:acr:pwd`, `urn:authora:acr:mfa`, or `phr` with a passkey). The admin API reads the methods from the Grant of an Access Token when multi-factor authentication is required for administrators.
+Each Session records **how** the User authenticated, as Authentication Method Reference values of RFC 8176 (e.g. `pwd` for the password, `fed` for an external identity provider, `otp` for a one-time code), and **when** the User last authenticated in it. Both are copied into every Authorization Code issued in the Session and from there into the Grant, so the ID Token's `auth_time` is the latest authentication, its `amr` lists the methods and its `acr` names the level they reach (`urn:authora:acr:pwd`, `urn:authora:acr:mfa`, or `phr` with a passkey). The admin API reads the methods from the Grant of an Access Token when multi-factor authentication is required for administrators.
 
 A *step-up* adds a factor to an existing Session, e.g. when an application asks for a stronger sign-in: the User completes the factor at `/account/step-up`, and the Session records the additional method and the new authentication time. Like every sign-in, it then gets a **new Session token**, so a token that was copied before the step-up does not gain its strength. The absolute lifetime of the Session does not change.
 
@@ -199,11 +198,11 @@ Users set up an authenticator app themselves at `/account/security/authenticator
 
 ### Passkeys
 
-A passkey is a key pair the User's device or password manager keeps; Authora stores only the public key, so unlike the secret of an authenticator app there is nothing on the server worth stealing, and the Data Protection keys play no part. The browser uses a passkey only on the site it was created for (the WebAuthn relying party, the Issuer's host), which is what makes it *phishing-resistant*: a proxy that relays a code cannot relay a passkey, because the browser would sign for the proxy's origin, and Authora rejects that.
+A passkey is a key pair the User's device or password manager keeps; Authora stores only the public key, so unlike the secret of an authenticator app there is nothing on the server worth stealing, and the Data Protection keys play no part. The browser uses a passkey only on the site it was created for (the WebAuthn relying party, the Issuer's host), which is what makes it *phishing-resistant*: a proxy that relays a code cannot relay a passkey, because the browser would sign for the proxy's origin, and Authora rejects that. The exact rules are in [Passkeys](../reference/oauth-endpoints.md#passkeys).
 
 - **Second factor by default, alone if you choose.** Authora asks for the password first and the passkey second, like the app. The [sign-in policy](../how-to/configure-sign-in.md) can let a passkey sign in alone. Then the authenticator must verify its owner with a PIN, fingerprint or face, so a stolen device is not enough and the passkey counts as both factors. Whoever loses their only passkey gets a setup link from an administrator; there is no self-service recovery by email, which would make the mailbox as powerful as the passkey.
-- **`hwk` or `swk`.** A passkey that never leaves its device (e.g. on a security key) records `hwk`, one that may be synced to other devices records `swk`, decided by the backup-eligible flag the authenticator reports. Both reach the level `phr`. Applications that must exclude synced passkeys can check `amr`.
-- **Challenges are single-use.** Every ceremony gets a fresh random challenge, bound to the User and to registration or sign-in, valid for 5 minutes and consumed before the response is checked. A captured response cannot be replayed, and a challenge of a registration cannot complete a sign-in.
-- **The signature counter detects clones.** Authenticators that count their signatures must report a higher number every time; a response with a counter that did not increase is rejected, because it may come from a copy of the key. Synced passkeys usually report 0, which says nothing and is accepted.
+- **Synced passkeys count too.** A passkey that may be synced to other devices is recorded differently (`swk`) from one that never leaves its device (`hwk`), but both resist phishing and reach the level `phr`. Applications that must exclude synced passkeys can check `amr`.
+- **Challenges are single-use**, so a captured response cannot be replayed, and bound to their purpose, so a challenge of a registration cannot complete a sign-in.
+- **The signature counter detects clones.** An authenticator that counts its signatures reports a higher number every time, so a number that did not increase may come from a copy of the key. Synced passkeys usually report 0, which says nothing and is accepted.
 - **No attestation.** Authora does not ask which authenticator model the User has, nor restrict it: any passkey of the browser is fine. The AAGUID is stored only to show it.
-- **Changes need the second factor.** Adding or removing a passkey needs a recent authentication and, for a User who already has a second factor, a Session that completed one. Removing a passkey ends every other Session and Grant, so whoever signed in with it elsewhere is signed out. A User without recovery codes gets them with the passkey, for the day it is lost; administrators can remove a single lost passkey or reset everything.
+- **Changes need the second factor**, so a Session signed in with the password alone cannot add or remove a passkey. Removing one ends every other Session and Grant, so whoever signed in with it elsewhere is signed out. A User without recovery codes gets them with the passkey, for the day it is lost.

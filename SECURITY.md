@@ -40,7 +40,7 @@ You will be kept informed in the advisory. Once a fix is released, a GitHub Secu
 
 ## Scope
 
-In scope: everything in this repository, including the OAuth and OpenID Connect endpoints, the sign-in and consent pages, the admin API and admin interface, the audit log, the container images and the default configuration.
+In scope: everything in this repository, including the OAuth and OpenID Connect endpoints, the sign-in and consent pages, the admin API and admin interface, the audit log, the container image and the default configuration.
 
 Out of scope:
 

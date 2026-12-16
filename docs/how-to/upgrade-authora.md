@@ -10,7 +10,7 @@ Every new version of Authora may bring migrations, which change the database sch
 
 ## Upgrade steps
 
-1. Read the [changelog](../../CHANGELOG.md) for the new version, especially the sections *Changed*, *Removed* and *Security*.
+1. Read the [changelog](../../CHANGELOG.md) for the new version, especially the section *Upgrading*.
 2. [Back up the database](back-up-and-restore.md).
 3. Apply the migrations of the new version (below). With option 1, skip this step.
 4. Deploy the new server version.

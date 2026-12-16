@@ -86,7 +86,7 @@ You are now in the admin interface. Outside of this local setup, Authora would f
 Click through the pages in the navigation:
 
 - **Users** shows one User: you. Open it to see your account, your Sessions and your admin role, **Administrator**.
-- **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile` and `email` for OpenID Connect, and `authora.admin` for the admin API.
+- **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile`, `email` and `groups` for OpenID Connect, and `authora.admin` for the admin API.
 - **Applications** lists `Authora Admin UI`. It is the admin interface you are using right now: it signs in at Authora like any other application.
 - **Audit log** shows what has happened so far, including your sign-in (`account.sign-in`) and the creation of the first administrator (`system.administrator-bootstrapped`).
 
