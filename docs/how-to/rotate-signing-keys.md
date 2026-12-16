@@ -17,7 +17,7 @@ Each key goes through these states:
 
 Every instance runs the maintenance every `Authora:Oidc:KeyReloadInterval` (default 1 minute) under a database lock, so only one changes the keys at a time: it creates the first key (active at once), creates a next key once the rotation is due within the publish lead, records the promotion when the next key's time has come, and removes retired keys after the retention. Every instance then reads the keys again, so a new active key reaches all of them within one interval; since the key was published days before, an instance that still signs with the previous key for a moment is harmless.
 
-The keys and their schedule are shown in the admin interface under **Settings** → **Signing keys** and by `GET /api/signing-keys`. Every change is recorded in the audit log (`signing-key.created`, `signing-key.activated`, `signing-key.retired`, `signing-key.removed`, `signing-key.revoked`) and logged (events 25001 – 25016). The health check `signing-keys` is `Degraded` if no next key was published although the rotation is due, and `Unhealthy` if the instance cannot decrypt the active key.
+The keys and their schedule are shown in the admin interface under **Advanced** → **Signing keys** and by `GET /api/signing-keys`. Every change is recorded in the audit log (`signing-key.created`, `signing-key.activated`, `signing-key.retired`, `signing-key.removed`, `signing-key.revoked`) and logged (events 25001 – 25016). The health check `signing-keys` is `Degraded` if no next key was published although the rotation is due, and `Unhealthy` if the instance cannot decrypt the active key.
 
 ## Rotate now
 

@@ -19,7 +19,7 @@ You need the Permission `identity-providers.manage` (the `admin` Role has it) an
 
 ## 2. Create the provider in Authora
 
-In the admin interface, open **Security → Identity providers → New provider**, choose the kind **Google**, enter the Name `Google`, the Slug `google`, the Client ID and the Client secret, and create it. The Issuer is always `https://accounts.google.com`.
+In the admin interface, open **Identity providers → New provider**, choose the kind **Google**, enter the Name `Google`, the Slug `google`, the Client ID and the Client secret, and create it. The Issuer is always `https://accounts.google.com`.
 
 Or with the [admin API](../reference/admin-api.md#identity-providers):
 

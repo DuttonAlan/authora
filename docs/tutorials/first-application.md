@@ -10,20 +10,18 @@ You only need a browser and a terminal with `curl` and `openssl`. It takes about
 
 Applications that sign in at Authora are called *Clients*. Register one:
 
-1. Open <https://localhost:8443/admin/#/clients> and click **Register Client**.
+1. Open <https://localhost:8443/admin/#/clients> and click **New application**.
 2. Fill in the form:
 
    | Field | Value |
    |---|---|
    | Name | `My first app` |
-   | Type | `Public – a browser, mobile or desktop app without a Secret` |
-   | Grant Types | leave both checked: `Authorization Code` and `Refresh Token` |
-   | Redirect URIs | `http://127.0.0.1:8080/callback` |
-   | Allowed Scopes | check `openid`, `profile` and `email` |
+   | Type | **Single-page, mobile or desktop app** |
+   | Redirect address | `http://127.0.0.1:8080/callback` |
 
-3. Click **Register Client**.
+3. Click **Create application**.
 
-Authora opens the new Client. Copy its **Client Id** and keep it in your terminal:
+Authora opens the new Client and shows the settings for your app. Copy its **Client Id** and keep it in your terminal:
 
 ```sh
 CLIENT_ID=paste-the-client-id-here
@@ -31,9 +29,9 @@ CLIENT_ID=paste-the-client-id-here
 
 A few things to note:
 
-- A *Public* Client has no Secret, like a mobile app or a single-page application. It proves that it started the sign-in with PKCE instead, which you set up next.
-- The Redirect URI is where Authora sends the browser back. Authora only redirects to registered Redirect URIs, and they must match exactly. Plain HTTP is only allowed for `127.0.0.1` and `[::1]`, so local test apps work.
-- *Allowed Scopes* limits what the Client may ask for. `openid` makes this an OpenID Connect sign-in, `profile` releases the name and `email` the Email address.
+- An app that runs on the device of the user cannot keep a Secret, so this is a *Public* Client without one. It proves that it started the sign-in with PKCE instead, which you set up next.
+- The redirect address (*Redirect URI*) is where Authora sends the browser back. Authora only redirects to registered Redirect URIs, and they must match exactly. Plain HTTP is only allowed for `127.0.0.1` and `[::1]`, so local test apps work.
+- *Scopes* limit what the Client may ask for. A new application may ask for `openid`, `profile` and `email`. `openid` makes this an OpenID Connect sign-in, `profile` releases the name and `email` the Email address.
 
 ## 2. Create a PKCE pair
 

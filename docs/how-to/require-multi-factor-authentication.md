@@ -31,7 +31,7 @@ Start with the administrators: an administrator account is the most valuable one
 
 ## Require it for everyone
 
-Open **Security** → **Sign-in** and turn on **Require a second step for everyone**. Users without a second factor set one up at their next sign-in, see [Choose how Users sign in](configure-sign-in.md).
+Open **Sign-in** and turn on **Require a second step for everyone**. Users without a second factor set one up at their next sign-in, see [Choose how Users sign in](configure-sign-in.md).
 
 ## Ask Users to add a passkey
 

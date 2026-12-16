@@ -13,10 +13,10 @@ const defaultRange = 14;
 
 // Each count is one cheap call; lists that are not paged are counted in the browser.
 const areas = [
+    { path: '/clients', label: 'Applications', icon: 'clients', permission: 'clients.read', count: async () => (await api('GET', '/clients')).length },
     { path: '/users', label: 'Users', icon: 'users', permission: 'users.read', count: async () => (await api('GET', `/users${query({ pageSize: 1 })}`)).total },
     { path: '/groups', label: 'Groups', icon: 'groups', permission: 'groups.read', count: async () => (await api('GET', '/groups')).length },
     { path: '/roles', label: 'Roles', icon: 'roles', permission: 'roles.read', count: async () => (await api('GET', '/roles')).length },
-    { path: '/clients', label: 'Clients', icon: 'clients', permission: 'clients.read', count: async () => (await api('GET', '/clients')).length },
     { path: '/scopes', label: 'Scopes', icon: 'scopes', permission: 'scopes.read', count: async () => (await api('GET', '/scopes')).length },
     { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read', count: async () => (await api('GET', '/identity-providers')).length }
 ];
@@ -28,7 +28,7 @@ const eventAreas = {
     group: 'Groups',
     role: 'Roles',
     'api-role': 'API Roles',
-    client: 'Clients',
+    client: 'Applications',
     scope: 'Scopes',
     consent: 'Consents',
     mfa: 'Multi-factor',

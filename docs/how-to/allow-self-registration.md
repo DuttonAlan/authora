@@ -8,7 +8,7 @@ Registration needs [email delivery](deploy-to-production.md#email): the account 
 
 ## Turn it on
 
-Open **Security** → **Registration** in the admin interface and turn on **Let people create an account**.
+Open **Registration** in the admin interface and turn on **Let people create an account**.
 
 The sign-in page now shows **Create an account**. The person enters their email address and name and gets an email:
 
@@ -22,7 +22,7 @@ If the person came from an application (the sign-in page was opened by an author
 Good to know:
 
 - No User exists until the link is used, so unconfirmed registrations do not fill the list of Users and cannot block an address for its owner. They expire after `Authora:Registration:LinkLifetime` (24 hours) and are deleted by the cleanup.
-- With passwords off, the person confirms without one and signs in later with a code by email or a passkey. Turn on **Email and code** in the sign-in policy, otherwise someone who has not set up a passkey yet cannot sign in again.
+- With passwords off, the person confirms without one and signs in later with a code by email or a passkey. Choose **Code by email** under **Sign-in** (or turn on **Email and code** under **Custom**), otherwise someone who has not set up a passkey yet cannot sign in again.
 - New accounts get no Roles or Groups. Applications that let in every signed-in User let them in too; check Roles or Groups in the application.
 - Turning registration off hides the link at once, and links already sent stop working.
 

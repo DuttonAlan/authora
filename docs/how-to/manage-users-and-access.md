@@ -58,7 +58,7 @@ The simplest way: open the User → assign the Role `admin` (`users.assign-roles
 
 For narrower rights, create a Role with only the Permissions needed:
 
-1. **Roles** → **New Role** (`roles.create`), e.g. `support` with the display name `Support`.
+1. **Advanced** → **Roles** → **New Role** (`roles.create`), e.g. `support` with the display name `Support`.
 2. Open the Role and grant Permissions (`roles.grant-permissions`), e.g. `users.read` and `users.manage-access`. The full list is in the [admin API reference](../reference/admin-api.md#permissions).
 3. Assign the Role to Users, or to a Group.
 
@@ -114,7 +114,7 @@ People can ask what you store about them (GDPR Art. 15 and 20) and ask you to de
 - **Download my data** at `/account/data` needs a recent sign-in, and their second factor if they have one. It gives them a JSON file with their profile, the addresses Authora sent links to, their Roles, Groups and API Roles, the applications they allowed, linked accounts, passkeys and authenticator app (names and dates only), the devices where they are signed in, and the audit events about them or by them. It contains no passwords, codes, keys or hashes. Of events where an administrator acted, it does not say who, nor from which IP address. See [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion) for every field.
 - **Delete account** at `/account/delete` needs a recent sign-in, their second factor if they have one, and their Email typed to confirm. It has the effect of **Delete** above, and they get an email that their account was deleted. The last administrator cannot delete themselves.
 
-Self-service deletion is on for a new installation. After an upgrade from a version without it, it is off until you turn it on. To change it, e.g. turn it off because accounts are managed by HR, open **Security** → **Registration** and check or clear **Let Users delete their account** (`registration.update`), or send `allowAccountDeletion` to `PUT /api/registration-policy`. While it is off, you delete Users on request yourself with **Delete** (`users.delete`).
+Self-service deletion is on for a new installation. After an upgrade from a version without it, it is off until you turn it on. To change it, e.g. turn it off because accounts are managed by HR, open **Registration** and check or clear **Let Users delete their account** (`registration.update`), or send `allowAccountDeletion` to `PUT /api/registration-policy`. While it is off, you delete Users on request yourself with **Delete** (`users.delete`).
 
 What deleting does not remove:
 

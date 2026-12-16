@@ -39,13 +39,15 @@ git clone https://github.com/DuttonAlan/Authora.git && cd Authora
 </div>
 </li>
 <li>
-<p class="run-step-title">Create a certificate</p>
+<p class="run-step-title">Create two certificates</p>
 <div class="vp-doc">
 
 ```sh
 mkdir -p secrets
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=localhost" \
   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout secrets/tls.key -out secrets/tls.crt
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=mailpit" \
+  -addext "subjectAltName=DNS:mailpit" -keyout secrets/mail-tls.key -out secrets/mail-tls.crt
 chmod 644 secrets/*
 ```
 

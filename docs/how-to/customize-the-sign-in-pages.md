@@ -6,7 +6,7 @@ You need the Permission `branding.update` (to look only: `branding.read`), and `
 
 ## 1. Open the settings
 
-In the admin interface, open **Settings › Appearance**. The preview on the right shows the sign-in page as Users will see it and follows every change before you save.
+In the admin interface, open **Appearance**. The preview on the right shows the sign-in page as Users will see it and follows every change before you save.
 
 ## 2. Choose name and colors
 
@@ -37,7 +37,7 @@ SVG is not accepted, because an SVG file can contain scripts. Authora serves the
 
 When a User comes from an application, the sign-in and two-step verification pages say which one: a tile with its logo, "Continue to Notes App" and the address they return to. Without a logo, the tile shows the first letter of the name in the accent color. The consent screen names it too. Turn the tile off under **Application on the sign-in page** (step 2).
 
-To make this recognizable, open the Client in the admin interface (**Applications › Clients**) and use the panel **Sign-in page**:
+To make this recognizable, open the Client in the admin interface (**Applications**) and use the panel **Sign-in page**:
 
 - **Logo**: PNG, JPEG or WebP, at most 256 KiB, ideally square. It is shown next to the name.
 - **Homepage**: the name links to it.

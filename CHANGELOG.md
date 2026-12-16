@@ -18,6 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, colors, corners and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 
+### Changed
+
+- The menu of the admin interface is shorter: nine entries in three groups, with **Roles**, **Scopes** and **Signing keys** under **Advanced**. **Clients** is now called **Applications**; the addresses of all pages stay the same.
+- **New application** (before: *Register Client*) asks only for a name, the type and the redirect address. Its page then shows the settings to copy and example code. New applications that sign Users in may ask for `openid`, `profile` and `email` without further steps. Token lifetimes and Grant Types are changed on the page of the application, under **Edit** → **Advanced**. The API is unchanged. See [Connect an application](docs/how-to/connect-an-application.md).
+- **Sign-in** offers presets: password, code by email, password or passkey, and passkey only. **Custom** shows the single settings as before, and existing settings stay. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
+
+### Fixed
+
+- The quick start on the website did not create the certificate of the mail catcher, which `docker compose up` needs.
+
 ### Removed
 
 - Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`. Audit events `webhook.*` of earlier versions can still be searched, exported and verified.
