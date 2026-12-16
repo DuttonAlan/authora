@@ -31,7 +31,7 @@ Authora.AdminUi  ←  Authora.Api  →  Authora.Core  ←  Authora.Infrastructur
 
 **Authora.Core** knows nothing about HTTP or databases. It contains:
 
-- the **domain**: entities such as `User`, `Client`, `Role` and `Grant`. They are created through factory methods and changed through methods (`client.Enable()`, `user.AssignRole(…)`) that enforce their rules, so an invalid object cannot exist.
+- the **domain**: entities such as `User`, `Client`, `Group` and `Grant`. They are created through factory methods and changed through methods (`client.Enable()`, `user.JoinGroup(…)`) that enforce their rules, so an invalid object cannot exist.
 - the **use cases**: one service class per action (`RegisterClientService`, `IssueTokenService`, …), each with a single `ExecuteAsync` method and its own request and response types.
 - **abstractions** for what it needs from the outside: repositories, password and secret hashing, signing keys, transactions.
 
@@ -55,7 +55,7 @@ PostgreSQL holds all state, in three schemas:
 
 The schemas separate data by how it is used and protected. `auth` changes constantly; its Sessions, codes, Grants and tokens can be wiped [after restoring a backup](../how-to/back-up-and-restore.md#restore) without losing configuration. `audit` is append-only for the application user, so tables whose rows change are not in it.
 
-Rules that must hold across concurrent requests, such as "never remove the last administrator" and "nobody grants more than they hold", run in a transaction with a PostgreSQL advisory lock, so two instances cannot both pass the check.
+Rules that must hold across concurrent requests, such as "never remove the last administrator", run in a transaction with a PostgreSQL advisory lock, so two instances cannot both pass the check.
 
 By default, Authora does not change its schema at startup. Migrations are a separate, explicit step, the command `migrate`, so a deployment never alters the database by accident and the application user needs no rights to change the schema. A small installation can trade that for simpler upgrades with [`Authora:Database:MigrateAtStartup`](../reference/configuration.md#database).
 
