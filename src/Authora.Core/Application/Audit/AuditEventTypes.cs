@@ -29,7 +29,7 @@ public static class AuditEventTypes
         public const string SignInPending = "account.sign-in-pending";
 
         /// <summary>
-        ///     A code to sign in was requested, as the first step or after the password, and sent by email; failed with
+        ///     A code to sign in was requested and sent by email; failed with
         ///     the reason if none was sent. An unknown Email is not recorded.
         /// </summary>
         public const string SignInCodeRequested = "account.sign-in-code-requested";

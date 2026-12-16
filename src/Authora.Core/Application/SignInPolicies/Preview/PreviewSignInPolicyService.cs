@@ -21,7 +21,6 @@ public sealed class PreviewSignInPolicyService(ISignInPolicyRepository policyRep
     /// <param name="request">The requested policy.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The effect.</returns>
-    /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when the settings contradict each other.</exception>
     public async Task<PreviewSignInPolicyResponse> ExecuteAsync(UpdateSignInPolicyRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

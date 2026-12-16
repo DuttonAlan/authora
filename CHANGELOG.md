@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read`, `email-templates.update`, `user-attributes.read` and `user-attributes.manage` are removed from all Roles. Other Permissions of these Roles stay.
 - **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, accent color and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
 - **The migration `RemoveBrandingToneAndCorners` deletes the chosen greys and corners of the sign-in pages.** They always have cool greys and slightly rounded corners, the previous defaults.
+- **The migration `RemoveEmailCodeAfterPassword` turns off the code by email after the password.** If you use it, Users sign in with the password alone after the upgrade. For real two-step verification, turn on **Require a second step for everyone** under **Sign-in**. Sign-ins that wait for such a code during the upgrade have to start over.
+- Remove `emailCodeAfterPassword` from scripts that call `PUT /api/sign-in-policy`; it is ignored.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 - **Remove `Authora:Oidc:AdditionalKeyPaths`; it no longer has an effect.** The keys in these files are no longer published, so tokens signed with them are rejected. From version 0.6 or earlier, upgrade to 0.7.0 first, and go on once the tokens of the old key file have expired. A leftover `Authora:Oidc:SigningKeyPath` is now ignored instead of stopping the start.
 
@@ -28,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The menu of the admin interface is shorter: nine entries in three groups, with **Roles**, **Scopes** and **Signing keys** under **Advanced**. **Clients** is now called **Applications**; the addresses of all pages stay the same.
 - **New application** (before: *Register Client*) asks only for a name, the type and the redirect address. Its page then shows the settings to copy and example code. New applications that sign Users in may ask for `openid`, `profile` and `email` without further steps. Token lifetimes and Grant Types are changed on the page of the application, under **Edit** → **Advanced**. The API is unchanged. See [Connect an application](docs/how-to/connect-an-application.md).
-- **Sign-in** offers presets: password, code by email, password or passkey, and passkey only. **Custom** shows the single settings as before, and existing settings stay. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
+- **Sign-in** offers presets: password, code by email, password or code by email, password or passkey, and passkey only. **Custom** shows the single settings as before, and existing settings stay. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
 
 ### Fixed
 
@@ -44,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`. Audit events `branding.background-changed` and `branding.background-removed` of earlier versions can still be searched, exported and verified.
 - Publishing signing keys from files, with the setting `Authora:Oidc:AdditionalKeyPaths` and the log event 25016. Authora generates and rotates all its keys itself. `GET /api/signing-keys` no longer returns `source` and the state `Published`.
 - The choice of greys and corners on the page **Appearance**. The API no longer returns `neutralTone` and `cornerStyle` at `GET /api/branding`, and ignores them at `PUT /api/branding`.
+- The code by email *after* the password. It looked like two-step verification, but whoever reads the mailbox can also reset the password. Signing in with a code *instead of* a password stays. The API no longer has `emailCodeAfterPassword` in the sign-in policy.
 
 ## [0.7.0] - 2026-12-15
 

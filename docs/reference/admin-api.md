@@ -167,8 +167,8 @@ How every User signs in, see [Choose how Users sign in](../how-to/configure-sign
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/sign-in-policy` | `sign-in-policy.read` | `passwordEnabled` (default `true`), `emailCodeEnabled`, `passkeyEnabled`, `requireMfa`, `emailCodeAfterPassword` (default `false`), `emailEnabled` (whether email delivery is configured) and `modifiedAt`. |
-| `PUT /api/sign-in-policy` | `sign-in-policy.update` | Replace the five settings, all required. `400` if they cannot work: no way to sign in is left, codes without email delivery, `emailCodeAfterPassword` without passwords, or passwords off without email delivery and without an enabled identity provider. `409` if the caller could not sign in anymore. |
+| `GET /api/sign-in-policy` | `sign-in-policy.read` | `passwordEnabled` (default `true`), `emailCodeEnabled`, `passkeyEnabled`, `requireMfa` (default `false`), `emailEnabled` (whether email delivery is configured) and `modifiedAt`. |
+| `PUT /api/sign-in-policy` | `sign-in-policy.update` | Replace the four settings, all required. `400` if they cannot work: no way to sign in is left, codes without email delivery, or passwords off without email delivery and without an enabled identity provider. `409` if the caller could not sign in anymore. |
 | `POST /api/sign-in-policy/preview` | `sign-in-policy.read` | Same body, saves nothing. Returns `usersWithoutSignIn`: how many active Users could not sign in. Pending invitations do not count. |
 
 While password, email code and passkey are all off, the last enabled identity provider cannot be disabled or deleted (`409`).

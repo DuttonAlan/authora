@@ -57,7 +57,7 @@ Authora deliberately keeps a small feature set. Not supported today:
 
 **Users**
 
-- Second factors other than an authenticator app (TOTP) with recovery codes and passkeys, e.g. SMS codes. A code by email can be the way to sign in or an extra step after the password, but it is never a second factor: the password and the code count as one (`amr` `pwd email`, without `mfa`), because whoever controls the mailbox can also reset the password.
+- Second factors other than an authenticator app (TOTP) with recovery codes and passkeys, e.g. SMS codes. A code by email can be the way to sign in, but it is never a second factor, because whoever controls the mailbox can also reset the password.
 - Linking an account at an external identity provider by its Email alone (a *trust email* setting): an account with the verified Email of a User is only linked after a sign-in to that User with its existing methods. Just-in-time provisioning takes only the Email, the name and the default Groups; no other claims are mapped to Users, and Users are not updated from the provider on later sign-ins.
 - Logging out at the identity provider: signing out of Authora does not end the Session at the provider (no upstream RP-initiated or back-channel logout), and a logout at the provider does not end the Authora Session.
 - At identity providers: the UserInfo endpoint, `form_post` and other response modes, encrypted ID Tokens, `private_key_jwt` and mTLS Client authentication, and SAML or OAuth-only providers.

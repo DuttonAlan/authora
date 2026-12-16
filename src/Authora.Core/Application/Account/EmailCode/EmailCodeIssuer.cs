@@ -48,12 +48,12 @@ public sealed class EmailCodeIssuer(
     ILogger<EmailCodeIssuer> logger)
 {
     /// <summary>
-    ///     Sends a code as the first step of a sign-in, if the User can sign in and has a verified Email.
+    ///     Sends a code, if the User can sign in and has a verified Email.
     /// </summary>
     /// <param name="user">The User with the Email, or null if there is none.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The token for the cookie of the browser.</returns>
-    public async Task<string> IssueFirstStepAsync(User? user, CancellationToken cancellationToken = default)
+    public async Task<string> IssueAsync(User? user, CancellationToken cancellationToken = default)
     {
         var refusal = user switch
         {
@@ -63,27 +63,13 @@ public sealed class EmailCodeIssuer(
             _ => await lockout.IsLockedOutAsync(user, timeProvider.GetUtcNow().UtcDateTime, cancellationToken) ? "The User is locked out" : null
         };
 
-        return await IssueAsync(user, refusal, isAfterPassword: false, cancellationToken);
-    }
-
-    /// <summary>
-    ///     Sends a code to a User who entered the correct password. The Email does not need to be verified: the password
-    ///     is already proven, and the code verifies the Email.
-    /// </summary>
-    /// <param name="user">The User.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The token for the cookie of the browser.</returns>
-    public Task<string> IssueAfterPasswordAsync(User user, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-
-        return IssueAsync(user, refusal: null, isAfterPassword: true, cancellationToken);
+        return await IssueAsync(user, refusal, cancellationToken);
     }
 
     // Together with the token of the browser: six digits alone could be found by hashing all of them.
     internal static SecretHash HashCode(ISecretHasher secretHasher, string token, string code) => secretHasher.Hash($"{token}:{code}");
 
-    private async Task<string> IssueAsync(User? user, string? refusal, bool isAfterPassword, CancellationToken cancellationToken)
+    private async Task<string> IssueAsync(User? user, string? refusal, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var userId = user?.Id ?? Guid.Empty;
@@ -110,7 +96,6 @@ public sealed class EmailCodeIssuer(
                 secretHasher.Hash(token),
                 HashCode(secretHasher, token, code),
                 refusal is null ? user : null,
-                isAfterPassword,
                 isKnownBrowser,
                 now,
                 lifetime),
@@ -129,10 +114,7 @@ public sealed class EmailCodeIssuer(
         // The address is not recorded: whoever typed it may not have an account.
         var entry = user is null
             ? new AuditEntry(AuditEventTypes.Account.SignInCodeRequested, Details: refusal)
-            : AuditEntry.ForUser(
-                AuditEventTypes.Account.SignInCodeRequested,
-                user.Id,
-                refusal ?? (isAfterPassword ? "After the password" : "First step"));
+            : AuditEntry.ForUser(AuditEventTypes.Account.SignInCodeRequested, user.Id, refusal);
 
         await auditLog.RecordNowAsync(
             refusal is null ? entry : entry with { Outcome = AuditOutcome.Failed },

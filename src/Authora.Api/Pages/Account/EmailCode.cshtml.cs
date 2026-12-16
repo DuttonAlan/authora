@@ -19,7 +19,7 @@ using Microsoft.Extensions.Options;
 namespace Authora.Api.Pages.Account;
 
 /// <summary>
-///     The page to enter a code sent by email, instead of a password or after it.
+///     The page to enter a code sent by email instead of a password.
 /// </summary>
 /// <param name="completeEmailCodeService">The Service to check the code.</param>
 /// <param name="continuation">Continues the sign-in in the browser.</param>
@@ -60,9 +60,9 @@ public sealed class EmailCodeModel(
     public string? ReturnUrl { get; set; }
 
     /// <summary>
-    ///     The code the browser waits for, or null if there is none.
+    ///     Whether the browser waits for a code.
     /// </summary>
-    public OpenEmailCodeResponse? Open { get; private set; }
+    public bool IsOpen { get; private set; }
 
     /// <summary>
     ///     The error to show, or null.
@@ -116,9 +116,9 @@ public sealed class EmailCodeModel(
         Code = string.Empty;
         ModelState.Clear();
         ErrorMessage = error;
-        Open = await completeEmailCodeService.GetAsync(EmailCodeCookie.Read(Request), cancellationToken);
+        IsOpen = await completeEmailCodeService.IsOpenAsync(EmailCodeCookie.Read(Request), cancellationToken);
 
-        if (Open is null)
+        if (!IsOpen)
         {
             EmailCodeCookie.Delete(Response);
         }

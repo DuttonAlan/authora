@@ -21,8 +21,8 @@ const kinds = [
         help: 'ASP.NET Core, Django, Spring, Next.js and others that can keep a secret.'
     },
     {
-        value: 'browser', label: 'Single-page, mobile or desktop app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
-        help: 'Runs on the device of the User, so it gets no secret.'
+        value: 'browser', label: 'Single-page app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
+        help: 'Runs in the browser of the User, so it gets no secret. Also choose this for mobile and desktop apps.'
     },
     {
         value: 'api', label: 'API', type: 'Confidential', signsIn: false,

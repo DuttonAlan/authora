@@ -1072,9 +1072,6 @@
   <data name="Your password was changed." xml:space="preserve">
     <value>Ihr Passwort wurde geändert.</value>
   </data>
-  <data name="Your password was correct. We sent a code to your email address to make sure it is you." xml:space="preserve">
-    <value>Ihr Passwort ist korrekt. Zur Sicherheit haben wir Ihnen einen Code an Ihre E-Mail-Adresse gesendet.</value>
-  </data>
   <data name="Your password was set. You can now sign in with it as well." xml:space="preserve">
     <value>Ihr Passwort wurde festgelegt. Sie können sich jetzt auch damit anmelden.</value>
   </data>

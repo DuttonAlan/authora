@@ -73,7 +73,7 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 1016 | Information | An invitation was sent to User … | The mail server accepted the email. If it did not, 14004 has the reason. |
 | 5032 | Information | User … accepted their invitation and chose a password | Their Email is verified from now on. |
 | 5033 | Warning | An invitation was not accepted: … | 14013 or 14014 has the reason. |
-| 5034 | Information | A code to sign in was sent to User … by email | As the first step or after the password. |
+| 5034 | Information | A code to sign in was sent to User … by email | Instead of a password. |
 | 5035 | Warning | No code to sign in was sent to User …: … | Unknown Email (without a User), not verified, locked out, or too many codes in the last hour. |
 | 5036 | Information | User … used their invitation or setup link to continue without a password | Their Email is verified from now on. |
 

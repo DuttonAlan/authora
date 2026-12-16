@@ -603,7 +603,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         registration.Update(enabled, registration.AllowAccountDeletion);
 
         var signIn = await context.SignInPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(SignInPolicy.CreateDefault()).Entity;
-        signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false, emailCodeAfterPassword: false);
+        signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false);
 
         await context.SaveChangesAsync(Cancellation);
     }

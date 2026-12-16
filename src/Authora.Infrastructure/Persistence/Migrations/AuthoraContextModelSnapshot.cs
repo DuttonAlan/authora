@@ -561,9 +561,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsAfterPassword")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("IsKnownBrowser")
                         .HasColumnType("boolean");
 
@@ -1438,9 +1435,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("EmailCodeAfterPassword")
-                        .HasColumnType("boolean");
 
                     b.Property<bool>("EmailCodeEnabled")
                         .HasColumnType("boolean");

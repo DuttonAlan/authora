@@ -13,7 +13,7 @@ In the admin interface, **Applications** → **New application**:
 | Field | Value |
 |---|---|
 | Name | e.g. `Admin scripts` |
-| Type | **Single-page, mobile or desktop app** |
+| Type | **Single-page app** |
 | Redirect address | `http://127.0.0.1:8080/callback` |
 | **Advanced** → Allowed Scopes | only `authora.admin` |
 

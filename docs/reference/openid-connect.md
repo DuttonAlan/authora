@@ -107,7 +107,7 @@ The `acr` claim names the level the sign-in reached; a stronger level satisfies 
 
 | `acr` | Reached when the Session has | Strength |
 |---|---|---|
-| `urn:authora:acr:pwd` | the password, an external identity provider (`fed`) or a code by email (`email`), also two of them together | weakest |
+| `urn:authora:acr:pwd` | the password, an external identity provider (`fed`) or a code by email (`email`) | weakest |
 | `urn:authora:acr:mfa` | at least two factors, e.g. `pwd` and `otp` | |
 | `phr` (OpenID EAP ACR Values 1.0) | a passkey (`hwk` or `swk`) | strongest |
 

@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
@@ -20,7 +19,6 @@ namespace Authora.Core.Application.SignInPolicies.Update;
 /// <param name="policyRepository">The repository of the policy.</param>
 /// <param name="userRepository">The repository of the Users, for the caller and the lock.</param>
 /// <param name="mfaRepository">Locks the caller's passkeys and linked accounts while they are checked.</param>
-/// <param name="secondFactors">The second factors, to check that the caller keeps access.</param>
 /// <param name="actorAccessor">The caller.</param>
 /// <param name="emailSender">Tells whether codes can be sent by email.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
@@ -29,7 +27,6 @@ public sealed class UpdateSignInPolicyService(
     ISignInPolicyRepository policyRepository,
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
-    SecondFactorRegistry secondFactors,
     IAuditActorAccessor actorAccessor,
     IEmailSender emailSender,
     IAuditLog auditLog,
@@ -86,7 +83,7 @@ public sealed class UpdateSignInPolicyService(
 
     private async Task EnsureUsableAsync(SignInPolicy policy, CancellationToken cancellationToken)
     {
-        if ((policy.EmailCodeEnabled || policy.EmailCodeAfterPassword) && !emailSender.IsEnabled)
+        if (policy.EmailCodeEnabled && !emailSender.IsEnabled)
         {
             throw new DomainValidationException(
                 $"Codes by email need email delivery, which is not configured ('{EmailOptions.SectionName}:{nameof(EmailOptions.Host)}').");
@@ -113,15 +110,6 @@ public sealed class UpdateSignInPolicyService(
         {
             throw new ConflictException(
                 "You could not sign in yourself with these settings. First set up a way that stays on: verify your email address, link an account, or turn on passkey sign-in and sign in with your passkey once.");
-        }
-
-        // The code would go to an address nobody confirmed, e.g. that of the bootstrap administrator.
-        if (policy.EmailCodeAfterPassword
-            && await userRepository.GetUserById(callerId, cancellationToken) is { IsEmailVerified: false }
-            && (await secondFactors.GetEnrolledAsync(callerId, cancellationToken)).Count == 0)
-        {
-            throw new ConflictException(
-                "You might not get the codes yourself, because your email address is not verified. Verify it or set up a second factor first.");
         }
     }
 }

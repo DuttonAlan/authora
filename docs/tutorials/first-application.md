@@ -16,7 +16,7 @@ Applications that sign in at Authora are called *Clients*. Register one:
    | Field | Value |
    |---|---|
    | Name | `My first app` |
-   | Type | **Single-page, mobile or desktop app** |
+   | Type | **Single-page app** |
    | Redirect address | `http://127.0.0.1:8080/callback` |
 
 3. Click **Create application**.

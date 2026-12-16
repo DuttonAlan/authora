@@ -47,15 +47,13 @@ public sealed class CompleteEmailCodeService(
     ILogger<CompleteEmailCodeService> logger)
 {
     /// <summary>
-    ///     Gets the open code of a browser.
+    ///     Checks whether a browser waits for a code.
     /// </summary>
     /// <param name="token">The token in the cookie.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>What the page shows, or null if there is no open code.</returns>
-    public async Task<OpenEmailCodeResponse?> GetAsync(string? token, CancellationToken cancellationToken = default)
-    {
-        return await FindAsync(token, cancellationToken) is { } stored ? new OpenEmailCodeResponse(stored.IsAfterPassword) : null;
-    }
+    /// <returns><see langword="true"/> if there is an open code.</returns>
+    public async Task<bool> IsOpenAsync(string? token, CancellationToken cancellationToken = default)
+        => await FindAsync(token, cancellationToken) is not null;
 
     /// <summary>
     ///     Checks a code and signs the User in.
@@ -81,19 +79,19 @@ public sealed class CompleteEmailCodeService(
 
         if (user is null)
         {
-            metrics.SignIn(AuthoraMetrics.SignInResults.Failed, Method(stored));
+            metrics.SignIn(AuthoraMetrics.SignInResults.Failed, AuthoraMetrics.SignInMethods.EmailCode);
 
             return EmailCodeResult.WrongCode;
         }
 
         if (!user.CanSignIn || !stored.IsFor(user))
         {
-            return await FailAsync(stored, user, "The User cannot sign in or was changed since the code was sent", AuthoraMetrics.SignInResults.Failed, cancellationToken);
+            return await FailAsync(user, "The User cannot sign in or was changed since the code was sent", AuthoraMetrics.SignInResults.Failed, cancellationToken);
         }
 
         if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
-            return await FailAsync(stored, user, "The User is locked out", AuthoraMetrics.SignInResults.LockedOut, cancellationToken);
+            return await FailAsync(user, "The User is locked out", AuthoraMetrics.SignInResults.LockedOut, cancellationToken);
         }
 
         var digits = string.Concat(code.Where(character => !char.IsWhiteSpace(character)));
@@ -101,18 +99,16 @@ public sealed class CompleteEmailCodeService(
         if (EmailCodeIssuer.HashCode(secretHasher, token!, digits) != stored.CodeHash)
         {
             var lockoutEndAt = await lockout.RecordFailureAsync(user.Id, now, cancellationToken);
-            var failed = await FailAsync(stored, user, "Wrong code sent by email", AuthoraMetrics.SignInResults.Failed, cancellationToken);
+            var failed = await FailAsync(user, "Wrong code sent by email", AuthoraMetrics.SignInResults.Failed, cancellationToken);
             await lockout.ReportLockoutAsync(user.Id, lockoutEndAt, now, cancellationToken);
 
             return failed;
         }
 
         // Turned off since the code was sent.
-        var policy = await policyRepository.GetCurrent(cancellationToken);
-
-        if (!(stored.IsAfterPassword ? policy.PasswordEnabled : policy.EmailCodeEnabled))
+        if (!(await policyRepository.GetCurrent(cancellationToken)).EmailCodeEnabled)
         {
-            return await FailAsync(stored, user, "This way to sign in was turned off", AuthoraMetrics.SignInResults.Failed, cancellationToken);
+            return await FailAsync(user, "This way to sign in was turned off", AuthoraMetrics.SignInResults.Failed, cancellationToken);
         }
 
         if (!await codeRepository.TryConsume(stored.Id, now, cancellationToken))
@@ -125,17 +121,11 @@ public sealed class CompleteEmailCodeService(
 
         try
         {
-            var signIn = await completer.CompleteAsync(
-                user,
-                stored.IsAfterPassword
-                    ? [AuthenticationMethods.Password, AuthenticationMethods.EmailCode]
-                    : [AuthenticationMethods.EmailCode],
-                "code by email",
-                cancellationToken);
+            var signIn = await completer.CompleteAsync(user, [AuthenticationMethods.EmailCode], "code by email", cancellationToken);
 
             metrics.SignIn(
                 signIn.IsPending ? AuthoraMetrics.SignInResults.PendingSecondFactor : AuthoraMetrics.SignInResults.Succeeded,
-                Method(stored));
+                AuthoraMetrics.SignInMethods.EmailCode);
 
             return new EmailCodeResult(EmailCodeStatus.Completed, signIn);
         }
@@ -147,9 +137,6 @@ public sealed class CompleteEmailCodeService(
             return EmailCodeResult.Expired;
         }
     }
-
-    private static string Method(EmailSignInCode code)
-        => code.IsAfterPassword ? AuthoraMetrics.SignInMethods.Password : AuthoraMetrics.SignInMethods.EmailCode;
 
     private async Task<EmailSignInCode?> FindAsync(string? token, CancellationToken cancellationToken)
     {
@@ -164,13 +151,12 @@ public sealed class CompleteEmailCodeService(
     }
 
     private async Task<EmailCodeResult> FailAsync(
-        EmailSignInCode stored,
         User user,
         string reason,
         string outcome,
         CancellationToken cancellationToken)
     {
-        metrics.SignIn(outcome, Method(stored));
+        metrics.SignIn(outcome, AuthoraMetrics.SignInMethods.EmailCode);
         logger.SignInFailed(user.Id, reason);
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Account.SignIn, user.Id, reason);
@@ -179,12 +165,6 @@ public sealed class CompleteEmailCodeService(
         return EmailCodeResult.WrongCode;
     }
 }
-
-/// <summary>
-///     Represents a code a browser waits for.
-/// </summary>
-/// <param name="IsAfterPassword">Whether the User entered the correct password before.</param>
-public sealed record OpenEmailCodeResponse(bool IsAfterPassword);
 
 /// <summary>
 ///     The outcome of entering a code sent by email.

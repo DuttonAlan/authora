@@ -297,7 +297,6 @@ The [sign-in policy](../how-to/configure-sign-in.md) decides what `/account/logi
 
 - **Code by email** (`/account/email-code`): 6 digits, 5 attempts, `Authora:SignIn:EmailCodeLifetime`, only in the browser that asked for it. The pages look the same whether or not an account exists. Wrong codes count towards the lockout. The Session records `email`.
 - **Passkey alone**: user verification is required, and the Session records `hwk` or `swk` and `mfa`. A lockout does not apply, because a passkey cannot be guessed.
-- **Code after the password**: for Users without a second factor. The Session records `pwd email`, which is a single factor.
 
 ### Authenticator app and recovery codes
 

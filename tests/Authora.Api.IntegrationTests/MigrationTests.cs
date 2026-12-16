@@ -227,6 +227,34 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
+    public async Task RemovedEmailCodeAfterPassword_KeepsTheOtherWaysToSignIn_AndDeletesOnlyItsCodes()
+    {
+        await using var context = await CreateDatabaseAsync("authora_email_code_after_password");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO identity.sign_in_policy ("Id", "PasswordEnabled", "EmailCodeEnabled", "PasskeyEnabled", "RequireMfa", "EmailCodeAfterPassword", "CreatedAt")
+            VALUES ({SignInPolicy.SingletonId}, true, true, false, true, true, now());
+
+            INSERT INTO auth.email_sign_in_codes ("Id", "TokenHash", "CodeHash", "IsAfterPassword", "IsKnownBrowser", "Attempts", "CreatedAt", "ExpiresAt")
+            VALUES (gen_random_uuid(), 'after', 'after', true, false, 0, now(), now() + interval '10 minutes'),
+                   (gen_random_uuid(), 'first', 'first', false, false, 0, now(), now() + interval '10 minutes');
+            """,
+            Cancellation);
+
+        await context.Database.MigrateAsync(Cancellation);
+
+        var policy = await context.SignInPolicies.AsNoTracking().SingleAsync(Cancellation);
+        Assert.True(policy.PasswordEnabled);
+        Assert.True(policy.EmailCodeEnabled);
+        Assert.False(policy.PasskeyEnabled);
+        Assert.True(policy.RequireMfa);
+
+        // A code sent after the password must not become one that replaces it.
+        Assert.Equal("first", (await context.EmailSignInCodes.AsNoTracking().SingleAsync(Cancellation)).TokenHash.Value);
+    }
+
+    [Fact]
     public async Task RemovedLayoutBackgroundGreysAndCorners_KeepTheRestOfTheBranding_AndTheirAuditEventsStillVerify()
     {
         await using var context = await CreateDatabaseAsync("authora_branding_layout");

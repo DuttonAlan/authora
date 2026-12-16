@@ -100,18 +100,13 @@ public sealed class RecoverAdministratorService(
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.System.AdministratorRecovered, user.Id, removed ?? "No second factor to remove"));
 
-        // The link sets a password, so it must be enough to sign in, also if emails do not arrive.
+        // The link sets a password, so Users must be able to sign in with one.
         var policy = await policyRepository.GetForUpdate(cancellationToken);
-        var policyChanged = !policy.PasswordEnabled || policy.EmailCodeAfterPassword;
+        var policyChanged = !policy.PasswordEnabled;
 
         if (policyChanged)
         {
-            policy.Update(
-                passwordEnabled: true,
-                policy.EmailCodeEnabled,
-                policy.PasskeyEnabled,
-                policy.RequireMfa,
-                emailCodeAfterPassword: false);
+            policy.Update(passwordEnabled: true, policy.EmailCodeEnabled, policy.PasskeyEnabled, policy.RequireMfa);
             auditLog.Record(AuditEntry.ForSignInPolicy(AuditEventTypes.SignInPolicy.Updated, $"By recover-admin. {policy.Describe()}"));
             logger.SignInPolicyRecovered(policy.Describe());
         }
@@ -135,7 +130,7 @@ public sealed class RecoverAdministratorService(
 /// </summary>
 /// <param name="Link">The link. It works once.</param>
 /// <param name="ExpiresAt">When the link expires (UTC).</param>
-/// <param name="SignInPolicyChanged">Whether password sign-in was turned on, or the code by email after it off, for everyone.</param>
+/// <param name="SignInPolicyChanged">Whether password sign-in was turned on for everyone.</param>
 public sealed record RecoverAdministratorResponse(Uri Link, DateTime ExpiresAt, bool SignInPolicyChanged = false)
 {
     /// <summary>
