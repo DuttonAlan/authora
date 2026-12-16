@@ -290,6 +290,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateIdentityProviderService>();
 
         serviceCollection.AddTransient<AdminRoleReader>();
+        serviceCollection.AddTransient<AdminChangeGuard>();
 
         serviceCollection.AddTransient<SearchAuditEventsService>();
         serviceCollection.AddTransient<GetAuditActivityService>();

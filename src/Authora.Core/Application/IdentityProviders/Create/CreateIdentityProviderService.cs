@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Entities;
 
@@ -18,6 +19,7 @@ namespace Authora.Core.Application.IdentityProviders.Create;
 /// <param name="groupRepository">An Instance of a IGroupRepository to load the default Groups.</param>
 /// <param name="secretProtector">Encrypts the Client Secret.</param>
 /// <param name="issuerValidator">Checks the discovery document of the Issuer.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the creation.</param>
 public sealed class CreateIdentityProviderService(
@@ -25,6 +27,7 @@ public sealed class CreateIdentityProviderService(
     IGroupRepository groupRepository,
     IProviderSecretProtector secretProtector,
     IssuerValidator issuerValidator,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<CreateIdentityProviderService> logger)
 {
@@ -36,6 +39,7 @@ public sealed class CreateIdentityProviderService(
     /// <returns>The Id of the created provider.</returns>
     /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is invalid or the Issuer has no usable discovery document.</exception>
     /// <exception cref="ConflictException">Thrown when the Slug is already used.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task<Guid> ExecuteAsync(CreateIdentityProviderRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -66,7 +70,10 @@ public sealed class CreateIdentityProviderService(
 
         SignUpSettings.Configure(provider, request.AllowSignUp, request.AllowedEmailDomains);
 
+        // Fetched before the lock is taken, so a slow provider does not hold it.
         await issuerValidator.EnsureValidAsync(provider.Issuer, cancellationToken);
+
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         await SignUpSettings.SetDefaultGroupsAsync(provider, request.DefaultGroupIds, groupRepository, cancellationToken);
 
@@ -76,6 +83,7 @@ public sealed class CreateIdentityProviderService(
             $"Slug '{provider.Slug}', Issuer '{provider.Issuer}', {(provider.IsEnabled ? "enabled" : "disabled")}, {(provider.HasClientSecret ? "with" : "without")} Client Secret, {SignUpSettings.Describe(provider)}"));
 
         await providerRepository.CreateProvider(provider, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.IdentityProviderCreated(provider.Id, provider.Slug, provider.Issuer);
 

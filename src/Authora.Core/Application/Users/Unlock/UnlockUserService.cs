@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 using Microsoft.Extensions.Logging;
@@ -15,11 +16,13 @@ namespace Authora.Core.Application.Users.Unlock;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to unlock a User.</param>
 /// <param name="deviceRepository">An Instance of a IKnownDeviceRepository for the lockouts in known browsers.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the unlock.</param>
 public sealed class UnlockUserService(
     IUserRepository userRepository,
     IKnownDeviceRepository deviceRepository,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<UnlockUserService> logger)
 {
@@ -31,11 +34,12 @@ public sealed class UnlockUserService(
     /// <returns>A Task that completes once the User is unlocked.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");

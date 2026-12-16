@@ -4,9 +4,10 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Application.ExternalSignIn;
+using Authora.Core.Application.SignInPolicies;
 
 using Microsoft.Extensions.Logging;
 
@@ -24,6 +25,7 @@ namespace Authora.Core.Application.Users.RemoveExternalIdentity;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository for the lock of the User's ways to sign in.</param>
 /// <param name="externalIdentityRepository">An Instance of a IExternalIdentityRepository to remove the link.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the removal.</param>
 /// <param name="logger">The Logger to record the removal.</param>
 /// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
@@ -32,6 +34,7 @@ public sealed class RemoveUserExternalIdentityService(
     IMfaRepository mfaRepository,
     IExternalIdentityRepository externalIdentityRepository,
     SignInMethodChecker signInMethodChecker,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<RemoveUserExternalIdentityService> logger)
 {
@@ -44,9 +47,10 @@ public sealed class RemoveUserExternalIdentityService(
     /// <returns>A Task that completes once the removal is saved.</returns>
     /// <exception cref="NotFoundException">Thrown when the User or the link does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the link is their last way to sign in.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid userId, Guid externalIdentityId, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(userId, cancellationToken)
             ?? throw new NotFoundException($"User '{userId}' was not found.");

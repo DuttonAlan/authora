@@ -99,6 +99,26 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     }
 
     [Fact]
+    public async Task SetPassword_ByAnAdministratorWhoLosesTheRoleDuringTheCheck_IsForbidden()
+    {
+        var callerId = await _factory.CreateAdministratorAsync();
+        var (userId, _) = await _factory.CreateUserWithPasswordAsync(Password);
+        var password = NewPassword();
+        _factory.PwnedPasswords.Respond(password, async _ =>
+        {
+            await _factory.SetRoleAsync(callerId, role: null);
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{new string('0', 35)}:12") };
+        });
+
+        using var response = await SendAsync(callerId, HttpMethod.Put, $"/api/users/{userId}/password", new { password });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Single(_factory.PwnedPasswords.RequestsFor(password));
+        Assert.True(await HasPasswordAsync(userId, Password));
+    }
+
+    [Fact]
     public async Task SetPassword_OfAnUnknownUser_IsNotFoundWithoutACheck()
     {
         var breached = NewBreachedPassword();

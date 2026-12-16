@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Mfa;
 
@@ -26,6 +27,7 @@ namespace Authora.Core.Application.Users.ResetMfa;
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to remove the passkeys.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the reset.</param>
 /// <param name="logger">The Logger to record the reset.</param>
 public sealed class ResetMfaService(
@@ -34,6 +36,7 @@ public sealed class ResetMfaService(
     IPasskeyRepository passkeyRepository,
     SessionRevoker sessionRevoker,
     TimeProvider timeProvider,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<ResetMfaService> logger)
 {
@@ -46,9 +49,10 @@ public sealed class ResetMfaService(
     /// <returns>A Task that completes once the reset is saved.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or was changed by another request at the same time.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");

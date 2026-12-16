@@ -18,8 +18,8 @@ internal static class AdvisoryLockKeys
     public const long Seed = 0x4155_5448_4F52_41; // "AUTHORA"
 
     /// <summary>
-    ///     Serializes changes to Users, so the check that an administrator remains stays valid until the change is
-    ///     committed.
+    ///     Serializes changes to Users, so the checks that the caller is an administrator (<c>AdminChangeGuard</c>) and
+    ///     that an administrator remains stay valid until the change is committed.
     /// </summary>
     public const long Privileges = 0x5052_4956_494C_4547; // "PRIVILEG"
 

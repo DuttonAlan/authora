@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.ApiRoles;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 using Microsoft.Extensions.Logging;
@@ -15,10 +16,12 @@ namespace Authora.Core.Application.Users.RemoveApiRole;
 ///     The Service to remove an API Role from a User.
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the removal.</param>
 public sealed class RemoveUserApiRoleService(
     IUserRepository userRepository,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<RemoveUserApiRoleService> logger)
 {
@@ -32,12 +35,13 @@ public sealed class RemoveUserApiRoleService(
     /// <returns>A Task that completes once the API Role is removed.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid userId,
         Guid apiRoleId,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserWithApiRolesById(userId, cancellationToken)
             ?? throw new NotFoundException($"User '{userId}' was not found.");

@@ -169,7 +169,7 @@ Skipping consent is powerful: a first-party Client gets any allowed Scope for an
 
 A User is a Viewer, an administrator or neither. Finer rights look safer, but they are easy to get wrong: someone who may set passwords could set the password of an administrator and sign in as them, and someone who may edit Roles could extend their own. With two roles there is nothing to combine: whoever is not an administrator changes nothing.
 
-The rule depends on the HTTP method and applies to the whole admin API, not to single endpoints: `GET` needs a role, everything else needs Administrator. A new endpoint that nobody thought about is therefore closed to Viewers if it changes something. The role is read from the database on every request, so removing it works at once, also for tokens issued before. See [Admin API](../reference/admin-api.md#admin-roles).
+The rule depends on the HTTP method and applies to the whole admin API, not to single endpoints: `GET` needs a role, everything else needs Administrator. A new endpoint that nobody thought about is therefore closed to Viewers if it changes something. The role is read from the database on every request, so removing it works at once, also for tokens issued before. Changes that act on a User or give out rights check it again under the lock that every change of an admin role takes, so an administrator who loses the role during a slow request, e.g. while a password is checked for breaches, cannot finish it. See [Admin API](../reference/admin-api.md#admin-roles).
 
 Viewers see personal data: the Users, their Sessions with IP addresses, and the audit log. Give the role only to people who may see them.
 

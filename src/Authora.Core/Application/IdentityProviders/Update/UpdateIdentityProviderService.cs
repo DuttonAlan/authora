@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 using Microsoft.Extensions.Logging;
@@ -16,12 +17,14 @@ namespace Authora.Core.Application.IdentityProviders.Update;
 /// <param name="providerRepository">An Instance of a IIdentityProviderRepository to load and save the provider.</param>
 /// <param name="groupRepository">An Instance of a IGroupRepository to load the default Groups.</param>
 /// <param name="issuerValidator">Checks the discovery document of a new Issuer.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the update.</param>
 public sealed class UpdateIdentityProviderService(
     IIdentityProviderRepository providerRepository,
     IGroupRepository groupRepository,
     IssuerValidator issuerValidator,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<UpdateIdentityProviderService> logger)
 {
@@ -40,6 +43,7 @@ public sealed class UpdateIdentityProviderService(
     /// <returns>A Task that completes once the provider is updated.</returns>
     /// <exception cref="NotFoundException">Thrown when the provider does not exist.</exception>
     /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is invalid or the new Issuer has no usable discovery document.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid id, UpdateIdentityProviderRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -80,14 +84,16 @@ public sealed class UpdateIdentityProviderService(
             {
                 issuerChanged = true;
 
-                // Fetched before the lock is taken, so a slow provider does not hold it.
+                // Fetched before the locks are taken, so a slow provider does not hold them.
                 await issuerValidator.EnsureValidAsync(provider.Issuer, cancellationToken);
             }
         }
 
-        // Every link takes this lock and checks the saved Issuer inside it, so no account with a subject of the old Issuer
-        // is linked after the new one was saved.
-        await using var transaction = issuerChanged
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
+
+        // Joins the transaction. Every link takes this lock and checks the saved Issuer inside it, so no account with a
+        // subject of the old Issuer is linked after the new one was saved.
+        await using var linkTransaction = issuerChanged
             ? await providerRepository.BeginLinkChangeAsync(provider.Id, cancellationToken)
             : null;
 
@@ -99,11 +105,7 @@ public sealed class UpdateIdentityProviderService(
             $"Slug '{provider.Slug}', Issuer '{provider.Issuer}', {SignUpSettings.Describe(provider)}"));
 
         await providerRepository.SaveChangesAsync(cancellationToken);
-
-        if (transaction is not null)
-        {
-            await transaction.CommitAsync(cancellationToken);
-        }
+        await transaction.CommitAsync(cancellationToken);
 
         logger.IdentityProviderUpdated(provider.Id, provider.Slug);
     }

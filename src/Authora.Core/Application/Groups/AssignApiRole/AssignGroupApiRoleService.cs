@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.ApiRoles;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 using Microsoft.Extensions.Logging;
@@ -14,15 +15,15 @@ namespace Authora.Core.Application.Groups.AssignApiRole;
 /// <summary>
 ///     The Service to assign an API Role to a Group.
 /// </summary>
-/// <param name="userRepository">An Instance of a IUserRepository to take the lock.</param>
 /// <param name="groupRepository">An Instance of a IGroupRepository to change the Group.</param>
 /// <param name="apiRoleRepository">An Instance of a IApiRoleRepository to get the API Role.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the assignment.</param>
 public sealed class AssignGroupApiRoleService(
-    IUserRepository userRepository,
     IGroupRepository groupRepository,
     IApiRoleRepository apiRoleRepository,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<AssignGroupApiRoleService> logger)
 {
@@ -34,13 +35,14 @@ public sealed class AssignGroupApiRoleService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the API Role is assigned.</returns>
     /// <exception cref="NotFoundException">Thrown when the Group or the API Role does not exist.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid groupId,
         Guid apiRoleId,
         CancellationToken cancellationToken = default)
     {
         // The lock serializes concurrent assignments of the same API Role, so the second one is a no-op.
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var group = await groupRepository.GetGroupById(groupId, cancellationToken)
             ?? throw new NotFoundException($"Group '{groupId}' was not found.");

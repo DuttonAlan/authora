@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Users;
 
@@ -16,11 +17,13 @@ namespace Authora.Core.Application.Groups.AddMember;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="groupRepository">An Instance of a IGroupRepository to get the Group.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the new membership.</param>
 public sealed class AddGroupMemberService(
     IUserRepository userRepository,
     IGroupRepository groupRepository,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<AddGroupMemberService> logger)
 {
@@ -33,13 +36,14 @@ public sealed class AddGroupMemberService(
     /// <returns>A Task that completes once the User is a member.</returns>
     /// <exception cref="NotFoundException">Thrown when the Group or the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid groupId,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
         // The lock also serializes concurrent additions of the same member, so the second one is a no-op.
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var group = await groupRepository.GetGroupById(groupId, cancellationToken)
             ?? throw new NotFoundException($"Group '{groupId}' was not found.");

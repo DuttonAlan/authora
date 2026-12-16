@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 namespace Authora.Core.Application.Consents.Revoke;
@@ -13,10 +14,12 @@ namespace Authora.Core.Application.Consents.Revoke;
 /// <param name="userRepository">An Instance of a IUserRepository to check that the User exists.</param>
 /// <param name="consentRepository">An Instance of a IConsentRepository to lock the Consent.</param>
 /// <param name="consentRevoker">Revokes the Consent and the Grants of the User for the Client.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 public sealed class RevokeConsentService(
     IUserRepository userRepository,
     IConsentRepository consentRepository,
-    ConsentRevoker consentRevoker)
+    ConsentRevoker consentRevoker,
+    AdminChangeGuard adminChangeGuard)
 {
     /// <summary>
     ///     Revokes the Consent of a User for a Client and the Grants of the User for the Client, so the Client's Access
@@ -28,12 +31,13 @@ public sealed class RevokeConsentService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the Consent is revoked.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid userId,
         Guid clientId,
         CancellationToken cancellationToken = default)
     {
-        await using (var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken))
+        await using (var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken))
         {
             var user = await userRepository.GetUserById(userId, cancellationToken)
                 ?? throw new NotFoundException($"User '{userId}' was not found.");

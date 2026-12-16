@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.SignInPolicies;
@@ -16,10 +17,12 @@ namespace Authora.Core.Application.Users.SendInvitation;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="invitationSender">Prepares and sends the invitation.</param>
 /// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 public sealed class SendInvitationService(
     IUserRepository userRepository,
     InvitationSender invitationSender,
-    SignInMethodChecker signInMethodChecker)
+    SignInMethodChecker signInMethodChecker,
+    AdminChangeGuard adminChangeGuard)
 {
     /// <summary>
     ///     Sends a new invitation. Earlier ones stop working.
@@ -30,6 +33,7 @@ public sealed class SendInvitationService(
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when email delivery is not configured, the User is deleted or deactivated, or no invitation is open.</exception>
     /// <exception cref="EmailDeliveryException">Thrown when the mail server could not be reached or rejected the email.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (!invitationSender.IsAvailable)
@@ -40,7 +44,7 @@ public sealed class SendInvitationService(
         User user;
         EmailMessage message;
 
-        await using (var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken))
+        await using (var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken))
         {
             user = await userRepository.GetUserById(id, cancellationToken)
                 ?? throw new NotFoundException($"User '{id}' was not found.");

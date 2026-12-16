@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Exceptions;
 
@@ -20,6 +21,7 @@ namespace Authora.Core.Application.Users.SetPassword;
 /// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class SetPasswordService(
@@ -28,6 +30,7 @@ public sealed class SetPasswordService(
     BreachedPasswordGuard breachedPasswordGuard,
     SessionRevoker sessionRevoker,
     TimeProvider timeProvider,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<SetPasswordService> logger)
 {
@@ -42,6 +45,7 @@ public sealed class SetPasswordService(
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
     /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid id,
         SetPasswordRequest request,
@@ -59,10 +63,11 @@ public sealed class SetPasswordService(
             ?? throw new NotFoundException($"User '{id}' was not found.");
 
         DeletedUserGuard.EnsureNotDeleted(target);
+
         // Before the transaction, whose lock would make other changes wait for the check.
         await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
 
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");

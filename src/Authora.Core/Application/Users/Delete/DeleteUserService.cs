@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Enums;
 
@@ -17,12 +18,14 @@ namespace Authora.Core.Application.Users.Delete;
 /// <param name="userRepository">An Instance of a IUserRepository to delete a User.</param>
 /// <param name="userDeletion">The steps of the deletion.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the deletion.</param>
 public sealed class DeleteUserService(
     IUserRepository userRepository,
     UserDeletion userDeletion,
     TimeProvider timeProvider,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<DeleteUserService> logger)
 {
@@ -42,11 +45,12 @@ public sealed class DeleteUserService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the User is deleted.</returns>
     /// <exception cref="ConflictException">Thrown when the User is the last administrator.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken);
 
