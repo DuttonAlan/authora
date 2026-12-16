@@ -58,8 +58,7 @@ public sealed class AuthoraMetrics
             OAuthErrors.RegistrationNotSupported,
             OAuthErrors.InvalidToken,
             OAuthErrors.InsufficientScope,
-            OAuthErrors.InvalidDpopProof,
-            OAuthErrors.UseDpopNonce
+            OAuthErrors.InvalidDpopProof
         ],
         StringComparer.Ordinal);
 

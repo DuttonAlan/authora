@@ -202,8 +202,8 @@ public sealed class IdentitySeeder(
 
         var user = User.Create(
             settings.Administrator.Email,
-            settings.Administrator.FirstName,
-            settings.Administrator.LastName,
+            "Authora",
+            "Administrator",
             passwordHasher.Hash(settings.Administrator.Password));
 
         user.AssignRole(administratorRole);

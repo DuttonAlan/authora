@@ -121,7 +121,7 @@ Turn on the check of new passwords against known data breaches if your servers m
 Authora__Passwords__BreachCheck__Enabled=true
 ```
 
-Only the first 5 characters of a password's hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them). For a mirror inside your network, also set `Authora__Passwords__BreachCheck__Endpoint` and `Authora__Passwords__BreachCheck__AllowPrivateNetworks=true`. While the service cannot be reached, passwords are accepted without the check; alert on log event 9006. Authora also tries the service once at startup: check the log for event 9007 after you turned the check on.
+Only the first 5 characters of a password's hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them). While the service cannot be reached, passwords are accepted without the check; alert on log event 9006. Authora also tries the service once at startup: check the log for event 9007 after you turned the check on.
 
 ### Outgoing traffic
 
@@ -133,7 +133,7 @@ If a firewall restricts what Authora may reach, allow the connections of the fea
 | The SMTP server, port 587 or 465 | [Email](#email) |
 | The hosts of the Back-Channel Logout URIs, HTTPS | [Back-channel logout](receive-back-channel-logout.md) |
 | The external identity providers, HTTPS | [External identity providers](add-an-external-identity-provider.md) |
-| `api.pwnedpasswords.com` or your mirror, HTTPS | [Breached passwords](#breached-passwords) |
+| `api.pwnedpasswords.com`, HTTPS | [Breached passwords](#breached-passwords) |
 | The OpenTelemetry collector | [Metrics and traces](monitor-authora.md) |
 
 ### What Authora checks before it starts

@@ -174,7 +174,7 @@ public sealed class AuditEventsController(
     ///     Verifies the hash chain of the audit log.
     /// </summary>
     /// <remarks>
-    ///     New events are sealed into the chain every few seconds (<c>Authora:Audit:SealInterval</c>). The chain
+    ///     New events are sealed into the chain every few seconds. The chain
     ///     detects sealed events that were changed or deleted in the database, and events that were inserted there
     ///     without being sealed. Someone with write access to the database could rebuild the whole chain, so compare
     ///     the result with a checkpoint (Sequence and hash) from the application logs, which the sealing writes after

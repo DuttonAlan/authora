@@ -8,7 +8,6 @@ using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Exceptions;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Audit.Verify;
 
@@ -29,12 +28,10 @@ namespace Authora.Core.Application.Audit.Verify;
 ///     </para>
 /// </remarks>
 /// <param name="auditChainRepository">An Instance of a IAuditChainRepository to read the chain.</param>
-/// <param name="options">The sealing interval and the batch size.</param>
 /// <param name="timeProvider">The clock, to find events that should be sealed by now.</param>
 /// <param name="logger">The Logger to record a broken chain.</param>
 public sealed class VerifyAuditChainService(
     IAuditChainRepository auditChainRepository,
-    IOptions<AuditChainOptions> options,
     TimeProvider timeProvider,
     ILogger<VerifyAuditChainService> logger)
 {
@@ -60,7 +57,6 @@ public sealed class VerifyAuditChainService(
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var batchSize = options.Value.BatchSize;
 
         await using var snapshot = await auditChainRepository.BeginSnapshotAsync(cancellationToken);
 
@@ -71,7 +67,7 @@ public sealed class VerifyAuditChainService(
 
         while (broken is null)
         {
-            var links = await auditChainRepository.GetLinks(previous?.Sequence ?? 0, batchSize, cancellationToken);
+            var links = await auditChainRepository.GetLinks(previous?.Sequence ?? 0, AuditChainSchedule.BatchSize, cancellationToken);
 
             foreach (var (link, auditEvent) in links)
             {
@@ -87,7 +83,7 @@ public sealed class VerifyAuditChainService(
                 checkedLinks++;
             }
 
-            if (links.Count < batchSize)
+            if (links.Count < AuditChainSchedule.BatchSize)
             {
                 break;
             }
@@ -103,7 +99,7 @@ public sealed class VerifyAuditChainService(
         }
 
         var unsealed = await auditChainRepository.CountUnsealedEvents(
-            now - options.Value.SealInterval - SealGrace,
+            now - AuditChainSchedule.SealInterval - SealGrace,
             cancellationToken);
 
         bool? checkpointMatches = null;

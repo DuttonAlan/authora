@@ -15,7 +15,6 @@ using UserEntity = Authora.Core.Domain.Entities.User;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -27,13 +26,11 @@ namespace Authora.Api.Pages.Account;
 ///     is not available, see <see cref="RequestPasswordResetService.IsAvailable"/>.
 /// </remarks>
 /// <param name="requestPasswordResetService">The Service to send the link.</param>
-/// <param name="options">The password reset settings with the lifetime of the link.</param>
 /// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
 [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
 public sealed class ForgotPasswordModel(
     RequestPasswordResetService requestPasswordResetService,
-    GetSignInPolicyService getSignInPolicyService,
-    IOptions<PasswordResetOptions> options) : PageModel
+    GetSignInPolicyService getSignInPolicyService) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -66,7 +63,7 @@ public sealed class ForgotPasswordModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>30 minutes</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
+    public string LinkLifetime => EmailFormat.Duration(PasswordResetOptions.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     Shows the form.

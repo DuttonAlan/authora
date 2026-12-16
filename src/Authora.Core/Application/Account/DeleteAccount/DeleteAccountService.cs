@@ -12,7 +12,6 @@ using Authora.Core.Application.Users.Delete;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account.DeleteAccount;
 
@@ -43,7 +42,6 @@ namespace Authora.Core.Application.Account.DeleteAccount;
 /// <param name="emailQueue">Sends the notice in the background.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the recent authentication and the revocation.</param>
-/// <param name="options">The sign-in settings with the window of a recent authentication.</param>
 /// <param name="auditLog">The audit log to record the deletion.</param>
 /// <param name="logger">The Logger to record the deletion.</param>
 public sealed class DeleteAccountService(
@@ -56,7 +54,6 @@ public sealed class DeleteAccountService(
     IEmailQueue emailQueue,
     IEmailSender emailSender,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<DeleteAccountService> logger)
 {
@@ -172,7 +169,7 @@ public sealed class DeleteAccountService(
             return (DeleteAccountResult.Disabled, user, session);
         }
 
-        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > options.Value.RecentAuthenticationWindow)
+        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
         {
             return (DeleteAccountResult.SignInRequired, user, session);
         }

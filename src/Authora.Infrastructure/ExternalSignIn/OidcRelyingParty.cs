@@ -300,7 +300,7 @@ public sealed class OidcRelyingParty(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         // One deadline for the headers and the body: HttpClient.Timeout ends with the headers of a streamed response.
-        using var deadline = BoundedResponse.CreateDeadline(options.Value.Timeout, cancellationToken);
+        using var deadline = BoundedResponse.CreateDeadline(ExternalSignInOptions.Timeout, cancellationToken);
         using var http = httpClientFactory.CreateClient(HttpClientName);
         HttpResponseMessage response;
         string body;
@@ -326,7 +326,7 @@ public sealed class OidcRelyingParty(
             {
                 logger.TokenRequestFailed(redemption.Issuer, exception);
 
-                throw new ExternalSignInException($"The token response could not be read within {options.Value.Timeout}.", exception);
+                throw new ExternalSignInException($"The token response could not be read within {ExternalSignInOptions.Timeout}.", exception);
             }
 
             JsonElement json;

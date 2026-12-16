@@ -189,7 +189,7 @@ The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate s
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/signing-keys` | `signing-keys.read` | `keys`: the keys, newest first, including removed ones. Each key has `id`, `keyId` (the `kid`), `algorithm` (`RS256`), `state` (`Next`, `Active`, `Retired`, `Removed` or `Revoked`), `createdAt`, `activatesAt` (when it signs or signed first), `retiresAt` (when it stopped signing; for the active key when it is due to), `removesAt` (for a retired key, when it leaves the JWKS), `removedAt` and `revokedAt`. |
-| `POST /api/signing-keys/rotate` | `signing-keys.rotate` | Start a rotation now: creates a next key that is published at once and signs after `Authora:Oidc:AutomaticKeys:PublishLead`. Returns the new key. `409` while a next key is waiting. |
+| `POST /api/signing-keys/rotate` | `signing-keys.rotate` | Start a rotation now: creates a next key that is published at once and signs after 2 days. Returns the new key. `409` while a next key is waiting. |
 | `POST /api/signing-keys/{id}/revoke` | `signing-keys.rotate` | Emergency: removes the key from the JWKS at once and deletes its private key. If it was the active key, the next key signs from now on, or a new key if there is none, without a lead time; tokens signed with the revoked key stop validating once Clients fetch the JWKS again. `204`; `404` for an unknown key; `409` if the key is no longer published. |
 
 ## Audit log and health
@@ -198,7 +198,7 @@ The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate s
 |---|---|---|
 | `GET /api/audit-events` | `audit.read` | Search the audit log, see [Audit events](audit-events.md#search). |
 | `GET /api/audit-events/activity` | `audit.read` | Count the events per hour, type and outcome, see [Audit events](audit-events.md#activity). |
-| `GET /api/audit-events/export` | `audit.export` | Export the events of a range (at most 31 days) as NDJSON with their chain fields, see [Audit events](audit-events.md#export). Rate limited by `Authora:RateLimiting:AuditExportPermitsPerMinute`. |
+| `GET /api/audit-events/export` | `audit.export` | Export the events of a range (at most 31 days) as NDJSON with their chain fields, see [Audit events](audit-events.md#export). Limited to 10 requests per minute and IP address. |
 | `GET /api/audit-events/verification` | `audit.verify` | Verify the hash chain, see [Audit events](audit-events.md#verification). |
 | `GET /health/details` | `health.read` | Full health report, see [Health checks](health-checks.md). |
 

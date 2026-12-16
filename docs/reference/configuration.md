@@ -20,35 +20,10 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:OAuth:AllowHttpResourceIdentifiers` | `false` | `false` outside `Development` | Whether the Resource Identifiers of APIs may use plain HTTP, e.g. `http://localhost:5000`. `appsettings.Development.json` sets it to `true` for local APIs. Authora does not start with `true` in any other environment. |
-| `Authora:OAuth:AuthorizationCodeLifetime` | `00:01:00` | at most 10 minutes | Lifetime of Authorization Codes. |
 | `Authora:OAuth:GrantLifetime` | `90.00:00:00` | at most 365 days | Absolute lifetime of a Grant, counted from the code exchange. No token of the Grant expires later, so rotating Refresh Tokens cannot keep it alive; afterwards the User has to approve the Client again. |
-| `Authora:OAuth:CorsOriginsCacheDuration` | `00:01:00` | at most 1 hour | How long the allowed CORS origins (from the Redirect URIs of enabled Clients) are cached. `00:00:00` disables the cache. |
 | `Authora:OAuth:RequirePushedAuthorizationRequests` | `false` | | Whether every Client must push its authorization requests to `POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)); a request to `/oauth/authorize` without `request_uri` is then rejected. Published as `require_pushed_authorization_requests` in the discovery document. Can also be required per Client, see [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests). The admin interface always pushes its requests. |
-| `Authora:OAuth:PushedAuthorizationRequestLifetime` | `00:01:00` | 1 second to 10 minutes | How long the `request_uri` of a pushed authorization request may wait for its first use (`expires_in`). From then on the User has 30 minutes to sign in and consent. |
 
 Lifetimes of Access and Refresh Tokens are set per Client, in the admin interface or API: Access Tokens 3600 seconds by default (at most 1 day), Refresh Tokens 86400 seconds by default (at most 90 days, and always longer than the Access Token lifetime).
-
-## DPoP
-
-Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), see [DPoP](oauth-endpoints.md#dpop). DPoP is always available; whether a Client must use it is set per Client (`requiresDpop`).
-
-| Setting | Default | Limits | Meaning |
-|---|---|---|---|
-| `Authora:Dpop:ProofLifetime` | `00:01:00` | 1 second to 10 minutes | How far the `iat` of a proof may lie before or after the server's time. An accepted proof is remembered this long in `auth.dpop_proofs` to reject its reuse. |
-| `Authora:Dpop:RequireNonce` | `false` | | Whether proofs must contain a server nonce (RFC 9449, Section 8). A proof without one is answered with `use_dpop_nonce` and a nonce in the `DPoP-Nonce` header. Nonces are protected with the Data Protection keys and accepted for 5 to 10 minutes, so all instances must share the keys, see [Data Protection](#data-protection). |
-
-## OpenID Connect
-
-Authora generates and rotates its signing keys itself, see [Rotate signing keys](../how-to/rotate-signing-keys.md).
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:Oidc:IdTokenLifetime` | `00:05:00` | at most 1 hour | Lifetime of ID Tokens. |
-| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often every instance maintains the signing keys and reads them again, so a new active key reaches every instance within one interval. Changing it needs a restart. |
-| `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | How long a key signs before the next one takes over. |
-| `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | How long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
-| `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | How long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |
-| `Authora:Oidc:AutomaticKeys:KeySize` | `3072` | `2048`, `3072` or `4096` | The size in bits of new RSA keys. Existing keys keep their size. |
 
 ## Back-channel logout
 
@@ -58,11 +33,6 @@ How Logout Tokens are sent to the Back-Channel Logout URIs of Clients, see [Back
 |---|---|---|---|
 | `Authora:BackchannelLogout:AllowHttp` | `false` | `false` outside `Development` | Whether Back-Channel Logout URIs may use plain HTTP. `appsettings.Development.json` sets it to `true` for local Clients. Authora does not start with `true` in any other environment, because a Logout Token identifies the User. Checked again before each delivery: with `false`, notifications to an HTTP URI saved earlier are given up without being sent. |
 | `Authora:BackchannelLogout:AllowPrivateNetworks` | `false` | | Whether Logout Tokens may be sent to loopback, private (RFC 1918, unique local), shared (RFC 6598), link-local and other non-public addresses. Off, so whoever manages Clients cannot make Authora send requests into its own network, e.g. to a cloud metadata service. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. A refused delivery is retried like any other failure. `appsettings.Development.json` sets it to `true` for local Clients; set it to `true` if Clients run inside your network. |
-| `Authora:BackchannelLogout:Timeout` | `00:00:05` | 1 to 30 seconds | How long a Client may take to answer before the delivery counts as failed. |
-| `Authora:BackchannelLogout:MaxAttempts` | `10` | 1 to 50 | Attempts per notification before Authora gives up. Retries wait 10 seconds, then twice as long each time, at most one hour. |
-| `Authora:BackchannelLogout:MaxAge` | `1.00:00:00` | 1 minute to 7 days | How long after the Session ended a notification is still sent; afterwards Authora gives up without sending it, even with attempts left. |
-| `Authora:BackchannelLogout:PollInterval` | `00:00:05` | 1 second to 5 minutes | How often each instance looks for due notifications. Changing it needs a restart. |
-| `Authora:BackchannelLogout:BatchSize` | `20` | 1 to 100 | Notifications an instance sends at the same time. An instance claims them for `Timeout` plus one minute; if it stops while sending, another instance sends them after that. |
 
 ## External identity providers
 
@@ -72,7 +42,6 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 |---|---|---|---|
 | `Authora:ExternalSignIn:AllowHttp` | `false` | `false` outside `Development` | Whether providers may be reached over plain HTTP (Issuer, endpoints, key set). Authora does not start with `true` in any other environment, because the token request carries the Client Secret and the responses identify the User. |
 | `Authora:ExternalSignIn:AllowPrivateNetworks` | `false` | | Whether providers may be reached at loopback, private (RFC 1918, unique local), shared (RFC 6598), link-local and other non-public addresses. Off, so whoever manages identity providers cannot make Authora send requests into its own network, e.g. to a cloud metadata service. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. `appsettings.Development.json` sets it to `true` for local providers; set it to `true` for a provider inside your network. |
-| `Authora:ExternalSignIn:Timeout` | `00:00:10` | 1 to 30 seconds | How long a request to a provider (discovery, key set, token) may take, including reading the whole response. Requests use the default proxy settings of the host and never follow redirects. |
 
 ## Sign-in and Sessions
 
@@ -82,10 +51,6 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | `Authora:SignIn:SessionLifetime` | `12:00:00` | at most 7 days, not shorter than the idle timeout | A Session ends after this time regardless of use. |
 | `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. Counted separately for each browser in which the User signed in before, and together for all others, see [Sign-in](oauth-endpoints.md#sign-in). |
 | `Authora:SignIn:LockoutDuration` | `00:15:00` | at most 1 hour | How long a User stays locked out. Kept short, because anyone who knows an Email can trigger a lockout. |
-| `Authora:SignIn:PendingSignInLifetime` | `00:05:00` | greater than 0, at most 15 minutes | How long a User with a second factor has after the password to complete it, before signing in starts over. |
-| `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app, generating recovery codes or deleting their account, before being asked to sign in again. |
-| `Authora:SignIn:EmailCodeLifetime` | `00:10:00` | 1 to 15 minutes | How long a code sent by email to sign in works. It can be tried 5 times. |
-| `Authora:SignIn:MaxEmailCodesPerHour` | `5` | 1 to 100 | Codes to sign in that a User gets by email per hour, counted separately for browsers in which they signed in before and for all others. |
 
 Which ways to sign in are on is set in the admin interface, not here, see [Choose how Users sign in](../how-to/configure-sign-in.md).
 
@@ -107,13 +72,8 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 | `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
 | `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
 | `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
-| `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password`, `/account/invitation` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
-| `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
-| `Authora:RateLimiting:RegistrationPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/register` and `/account/register/confirm` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:Registration:MaxEmailsPerHour` registration emails. |
-| `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
-| `Authora:RateLimiting:DataExportPermitsPerMinute` | `3` | 1 to 100000 | Downloads of a User's own data at `/account/data` per minute, counted **per User** (per IP address for a request without a Session), so Users behind one address do not share it. Opening the page is not limited. |
 
-Requests over the limit get `429 Too Many Requests`.
+The other limits are fixed, see [Fixed values](#fixed-values). Requests over a limit get `429 Too Many Requests`.
 
 ## Reverse proxy
 
@@ -129,7 +89,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers, the DPoP server nonces and the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and the signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development`; there, keys are otherwise kept in the home directory of the user that runs Authora. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and the signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development`; there, keys are otherwise kept in the home directory of the user that runs Authora. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 
@@ -148,7 +108,6 @@ Authora sends email through an SMTP server, for links with one-time tokens such 
 | `Authora:Email:Password` | not set | set together with `Username` | Password for SMTP authentication. Keep it in a secret store. |
 | `Authora:Email:SenderAddress` | not set | required when `Host` is set; one address without display name | The `From` address, e.g. `no-reply@example.com`. Also gives the domain of the `Message-ID`. |
 | `Authora:Email:SenderName` | `Authora` | 1 to 100 characters, no line breaks | The display name of the sender. |
-| `Authora:Email:Timeout` | `00:00:30` | 1 second to 5 minutes | How long connecting, signing in and sending may take per email. |
 | `Authora:Email:TrustedCertificatePath` | not set | PEM or DER certificate file; requires `StartTls` or `Implicit` | A certificate trusted as the only root for the SMTP server's certificate, e.g. a private CA or a self-signed certificate. Without it, the system's trusted CAs apply. Either way, the host name is checked, and the server's certificate must be valid for server authentication (an Extended Key Usage that allows only e.g. client authentication is rejected). Relative paths are resolved against the content root. Startup fails if the file cannot be loaded. |
 
 The certificate of the SMTP server is always validated; there is no setting to turn that off. Every email has a plain-text and an HTML version.
@@ -162,25 +121,13 @@ The sign-in, consent, sign-out and account pages and the emails are shown in Eng
 | `Authora:Localization:Languages` | empty: `en`, `de` | `en`, `de`, each once | The offered languages, published as `ui_locales_supported`. A language Authora has no translation for is refused at startup. |
 | `Authora:Localization:DefaultLanguage` | `en` | one of the offered languages | The language when nothing asks for an offered one. |
 
-## Invitations
-
-New Users created without a password get a link to `{Issuer}/account/invitation`, where they choose it (see [Invitations](oauth-endpoints.md#invitations)). Needs email delivery (`Authora:Email:Host`); without it, administrators enter an initial password.
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:Invitations:LinkLifetime` | `7.00:00:00` | 1 hour to 30 days | How long an invitation works. A newer one of the same User replaces an older one right away. |
-
 ## Breached passwords
 
 New passwords can be checked against known data breaches with the range API of Have I Been Pwned [*Pwned Passwords*](https://haveibeenpwned.com/Passwords), in addition to the rules that always apply (12 to 128 characters, not one of the 10,000 most common passwords). The check runs wherever a password is chosen: at registration, invitation, password reset, `/account/password`, `POST /api/users` and `PUT /api/users/{id}/password`. It does not run for existing passwords at sign-in or for `Authora:Bootstrap:Administrator:Password`. Only the first 5 hex characters of the password's SHA-1 hash are sent, see [Security model](../explanation/security-model.md#breached-passwords-are-refused-without-sending-them).
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Passwords:BreachCheck:Enabled` | `false` | | Whether new passwords are checked. Needs outgoing HTTPS to the host of `Endpoint`. `appsettings.Development.json` sets it to `true`. |
-| `Authora:Passwords:BreachCheck:Endpoint` | `https://api.pwnedpasswords.com/range` | absolute HTTPS URL without credentials, query and fragment | The URL of the range API, e.g. of a self-hosted mirror. Authora requests `{Endpoint}/{first 5 characters}` with `Add-Padding: true` and expects lines of the form `SUFFIX:COUNT`. |
-| `Authora:Passwords:BreachCheck:AllowPrivateNetworks` | `false` | | Whether `Endpoint` may be at a loopback, private, link-local or other non-public address. Set it to `true` for a mirror inside your network. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. |
-| `Authora:Passwords:BreachCheck:Timeout` | `00:00:03` | 1 to 10 seconds | How long the check may take, including reading the whole response. After that, the password is accepted without the check and log event 9006 is written, like for any other failure of the service. |
-| `Authora:Passwords:BreachCheck:MinimumBreachCount` | `1` | 1 to 1000 | How often a password must appear in breaches to be refused. |
+| `Authora:Passwords:BreachCheck:Enabled` | `false` | | Whether new passwords are checked. Needs outgoing HTTPS to `api.pwnedpasswords.com`, which must have a public address. `appsettings.Development.json` sets it to `true`. |
 
 If the check is on, Authora requests one range at startup. If that fails, it logs an error (event 9007) with the reason and starts all the same: until the service answers, passwords are accepted without the check.
 
@@ -191,17 +138,6 @@ Users who forgot their password ask for a reset link on the sign-in page, and ad
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:PasswordReset:SelfServiceEnabled` | `true` | | Whether the sign-in page offers "Forgot password?". With `false`, `/account/forgot-password` returns `404`; links sent by an administrator still work. |
-| `Authora:PasswordReset:LinkLifetime` | `00:30:00` | 1 minute to 24 hours | How long a reset link works. A newer link of the same User replaces an older one right away. |
-| `Authora:PasswordReset:MaxEmailsPerHour` | `3` | 1 to 100 | Reset links the sign-in page sends to one address per hour. Further requests get the same answer but send nothing, so a mailbox cannot be flooded. Links sent by an administrator are not limited but count towards it. The limit is per address, so anyone who knows the address can use it up and delay the User's own reset by up to an hour; an administrator can still send a link. |
-
-## Registration
-
-Whether people can create their own account is decided in the admin interface (Security › Registration) or with `PUT /api/registration-policy`, not here (see [Allow self-registration](../how-to/allow-self-registration.md)). Registration needs email delivery (`Authora:Email:Host`): the account is only created once the person opens the link sent to `{Issuer}/account/register/confirm`.
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:Registration:LinkLifetime` | `1.00:00:00` | 15 minutes to 7 days | How long the link to confirm a registration works. An expired registration is deleted by the cleanup. |
-| `Authora:Registration:MaxEmailsPerHour` | `3` | 1 to 100 | Registration emails one address gets per hour: links and notices that an account exists, together. Further registrations get the same answer on the page but send nothing, so a mailbox cannot be flooded. |
 
 ## Email verification
 
@@ -210,8 +146,6 @@ Users confirm their Email with a link to `{Issuer}/account/verify-email`, which 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created with a password or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
-| `Authora:EmailVerification:LinkLifetime` | `1.00:00:00` | 1 minute to 24 hours | How long a verification link works. A newer link of the same User replaces an older one right away. |
-| `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` or by changing their Email at `/account/email` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
 
 ## Bootstrap
 
@@ -221,8 +155,6 @@ Used when Authora starts. Nothing is created a second time.
 |---|---|---|
 | `Authora:Bootstrap:Administrator:Email` | not set | Email of the first administrator. If no administrator who can sign in exists and this is set, Authora creates one with the `admin` Role. |
 | `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters and not a common one. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
-| `Authora:Bootstrap:Administrator:FirstName` | `Authora` | |
-| `Authora:Bootstrap:Administrator:LastName` | `Administrator` | |
 
 ## Admin interface
 
@@ -236,40 +168,53 @@ A background service deletes expired data.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Cleanup:Interval` | `01:00:00` | 1 minute to 1 day | How often the cleanup runs. The first run is one interval after startup. |
 | `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs are deleted as soon as they expired (or, for pushed requests, were used). Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
-| `Authora:Cleanup:BatchSize` | `1000` | 1 to 10000 | Rows deleted per statement. |
 | `Authora:Cleanup:AuditRetention` | `365.00:00:00` | at least 30 days | How long audit events are kept. |
-
-## Audit log
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:Audit:SealInterval` | `00:00:05` | 1 second to 5 minutes | How often new audit events are sealed into the hash chain. |
-| `Authora:Audit:BatchSize` | `1000` | 1 to 10000 | Events sealed or verified per batch. |
 
 ## Metrics and traces
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Telemetry:Enabled` | `false` | | Turns on the OpenTelemetry SDK and the OTLP exporter. Off, nothing is sent anywhere. |
-| `Authora:Telemetry:Metrics` | `true` | | Export metrics, when enabled. |
-| `Authora:Telemetry:Traces` | `true` | | Export traces, when enabled. |
-| `Authora:Telemetry:Logs` | `false` | | Export logs through OTLP too, with trace and span Ids, when enabled. The console logging stays as it is. |
-| `Authora:Telemetry:TraceSampleRatio` | `1.0` | 0 to 1 | Share of the traces that start in Authora which are recorded. A span with a trusted parent follows its parent's decision. |
-| `Authora:Telemetry:TrustIncomingTraceContext` | `false` | | Continue the trace of an incoming `traceparent` header. Off, every request starts a new trace, so outside callers cannot choose trace Ids or force sampling. Also applies while `Enabled` is off, e.g. to the `TraceId` of log scopes. |
+| `Authora:Telemetry:Enabled` | `false` | | Turns on the OpenTelemetry SDK and exports metrics and traces with OTLP. Off, nothing is sent anywhere. |
 
 Where and how the data is sent is configured with the standard environment variables of OpenTelemetry, which the SDK reads itself; Authora has no copies of them:
 
 | Variable | Default | Use |
 |---|---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4317` | The OTLP receiver, usually an OpenTelemetry Collector. |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf`. With `http/protobuf`, the paths `/v1/metrics`, `/v1/traces` and `/v1/logs` are added to the endpoint. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf`. With `http/protobuf`, the paths `/v1/metrics` and `/v1/traces` are added to the endpoint. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | | Headers of the export requests, e.g. `Authorization=Bearer …` for a hosted backend. |
 | `OTEL_SERVICE_NAME` | `authora` | The service name. |
 | `OTEL_RESOURCE_ATTRIBUTES` | | Further resource attributes, e.g. `deployment.environment.name=production`. `service.instance.id` is a new random Id per process unless set here. |
 
 The per-signal variants (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` etc.) and the batch and interval variables (`OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_BSP_*`) work too. See [Monitor Authora](../how-to/monitor-authora.md) and [Metrics and traces](telemetry.md).
+
+## Fixed values
+
+These values cannot be changed. They are listed here because applications, firewalls and monitoring may depend on them.
+
+| Area | Value |
+|---|---|
+| Authorization Codes | Work for 1 minute. |
+| Pushed authorization requests | The `request_uri` must be used within 1 minute; from then on the User has 30 minutes to sign in and consent. |
+| ID Tokens | Valid for 5 minutes. |
+| CORS | The allowed origins (from the Redirect URIs of enabled Clients) are cached for 1 minute. |
+| DPoP | The `iat` of a proof may lie at most 1 minute before or after the server's time. An accepted proof is remembered that long in `auth.dpop_proofs` to reject its reuse. |
+| Signing keys | RSA with 3072 bits. A key is published 2 days before it signs, signs for 90 days and stays published for 2 more days. Every instance maintains and reads the keys every minute. See [Rotate signing keys](../how-to/rotate-signing-keys.md). |
+| Back-channel logout | Each instance looks for due notifications every 5 seconds and sends up to 20 at the same time. A Client has 5 seconds to answer. Up to 10 attempts within 1 day after the Session ended: the first retry after 10 seconds, then twice as long each time, at most 1 hour. |
+| External identity providers | A request to a provider may take 10 seconds, including reading the whole response. Requests use the default proxy settings of the host and never follow redirects. |
+| Sign-in | 5 minutes after the password to complete the second factor. Sensitive changes to the own account need a sign-in within the last 10 minutes. A code by email works for 10 minutes and can be tried 5 times; a User gets at most 5 per hour, counted separately for browsers in which they signed in before and for all others. |
+| Invitations | The link works for 7 days. |
+| Password reset | The link works for 30 minutes. The sign-in page sends at most 3 per address and hour; further requests get the same answer but send nothing. Links sent by an administrator are not limited but count towards it. |
+| Registration | The link works for 24 hours. An address gets at most 3 registration emails per hour. |
+| Email verification | The link works for 24 hours. A signed-in User can request at most 3 per hour, also by changing their Email; links sent automatically or by an administrator count too, but are never held back. |
+| Rate limits per minute and IP address | 5 submissions of `/account/forgot-password`, `/account/reset-password`, `/account/invitation` and `/account/verify-email` together, 5 requests for a verification link at `/account/email-verification`, 5 submissions of `/account/register` and `/account/register/confirm` together, 10 exports of the audit log. Downloads of the own data at `/account/data`: 3 per minute **and User**. Counted like the [limits that can be set](#rate-limits). Opening the pages is not limited. |
+| Email | Connecting, signing in and sending may take 30 seconds per email. |
+| Breached passwords | Authora requests `https://api.pwnedpasswords.com/range/{first 5 characters}` with `Add-Padding: true`. A password that appears in any breach is refused. After 3 seconds without an answer, it is accepted without the check (log event 9006). |
+| First administrator | Named *Authora Administrator*; change the name in the admin interface. |
+| Cleanup | Runs every hour, the first time one hour after startup. |
+| Audit log | New events are sealed into the hash chain every 5 seconds. |
+| Trace context | `traceparent` headers of incoming requests are ignored, so outside callers cannot choose trace Ids or force sampling. Every trace is recorded. |
 
 ## ASP.NET Core settings
 

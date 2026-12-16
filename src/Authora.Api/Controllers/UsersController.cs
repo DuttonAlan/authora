@@ -516,8 +516,8 @@ public sealed class UsersController(
     ///     Sends the invitation of a User again, e.g. after it expired.
     /// </summary>
     /// <remarks>
-    ///     Only for Users whose <c>invitationPending</c> is true. The link works for <c>Authora:Invitations:LinkLifetime</c>
-    ///     (7 days by default), and earlier invitations stop working. Needs email delivery (<c>Authora:Email:Host</c>).
+    ///     Only for Users whose <c>invitationPending</c> is true. The link works for 7 days,
+    ///     and earlier invitations stop working. Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -549,8 +549,7 @@ public sealed class UsersController(
     ///     Sends the User a link to choose a new password.
     /// </summary>
     /// <remarks>
-    ///     The email goes to the User's current address, and the link works for <c>Authora:PasswordReset:LinkLifetime</c>
-    ///     (30 minutes by default). Earlier reset links of the User stop working. The current password keeps working until
+    ///     The email goes to the User's current address, and the link works for 30 minutes. Earlier reset links of the User stop working. The current password keeps working until
     ///     the User sets a new one with the link; that signs the User out everywhere and ends a lockout.
     ///     Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
@@ -586,7 +585,7 @@ public sealed class UsersController(
     /// <remarks>
     ///     A link is already sent by itself when a User is created or their Email changes (unless
     ///     <c>Authora:EmailVerification:SendAutomatically</c> is false); use this to send another one, e.g. after it
-    ///     expired. The link works for <c>Authora:EmailVerification:LinkLifetime</c> (24 hours by default), and earlier
+    ///     expired. The link works for 24 hours, and earlier
     ///     verification links of the User stop working. Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>

@@ -37,7 +37,7 @@ public sealed class OidcController(
 {
     /// <summary>
     ///     How long Clients may cache the discovery document and the JWKS. A new key must be published at least this
-    ///     long before it signs, see <see cref="AutomaticKeysOptions.PublishLead"/>.
+    ///     long before it signs, see <see cref="Core.Application.SigningKeys.SigningKeySchedule.PublishLead"/>.
     /// </summary>
     public const int MetadataCacheDurationSeconds = 3600;
 

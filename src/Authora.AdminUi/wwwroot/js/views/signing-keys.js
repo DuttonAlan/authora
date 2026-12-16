@@ -48,8 +48,8 @@ function stateBadge(key) {
 }
 
 async function rotate(context) {
-    if (await confirmed('Rotate now', 'Start a rotation now? A new key is published at once and signs after the publish lead (Authora:Oidc:AutomaticKeys:PublishLead); the active key retires then.')) {
-        run(() => api('POST', '/signing-keys/rotate'), 'A new key was published. It signs after the publish lead.', context);
+    if (await confirmed('Rotate now', 'Start a rotation now? A new key is published at once and signs after 2 days; the active key retires then.')) {
+        run(() => api('POST', '/signing-keys/rotate'), 'A new key was published. It signs after 2 days.', context);
     }
 }
 

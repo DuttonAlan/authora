@@ -16,7 +16,6 @@ using Authora.Core.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -30,11 +29,9 @@ namespace Authora.Api.Pages.Account;
 ///     configured.
 /// </remarks>
 /// <param name="requestRegistrationService">The Service to queue the registration.</param>
-/// <param name="options">The registration settings with the lifetime of the link.</param>
 [EnableRateLimiting(RateLimitPolicies.Registration)]
 public sealed class RegisterModel(
-    RequestRegistrationService requestRegistrationService,
-    IOptions<RegistrationOptions> options) : PageModel
+    RequestRegistrationService requestRegistrationService) : PageModel
 {
     /// <summary>
     ///     The confirmation after a request, the same whether or not an account has the address.
@@ -85,7 +82,7 @@ public sealed class RegisterModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
+    public string LinkLifetime => EmailFormat.Duration(ProcessRegistrationRequestService.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     The sign-in page, with the way back to the <see cref="ReturnUrl"/>.

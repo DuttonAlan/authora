@@ -84,7 +84,7 @@ public sealed class StartStepUpService(
             user,
             completed,
             now,
-            options.Value.PendingSignInLifetime,
+            SignInOptions.PendingSignInLifetime,
             session);
 
         auditLog.Record(AuditEntry.ForUser(

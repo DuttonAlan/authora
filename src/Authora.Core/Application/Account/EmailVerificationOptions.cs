@@ -19,36 +19,19 @@ public sealed class EmailVerificationOptions
     public const string SectionName = "Authora:EmailVerification";
 
     /// <summary>
-    ///     Lower limit of <see cref="LinkLifetime"/>, so the email can state the lifetime in minutes.
+    ///     How long a verification link works.
     /// </summary>
-    public static readonly TimeSpan MinLinkLifetime = TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
 
     /// <summary>
-    ///     Upper limit of <see cref="LinkLifetime"/>.
+    ///     How many verification links a signed-in User can request for themselves per hour, against flooding a mailbox.
+    ///     Links sent automatically or by an administrator in that hour count as well, but are not limited by it.
     /// </summary>
-    public static readonly TimeSpan MaxLinkLifetime = TimeSpan.FromDays(1);
-
-    /// <summary>
-    ///     Upper limit of <see cref="MaxEmailsPerHour"/>.
-    /// </summary>
-    public const int MaxEmailsPerHourLimit = 100;
+    public const int MaxEmailsPerHour = 3;
 
     /// <summary>
     ///     Whether a verification link is sent by itself when a User is created or their Email is changed. Defaults to
     ///     <see langword="true"/>. Administrators can send links either way.
     /// </summary>
     public bool SendAutomatically { get; set; } = true;
-
-    /// <summary>
-    ///     How long a verification link works. Defaults to 24 hours, between <see cref="MinLinkLifetime"/> and
-    ///     <see cref="MaxLinkLifetime"/>.
-    /// </summary>
-    public TimeSpan LinkLifetime { get; set; } = TimeSpan.FromHours(24);
-
-    /// <summary>
-    ///     How many verification links a signed-in User can request for themselves per hour, against flooding a mailbox.
-    ///     Links sent automatically or by an administrator in that hour count as well, but are not limited by it. Defaults
-    ///     to 3, between 1 and <see cref="MaxEmailsPerHourLimit"/>.
-    /// </summary>
-    public int MaxEmailsPerHour { get; set; } = 3;
 }

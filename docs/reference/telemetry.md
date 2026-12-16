@@ -1,6 +1,6 @@
 # Metrics and traces
 
-Authora exports metrics, traces and optionally logs through OpenTelemetry (OTLP) when `Authora:Telemetry:Enabled` is set. This page lists every instrument and span. To turn it on and connect a monitoring system, see [Monitor Authora](../how-to/monitor-authora.md); the settings are in the [configuration reference](configuration.md#metrics-and-traces).
+Authora exports metrics and traces through OpenTelemetry (OTLP) when `Authora:Telemetry:Enabled` is set. This page lists every instrument and span. To turn it on and connect a monitoring system, see [Monitor Authora](../how-to/monitor-authora.md); the settings are in the [configuration reference](configuration.md#metrics-and-traces).
 
 Authora's own instruments and spans use plain `System.Diagnostics` in Authora.Core, the Meter and the ActivitySource are both named `Authora`. Only Authora.Api references the OpenTelemetry SDK. There is no Prometheus scrape endpoint: an OpenTelemetry Collector converts OTLP to Prometheus, so no unauthenticated metrics endpoint sits on the public listener.
 
@@ -12,7 +12,6 @@ Metric tags and span attributes never contain User Ids, Emails, names, IP addres
 - **Span attributes** may contain Client Ids (`oauth.client_id`), which name an application, not a person. OAuth errors appear as their code (`invalid_grant`), never with their `error_description`.
 - **Requests**: the spans of incoming and outgoing HTTP requests carry the route template (`http.route`, e.g. `api/users/{id}`) but not the path, which can contain a User Id, nor the full URL of an outgoing request, the query string or the address of the caller; they are removed from every span when it ends, also from one of a request that failed. Requests to `/health`, `/health/live` and `/health/details` are not traced.
 - **Database**: the spans of Npgsql carry the SQL text with parameter placeholders; Authora's queries pass every value as a parameter, and parameter values are not recorded.
-- **Logs**, if exported, contain the same messages as the console logs, see [Log events](log-events.md): Ids of Users, Sessions and Clients, but no secrets.
 
 ## Metrics
 
@@ -51,7 +50,7 @@ Tag values:
 | `dpop` | `authora.tokens.issued` | `true` (bound to a key with DPoP), `false` |
 | `result` | `authora.password.breach_checks` | `breached` (refused), `not_breached`, `failed` (the service did not answer correctly; the password was accepted without the check) |
 | `endpoint` | `authora.token.errors` | `token`, `authorize`, `par`, `introspect`, `revoke` |
-| `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`, `use_dpop_nonce`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
+| `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
 | `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `introspection`, `password-reset`, `email-verification`, `registration`, `audit-export`, `data-export`, see [Rate limits](configuration.md#rate-limits) |
 | `result` | `authora.backchannel_logout.deliveries` | `delivered`, `failed` (retried later), `given_up` (the last attempt failed, or the notification was too old or its URI no longer allowed; recorded as `client.backchannel-logout-failed`), `dropped` (the Client no longer has a Back-Channel Logout URI) |
@@ -101,9 +100,9 @@ Spans of database queries and HTTP requests that belong to no request and no spa
 
 ### Sampling and trace context
 
-The sampler is parent-based: a span that starts a trace is recorded with the probability `Authora:Telemetry:TraceSampleRatio`; every other span follows its parent.
+The sampler is parent-based: every span that starts a trace is recorded, except the queries and polls of the background services, and every other span follows its parent. To keep only a share of the traces, sample them in the Collector.
 
-The `traceparent`, `tracestate` and `baggage` headers of incoming requests are ignored unless `Authora:Telemetry:TrustIncomingTraceContext` is set, so a caller cannot choose the trace Id, join a trace of its own, or force sampling. Turn it on only behind a gateway of the same deployment that starts traces. Outgoing requests carry `traceparent` either way.
+The `traceparent`, `tracestate` and `baggage` headers of incoming requests are ignored, so a caller cannot choose the trace Id, join a trace of its own, or force sampling. Outgoing requests carry `traceparent`.
 
 ## Resource
 

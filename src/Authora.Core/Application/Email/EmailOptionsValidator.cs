@@ -74,13 +74,6 @@ public sealed class EmailOptionsValidator : IValidateOptions<EmailOptions>
                 $"'{section}:{nameof(EmailOptions.Username)}' and '{section}:{nameof(EmailOptions.Password)}' must be set together.");
         }
 
-        if (options.Timeout < TimeSpan.FromSeconds(1) || options.Timeout > EmailOptions.MaxTimeout)
-        {
-            failures.Add(
-                $"'{section}:{nameof(EmailOptions.Timeout)}' must be between 00:00:01 and {EmailOptions.MaxTimeout}. "
-                + "Use the format hh:mm:ss, e.g. 00:00:30; a plain number is read as days.");
-        }
-
         if (options.TrustedCertificatePath is not null && options.TlsMode == SmtpTlsMode.None)
         {
             failures.Add(

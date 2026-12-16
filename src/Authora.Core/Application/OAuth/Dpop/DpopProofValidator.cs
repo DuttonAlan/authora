@@ -25,9 +25,8 @@ namespace Authora.Core.Application.OAuth.Dpop;
 ///     <para>
 ///         <see cref="IDpopProofReader"/> checks the header and the signature. Here the proof is checked against the
 ///         request: <c>htm</c> is its method, <c>htu</c> its URI without query and fragment, built from the Issuer
-///         so it works behind a reverse proxy, <c>iat</c> lies within <see cref="DpopOptions.ProofLifetime"/>,
-///         <c>ath</c> is the hash of the Access Token at a resource, and with <see cref="DpopOptions.RequireNonce"/>
-///         the <c>nonce</c> is valid.
+///         so it works behind a reverse proxy, <c>iat</c> lies within <see cref="ProofLifetime"/>, and
+///         <c>ath</c> is the hash of the Access Token at a resource.
 ///     </para>
 ///     <para>
 ///         Last, the proof is recorded in the database (<see cref="IDpopProofRepository"/>), so every proof is
@@ -37,26 +36,28 @@ namespace Authora.Core.Application.OAuth.Dpop;
 /// </remarks>
 /// <param name="proofReader">Parses the proof and checks its signature.</param>
 /// <param name="proofRepository">Records accepted proofs to reject replays.</param>
-/// <param name="nonceIssuer">Checks server nonces.</param>
 /// <param name="secretHasher">Hashes the key and <c>jti</c> of recorded proofs.</param>
 /// <param name="auditLog">The audit log to record replays.</param>
 /// <param name="timeProvider">The TimeProvider to check <c>iat</c>.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer, from which <c>htu</c> is built.</param>
-/// <param name="options">The DPoP settings.</param>
 /// <param name="metrics">Counts replays.</param>
 /// <param name="logger">The Logger to record rejected proofs.</param>
 public sealed class DpopProofValidator(
     IDpopProofReader proofReader,
     IDpopProofRepository proofRepository,
-    IDpopNonceIssuer nonceIssuer,
     ISecretHasher secretHasher,
     IAuditLog auditLog,
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
-    IOptions<DpopOptions> options,
     AuthoraMetrics metrics,
     ILogger<DpopProofValidator> logger)
 {
+    /// <summary>
+    ///     How far the <c>iat</c> of a proof may lie in the past or the future. A proof outside this window is
+    ///     rejected, and an accepted proof is remembered this long to reject its reuse.
+    /// </summary>
+    public static readonly TimeSpan ProofLifetime = TimeSpan.FromSeconds(60);
+
     /// <summary>
     ///     The path of the token endpoint below the Issuer.
     /// </summary>
@@ -83,8 +84,7 @@ public sealed class DpopProofValidator(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The JWK Thumbprint of the proof's key, or null if the request has no proof.</returns>
     /// <exception cref="OAuthException">
-    ///     Thrown with <see cref="OAuthErrors.InvalidDpopProof"/> when the proof is invalid or was used before, and
-    ///     with <see cref="OAuthErrors.UseDpopNonce"/> when it lacks a valid nonce that is required.
+    ///     Thrown with <see cref="OAuthErrors.InvalidDpopProof"/> when the proof is invalid or was used before.
     /// </exception>
     public async Task<string?> ValidateAsync(
         IReadOnlyList<string> proofs,
@@ -132,9 +132,8 @@ public sealed class DpopProofValidator(
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
-        var lifetime = options.Value.ProofLifetime;
 
-        if (proof.IssuedAt < now - lifetime || proof.IssuedAt > now + lifetime)
+        if (proof.IssuedAt < now - ProofLifetime || proof.IssuedAt > now + ProofLifetime)
         {
             throw Reject("iat is too far in the past or the future. Check the clock of the Client.");
         }
@@ -154,18 +153,10 @@ public sealed class DpopProofValidator(
             }
         }
 
-        // Checked before the replay record, so the Client can send a new proof with the nonce.
-        if (options.Value.RequireNonce && (proof.Nonce is null || !nonceIssuer.IsValid(proof.Nonce, now)))
-        {
-            logger.DpopNonceRequired(clientId, method, path);
-
-            throw new OAuthException(OAuthErrors.UseDpopNonce, "The DPoP proof must contain the nonce of the DPoP-Nonce header.");
-        }
-
         // Remembered as long as its iat is accepted. The hash covers the key, so two Clients' proofs never collide.
         var record = UsedDpopProof.Create(
             secretHasher.Hash($"{proof.JwkThumbprint}.{proof.Id}"),
-            proof.IssuedAt + lifetime);
+            proof.IssuedAt + ProofLifetime);
 
         if (!await proofRepository.TryRecord(record, cancellationToken))
         {

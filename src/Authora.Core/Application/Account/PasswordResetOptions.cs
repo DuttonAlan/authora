@@ -19,35 +19,19 @@ public sealed class PasswordResetOptions
     public const string SectionName = "Authora:PasswordReset";
 
     /// <summary>
-    ///     Upper limit of <see cref="MaxEmailsPerHour"/>.
+    ///     How long a reset link works.
     /// </summary>
-    public const int MaxEmailsPerHourLimit = 100;
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(30);
 
     /// <summary>
-    ///     Lower limit of <see cref="LinkLifetime"/>, so the email can state the lifetime in minutes.
+    ///     How many reset links the sign-in page sends to one address per hour, against flooding a mailbox. Further
+    ///     requests get the same answer but send nothing.
     /// </summary>
-    public static readonly TimeSpan MinLinkLifetime = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    ///     Upper limit of <see cref="LinkLifetime"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxLinkLifetime = TimeSpan.FromDays(1);
+    public const int MaxEmailsPerHour = 3;
 
     /// <summary>
     ///     Whether Users can ask for a reset link on the sign-in page ("Forgot password?"). Defaults to
     ///     <see langword="true"/>. Links sent by an administrator work either way.
     /// </summary>
     public bool SelfServiceEnabled { get; set; } = true;
-
-    /// <summary>
-    ///     How long a reset link works. Defaults to 30 minutes, between <see cref="MinLinkLifetime"/> and
-    ///     <see cref="MaxLinkLifetime"/>.
-    /// </summary>
-    public TimeSpan LinkLifetime { get; set; } = TimeSpan.FromMinutes(30);
-
-    /// <summary>
-    ///     How many reset links the sign-in page sends to one address per hour, against flooding a mailbox. Further
-    ///     requests get the same answer but send nothing. Defaults to 3.
-    /// </summary>
-    public int MaxEmailsPerHour { get; set; } = 3;
 }

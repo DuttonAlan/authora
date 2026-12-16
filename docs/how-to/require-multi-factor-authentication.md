@@ -20,7 +20,7 @@ The secrets of authenticator apps are encrypted with the ASP.NET Core Data Prote
 
 Send your Users the link to their account page on Authora, e.g. `https://auth.example.com/account/security`. No Permission is needed. There they choose **Set up an authenticator app** and:
 
-1. Sign in again if they signed in more than 10 minutes ago (`Authora:SignIn:RecentAuthenticationWindow`).
+1. Sign in again if they signed in more than 10 minutes ago.
 2. Scan the QR code with an authenticator app, e.g. the one built into their password manager, or type in the key shown below it.
 3. Enter the code the app shows and select **Turn on**.
 4. Save the 10 recovery codes shown next, e.g. in their password manager. They are shown only once.
@@ -118,7 +118,7 @@ docker exec authora dotnet Authora.Api.dll recover-admin admin@example.com
 
 With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll recover-admin admin@example.com`; from source, `dotnet run --project src/Authora.Api --launch-profile https -- recover-admin admin@example.com`.
 
-The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes (`Authora:PasswordReset:LinkLifetime`), and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
+The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes, and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
 
 It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: give a second person the `admin` Role.
 

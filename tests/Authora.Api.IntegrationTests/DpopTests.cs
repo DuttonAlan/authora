@@ -568,47 +568,6 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     }
 
     [Fact]
-    public async Task RequiredNonce_IsSentAndAccepted()
-    {
-        using var key = DpopKey.Create();
-        var (clientId, scope) = await CreateServiceAsync();
-
-        await using var withNonces = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:Dpop:RequireNonce", "true"));
-        using var client = withNonces.CreateClient(
-            new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
-
-        string nonce;
-
-        // RFC 9449, Section 8: without a nonce, the error carries one.
-        using (var withoutNonce = await PostTokenAsync(client, ClientCredentialsForm(scope), clientId, key.CreateProof("POST", TokenPath)))
-        {
-            await AssertOAuthErrorAsync(withoutNonce, "use_dpop_nonce");
-            nonce = withoutNonce.Headers.GetValues("DPoP-Nonce").Single();
-        }
-
-        using (var wrongNonce = await PostTokenAsync(client, ClientCredentialsForm(scope), clientId, key.CreateProof("POST", TokenPath, nonce: "not-a-nonce")))
-        {
-            await AssertOAuthErrorAsync(wrongNonce, "use_dpop_nonce");
-        }
-
-        using var withNonce = await PostTokenAsync(client, ClientCredentialsForm(scope), clientId, key.CreateProof("POST", TokenPath, nonce: nonce));
-        var tokens = await ReadJsonAsync(withNonce, HttpStatusCode.OK);
-
-        Assert.Equal("DPoP", tokens.GetProperty("token_type").GetString());
-        Assert.Equal(nonce, withNonce.Headers.GetValues("DPoP-Nonce").Single());
-
-        // A resource asks for the nonce the same way, with a challenge.
-        var userId = await factory.CreateUserAsync();
-        var accessToken = await factory.IssueAccessTokenAsync(userId, ["openid"], jwkThumbprint: key.Thumbprint);
-
-        using var userInfo = await SendWithProofAsync(client, HttpMethod.Get, "/oauth/userinfo", accessToken, key.CreateProof("GET", "/oauth/userinfo", accessToken));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, userInfo.StatusCode);
-        Assert.StartsWith("DPoP error=\"use_dpop_nonce\"", userInfo.Headers.WwwAuthenticate.ToString(), StringComparison.Ordinal);
-        Assert.Equal(nonce, userInfo.Headers.GetValues("DPoP-Nonce").Single());
-    }
-
-    [Fact]
     public async Task UserInfo_BoundTokenWithProof_ReturnsClaims()
     {
         using var key = DpopKey.Create();

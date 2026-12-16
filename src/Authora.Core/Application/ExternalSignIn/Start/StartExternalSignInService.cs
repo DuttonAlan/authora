@@ -74,7 +74,7 @@ public sealed class StartExternalSignInService(
                 || session.UserId != user.Id
                 || session.SecurityStamp != user.SecurityStamp
                 || !session.IsActive(now, options.SessionIdleTimeout)
-                || now - session.AuthenticatedAt > options.RecentAuthenticationWindow)
+                || now - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
             {
                 return StartExternalSignInResult.SessionEnded;
             }

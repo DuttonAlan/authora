@@ -88,7 +88,7 @@ public sealed class AddPasswordService(
         }
 
         // Checked again, although the page only runs after a recent authentication: it may have passed since.
-        if (now - session.AuthenticatedAt > options.Value.RecentAuthenticationWindow)
+        if (now - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
         {
             return AddPasswordResult.SignInRequired;
         }

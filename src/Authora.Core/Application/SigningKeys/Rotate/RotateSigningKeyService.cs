@@ -5,11 +5,9 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Application.SigningKeys.Get;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.SigningKeys.Rotate;
 
@@ -20,7 +18,6 @@ namespace Authora.Core.Application.SigningKeys.Rotate;
 /// <param name="generator">Generates the new key.</param>
 /// <param name="reloader">Loads the new key into this instance right away.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
-/// <param name="options">The settings of the keys.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class RotateSigningKeyService(
@@ -28,12 +25,11 @@ public sealed class RotateSigningKeyService(
     SigningKeyGenerator generator,
     ISigningKeyReloader reloader,
     IAuditLog auditLog,
-    IOptions<OidcOptions> options,
     TimeProvider timeProvider,
     ILogger<RotateSigningKeyService> logger)
 {
     /// <summary>
-    ///     Creates a next key that is published now and signs after <see cref="AutomaticKeysOptions.PublishLead"/>.
+    ///     Creates a next key that is published now and signs after <see cref="SigningKeySchedule.PublishLead"/>.
     ///     The active key retires then.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -43,8 +39,6 @@ public sealed class RotateSigningKeyService(
     /// </exception>
     public async Task<SigningKeyResponse> ExecuteAsync(CancellationToken cancellationToken = default)
     {
-        var settings = options.Value.AutomaticKeys;
-
         await using var transaction = await repository.BeginKeyChangeAsync(cancellationToken);
 
         var keys = (await repository.GetKeys(includeRemoved: false, cancellationToken)).ToList();
@@ -56,8 +50,8 @@ public sealed class RotateSigningKeyService(
                 $"Key {waiting.KeyId} is already waiting to sign from {waiting.ActivatesAt:O}. Revoke it first to start over.");
         }
 
-        var activatesAt = now + settings.PublishLead;
-        var key = generator.Generate(settings.KeySize, now, activatesAt);
+        var activatesAt = now + SigningKeySchedule.PublishLead;
+        var key = generator.Generate(now, activatesAt);
 
         repository.AddKey(key);
         keys.Add(key);
@@ -70,6 +64,6 @@ public sealed class RotateSigningKeyService(
 
         await reloader.ReloadAsync(cancellationToken);
 
-        return GetSigningKeysService.ToResponse(key, keys, settings, now);
+        return GetSigningKeysService.ToResponse(key, keys, now);
     }
 }

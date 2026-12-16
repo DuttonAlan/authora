@@ -7,7 +7,6 @@ using Authora.Core.Application.BackchannelLogout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Infrastructure.BackchannelLogout;
 
@@ -17,19 +16,17 @@ namespace Authora.Infrastructure.BackchannelLogout;
 ///     same notification.
 /// </summary>
 /// <param name="scopeFactory">Creates a scope with its own DbContext per batch.</param>
-/// <param name="options">The poll interval and batch size.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record failed runs.</param>
 public sealed class BackchannelLogoutDeliveryService(
     IServiceScopeFactory scopeFactory,
-    IOptions<BackchannelLogoutOptions> options,
     TimeProvider timeProvider,
     ILogger<BackchannelLogoutDeliveryService> logger) : BackgroundService
 {
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(options.Value.PollInterval, timeProvider);
+        using var timer = new PeriodicTimer(BackchannelLogoutOptions.PollInterval, timeProvider);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
@@ -44,7 +41,7 @@ public sealed class BackchannelLogoutDeliveryService(
 
                     claimed = await deliverer.DeliverDueAsync(timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
                 }
-                while (claimed == options.Value.BatchSize);
+                while (claimed == BackchannelLogoutOptions.BatchSize);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

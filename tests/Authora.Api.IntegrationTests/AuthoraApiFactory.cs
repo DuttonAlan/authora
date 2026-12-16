@@ -2,8 +2,11 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.SecondFactors;
+using Authora.Core.Application.OAuth;
+using Authora.Core.Application.SigningKeys;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -467,26 +470,40 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // The production checks apply to Testing too, and appsettings.json allows every host.
         builder.UseSetting("AllowedHosts", BaseAddress.Host);
 
-        // The maintenance of the signing keys only runs at startup; tests run it with the points in time they need.
-        // Small keys are generated faster.
-        builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
-        builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
-
         // Most tests use administrators without a second factor; the tests of the requirement turn it on again.
         builder.UseSetting("Authora:Mfa:RequireForAdministrators", "false");
 
-        // Clients created by a test must be allowed for CORS right away.
-        builder.UseSetting("Authora:OAuth:CorsOriginsCacheDuration", "00:00:00");
-
         // All test requests share one IP address; the tests of the limit lower it again.
-        builder.UseSetting("Authora:RateLimiting:PasswordResetPermitsPerMinute", "10000");
         builder.UseSetting("Authora:RateLimiting:SignInPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:EmailVerificationPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:AuditExportPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:RegistrationPermitsPerMinute", "10000");
 
         builder.ConfigureTestServices(services =>
         {
+            // Limits that are no settings, see above.
+            services.Configure<RateLimitOptions>(options =>
+            {
+                options.PasswordResetPermitsPerMinute = 10_000;
+                options.EmailVerificationPermitsPerMinute = 10_000;
+                options.AuditExportPermitsPerMinute = 10_000;
+                options.RegistrationPermitsPerMinute = 10_000;
+            });
+
+            // Clients created by a test must be allowed for CORS right away.
+            services.Configure<OAuthOptions>(options => options.CorsOriginsCacheDuration = TimeSpan.Zero);
+
+            // Small keys are generated faster.
+            services.Replace(ServiceDescriptor.Transient(serviceProvider =>
+                new SigningKeyGenerator(serviceProvider.GetRequiredService<ISigningKeyProtector>()) { KeySize = 2048 }));
+
+            // The maintenance of the signing keys only runs at startup; tests run it with the points in time they need.
+            var maintenance = services.Single(descriptor => descriptor.ImplementationType == typeof(AutomaticSigningKeyService));
+            services[services.IndexOf(maintenance)] = ServiceDescriptor.Singleton<IHostedService>(serviceProvider =>
+            {
+                var service = ActivatorUtilities.CreateInstance<AutomaticSigningKeyService>(serviceProvider);
+                service.Interval = TimeSpan.FromHours(1);
+
+                return service;
+            });
+
             // No SMTP server: the emails are kept by the fake.
             services.Replace(ServiceDescriptor.Singleton<IEmailSender>(EmailSender));
 

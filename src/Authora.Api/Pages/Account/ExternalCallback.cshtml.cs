@@ -13,7 +13,6 @@ using Authora.Core.Application.ExternalSignIn.Complete;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -36,14 +35,12 @@ namespace Authora.Api.Pages.Account;
 /// <param name="signOutService">The Service to end the previous Session of the browser.</param>
 /// <param name="flowCookie">The cookie of the running flow.</param>
 /// <param name="linkCookie">The cookie that keeps an account with the Email of a User until that User signs in.</param>
-/// <param name="signInOptions">The sign-in settings with the lifetime of a pending sign-in.</param>
 [EnableRateLimiting(RateLimitPolicies.ExternalSignIn)]
 public sealed class ExternalCallbackModel(
     CompleteExternalSignInService completeService,
     SignOutService signOutService,
     ExternalSignInCookie flowCookie,
-    ExternalLinkCookie linkCookie,
-    IOptions<SignInOptions> signInOptions) : PageModel
+    ExternalLinkCookie linkCookie) : PageModel
 {
     /// <summary>
     ///     The message for a failed sign-in. The reason is only in the logs and the audit log.
@@ -136,7 +133,7 @@ public sealed class ExternalCallbackModel(
                     : LocalRedirect(returnUrl);
 
             case ExternalSignInStatus.Pending:
-                PendingSignInCookie.Append(Response, result.ChallengeToken!, signInOptions.Value.PendingSignInLifetime);
+                PendingSignInCookie.Append(Response, result.ChallengeToken!, SignInOptions.PendingSignInLifetime);
                 ContinueUrl = $"{SecondFactorModel.PagePath}?returnUrl={Uri.EscapeDataString(returnUrl)}";
 
                 return Page();

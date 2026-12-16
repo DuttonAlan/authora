@@ -15,46 +15,6 @@ public sealed class BackchannelLogoutOptions
     public const string SectionName = "Authora:BackchannelLogout";
 
     /// <summary>
-    ///     Smallest allowed <see cref="Timeout"/>.
-    /// </summary>
-    public static readonly TimeSpan MinTimeout = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    ///     Largest allowed <see cref="Timeout"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    ///     Largest allowed <see cref="MaxAttempts"/>.
-    /// </summary>
-    public const int MaxMaxAttempts = 50;
-
-    /// <summary>
-    ///     Smallest allowed <see cref="MaxAge"/>.
-    /// </summary>
-    public static readonly TimeSpan MinMaxAge = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    ///     Largest allowed <see cref="MaxAge"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxMaxAge = TimeSpan.FromDays(7);
-
-    /// <summary>
-    ///     Smallest allowed <see cref="PollInterval"/>.
-    /// </summary>
-    public static readonly TimeSpan MinPollInterval = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    ///     Largest allowed <see cref="PollInterval"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxPollInterval = TimeSpan.FromMinutes(5);
-
-    /// <summary>
-    ///     Largest allowed <see cref="BatchSize"/>.
-    /// </summary>
-    public const int MaxBatchSize = 100;
-
-    /// <summary>
     ///     Delay before the first retry. It doubles with every further failure, up to <see cref="MaxRetryDelay"/>.
     /// </summary>
     public static readonly TimeSpan InitialRetryDelay = TimeSpan.FromSeconds(10);
@@ -81,40 +41,36 @@ public sealed class BackchannelLogoutOptions
     public bool AllowPrivateNetworks { get; set; }
 
     /// <summary>
-    ///     How long a delivery may take before it counts as failed. Defaults to 5 seconds, between
-    ///     <see cref="MinTimeout"/> and <see cref="MaxTimeout"/>.
+    ///     How long a delivery may take before it counts as failed.
     /// </summary>
-    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    ///     How many deliveries of a notification are attempted before Authora gives up. Defaults to 10, between 1 and
-    ///     <see cref="MaxMaxAttempts"/>.
+    ///     How many deliveries of a notification are attempted before Authora gives up.
     /// </summary>
-    public int MaxAttempts { get; set; } = 10;
+    public const int MaxAttempts = 10;
 
     /// <summary>
     ///     How long after the Session ended a notification is still delivered; afterwards Authora gives up, even with
-    ///     attempts left. Defaults to 1 day, between <see cref="MinMaxAge"/> and <see cref="MaxMaxAge"/>.
+    ///     attempts left.
     /// </summary>
-    public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(1);
+    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(1);
 
     /// <summary>
-    ///     How often each instance looks for due notifications. Defaults to 5 seconds, between
-    ///     <see cref="MinPollInterval"/> and <see cref="MaxPollInterval"/>.
+    ///     How often each instance looks for due notifications.
     /// </summary>
-    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    ///     How many notifications an instance sends at the same time. Defaults to 20, between 1 and
-    ///     <see cref="MaxBatchSize"/>.
+    ///     How many notifications an instance sends at the same time.
     /// </summary>
-    public int BatchSize { get; set; } = 20;
+    public const int BatchSize = 20;
 
     /// <summary>
     ///     How long an instance holds the notifications it claimed. Another instance takes them over afterwards, e.g.
     ///     if the first one stopped while sending.
     /// </summary>
-    public TimeSpan ClaimDuration => Timeout + TimeSpan.FromMinutes(1);
+    public static readonly TimeSpan ClaimDuration = Timeout + TimeSpan.FromMinutes(1);
 
     /// <summary>
     ///     The delay before the next attempt after a failure.

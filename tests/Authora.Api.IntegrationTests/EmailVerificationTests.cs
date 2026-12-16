@@ -420,18 +420,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         Assert.Equal("https://auth.example.com/base/account/verify-email?token=a%2Bb%2Fc", link.AbsoluteUri);
     }
 
-    [Theory]
-    [InlineData("00:00:30", false)]
-    [InlineData("00:01:00", true)]
-    [InlineData("1.00:00:00", true)]
-    [InlineData("1.00:00:01", false)]
-    public void OptionsValidator_LimitsTheLinkLifetime(string lifetime, bool valid)
-    {
-        var options = new EmailVerificationOptions { LinkLifetime = TimeSpan.Parse(lifetime, System.Globalization.CultureInfo.InvariantCulture) };
-
-        Assert.Equal(valid, new EmailVerificationOptionsValidator().Validate(null, options).Succeeded);
-    }
-
     [GeneratedRegex(@"https://\S+/account/verify-email\?token=(?<token>[^\s""&<]+)")]
     private static partial Regex LinkPattern();
 

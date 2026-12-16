@@ -94,7 +94,7 @@ Authora runs as one or several identical instances against one database. There i
 - **`FOR UPDATE SKIP LOCKED`** spreads the back-channel logout outbox over the instances: each instance claims a batch of due notifications, and a notification claimed by one is invisible to the others until its claim expires.
 - **Per instance** are the in-memory rate limits, the email queues (an instance sends what it queued, and sends the rest before it stops), the loaded signing keys, and short-lived caches of the Branding and of the CORS origins.
 
-Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents, used DPoP proofs) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins, DPoP nonces), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
+Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents, used DPoP proofs) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
 
 ## Observability
 

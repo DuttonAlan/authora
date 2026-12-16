@@ -58,7 +58,7 @@ Authora fetches `{issuer}/.well-known/openid-configuration` once and refuses the
 
 The Client Secret is encrypted with the Data Protection keys and never shown again. Keep the keys: without them the provider fails until you set the secret again, see [Persist Data Protection keys](persist-data-protection-keys.md). To replace it, use **Set secret** on the provider's page or `PUT /api/identity-providers/{id}/secret`.
 
-Your servers must be able to reach the provider over HTTPS (discovery, key set and token endpoint; the default proxy settings of the host apply), within `Authora:ExternalSignIn:Timeout`, see [Configuration](../reference/configuration.md#external-identity-providers). Authora refuses to connect to loopback, private and link-local addresses: for a provider inside your network, e.g. a Keycloak at `10.0.0.5`, set `Authora:ExternalSignIn:AllowPrivateNetworks` to `true`. Behind an outbound proxy with a private address, set it too and let the proxy restrict the targets.
+Your servers must be able to reach the provider over HTTPS (discovery, key set and token endpoint; the default proxy settings of the host apply), within 10 seconds, see [Configuration](../reference/configuration.md#external-identity-providers). Authora refuses to connect to loopback, private and link-local addresses: for a provider inside your network, e.g. a Keycloak at `10.0.0.5`, set `Authora:ExternalSignIn:AllowPrivateNetworks` to `true`. Behind an outbound proxy with a private address, set it too and let the proxy restrict the targets.
 
 ## 4. Link an account and try it
 

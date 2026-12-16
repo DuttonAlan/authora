@@ -237,7 +237,7 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         await SetPolicyAsync(emailCode: true);
         var (_, email) = await CreateVerifiedUserAsync();
         using var known = CreateBrowser();
-        var limit = new SignInOptions().MaxEmailCodesPerHour;
+        var limit = SignInOptions.MaxEmailCodesPerHour;
 
         using (await EnterCodeAsync(known, await RequestCodeAsync(known, email)))
         {
@@ -260,7 +260,7 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         await SetPolicyAsync(emailCode: true);
         var (id, _) = await CreateVerifiedUserAsync();
         var user = await GetUserAsync(id);
-        var limit = new SignInOptions().MaxEmailCodesPerHour;
+        var limit = SignInOptions.MaxEmailCodesPerHour;
 
         await Task.WhenAll(Enumerable.Range(0, limit * 3).Select(async _ =>
         {

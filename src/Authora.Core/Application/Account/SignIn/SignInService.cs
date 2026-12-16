@@ -244,7 +244,7 @@ public sealed class SignInService(
             user,
             [AuthenticationMethods.Password],
             now,
-            options.Value.PendingSignInLifetime);
+            SignInOptions.PendingSignInLifetime);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.SignInPending, user.Id, $"Pending sign-in {challenge.Id}"));
 

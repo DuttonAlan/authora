@@ -250,18 +250,6 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
         Assert.False(await HasAnyPasswordAsync(id));
     }
 
-    [Theory]
-    [InlineData("7.00:00:00", true)]
-    [InlineData("30.00:00:00", true)]
-    [InlineData("31.00:00:00", false)]
-    [InlineData("00:30:00", false)]
-    public void Options_LimitTheLifetime(string lifetime, bool valid)
-    {
-        var options = new InvitationOptions { LinkLifetime = TimeSpan.Parse(lifetime, System.Globalization.CultureInfo.InvariantCulture) };
-
-        Assert.Equal(valid, new InvitationOptionsValidator().Validate(null, options).Succeeded);
-    }
-
     [GeneratedRegex(@"https://\S+/account/invitation\?token=(?<token>[^\s""&<]+)")]
     private static partial Regex LinkPattern();
 

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Application.Oidc;
 using Authora.Core.Domain.Entities;
 
 namespace Authora.Core.Application.SigningKeys;
@@ -13,6 +12,28 @@ namespace Authora.Core.Application.SigningKeys;
 /// </summary>
 public static class SigningKeySchedule
 {
+    /// <summary>
+    ///     How long a key signs before the next one takes over.
+    /// </summary>
+    public static readonly TimeSpan RotationInterval = TimeSpan.FromDays(90);
+
+    /// <summary>
+    ///     How long a new key is published before it signs, so every Client that caches the JWKS
+    ///     knows it before the first token signed with it arrives.
+    /// </summary>
+    public static readonly TimeSpan PublishLead = TimeSpan.FromDays(2);
+
+    /// <summary>
+    ///     How long a key stays published after it stopped signing, so the tokens it signed can still be validated:
+    ///     longer than the longest lifetime of a signed token plus the hour Clients may cache the JWKS.
+    /// </summary>
+    public static readonly TimeSpan RetainFor = TimeSpan.FromDays(2);
+
+    /// <summary>
+    ///     How often every instance maintains the signing keys and reads them again.
+    /// </summary>
+    public static readonly TimeSpan MaintenanceInterval = TimeSpan.FromMinutes(1);
+
     /// <summary>
     ///     The key that signs at a point in time: of the published keys whose activation has passed, the one that
     ///     activated last.
@@ -51,14 +72,12 @@ public static class SigningKeySchedule
     ///     When the active key is due to be replaced.
     /// </summary>
     /// <param name="active">The active key.</param>
-    /// <param name="options">The settings with the rotation interval.</param>
     /// <returns>The point in time (UTC).</returns>
-    public static DateTime GetRotationDue(ManagedSigningKey active, AutomaticKeysOptions options)
+    public static DateTime GetRotationDue(ManagedSigningKey active)
     {
         ArgumentNullException.ThrowIfNull(active);
-        ArgumentNullException.ThrowIfNull(options);
 
-        return active.ActivatesAt + options.RotationInterval;
+        return active.ActivatesAt + RotationInterval;
     }
 
     /// <summary>

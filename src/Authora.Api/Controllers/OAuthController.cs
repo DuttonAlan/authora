@@ -7,7 +7,6 @@ using Authora.Api.OAuth;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
-using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Introspect;
 using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Revoke;
@@ -17,7 +16,6 @@ using Authora.Core.Telemetry;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Controllers;
 
@@ -35,7 +33,6 @@ namespace Authora.Api.Controllers;
 /// <param name="revokeTokenService">The Service to revoke tokens.</param>
 /// <param name="introspectTokenService">The Service to introspect tokens.</param>
 /// <param name="pushAuthorizationRequestService">The Service to store pushed authorization requests.</param>
-/// <param name="dpopOptions">The DPoP settings, whether server nonces are required.</param>
 /// <param name="metrics">Counts the error responses.</param>
 [Route("oauth")]
 [ApiExplorerSettings(IgnoreApi = true)]
@@ -45,7 +42,6 @@ public sealed class OAuthController(
     RevokeTokenService revokeTokenService,
     IntrospectTokenService introspectTokenService,
     PushAuthorizationRequestService pushAuthorizationRequestService,
-    IOptions<DpopOptions> dpopOptions,
     AuthoraMetrics metrics) : ControllerBase
 {
     /// <summary>
@@ -58,8 +54,6 @@ public sealed class OAuthController(
     [EnableRateLimiting(RateLimitPolicies.Token)]
     public async Task<IActionResult> Token(CancellationToken cancellationToken)
     {
-        AppendNonceIfRequired();
-
         try
         {
             var form = await OAuthForm.ReadAsync(Request, cancellationToken);
@@ -98,8 +92,6 @@ public sealed class OAuthController(
     [EnableRateLimiting(RateLimitPolicies.Token)]
     public async Task<IActionResult> PushAuthorizationRequest(CancellationToken cancellationToken)
     {
-        AppendNonceIfRequired();
-
         try
         {
             var form = await OAuthForm.ReadAsync(Request, cancellationToken);
@@ -175,21 +167,8 @@ public sealed class OAuthController(
     }
 
     /// <summary>
-    ///     RFC 9449, Section 8.2: with required nonces, every response of the token and pushed authorization request
-    ///     endpoints carries the current nonce, so a Client can switch to a new one before the old one expires.
-    /// </summary>
-    private void AppendNonceIfRequired()
-    {
-        if (dpopOptions.Value.RequireNonce)
-        {
-            ResourceAuthorization.AppendNonce(HttpContext);
-        }
-    }
-
-    /// <summary>
     ///     Writes an OAuth error response (RFC 6749, Section 5.2). A failed Client authentication is answered with
-    ///     401 and a <c>WWW-Authenticate</c> header, all other errors with 400. <c>use_dpop_nonce</c> carries a new
-    ///     nonce in the <c>DPoP-Nonce</c> header (RFC 9449, Section 8).
+    ///     401 and a <c>WWW-Authenticate</c> header, all other errors with 400.
     /// </summary>
     private ObjectResult OAuthError(string endpoint, OAuthException exception)
     {
@@ -201,10 +180,6 @@ public sealed class OAuthController(
         {
             statusCode = StatusCodes.Status401Unauthorized;
             Response.Headers.WWWAuthenticate = "Basic realm=\"authora\", charset=\"UTF-8\"";
-        }
-        else if (exception.Error == OAuthErrors.UseDpopNonce)
-        {
-            ResourceAuthorization.AppendNonce(HttpContext);
         }
 
         return new ObjectResult(new OAuthErrorResponse(exception.Error, exception.Message)) { StatusCode = statusCode };

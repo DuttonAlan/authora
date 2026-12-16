@@ -111,10 +111,4 @@ public static class OAuthErrors
     ///     old or was used before (RFC 9449, Sections 5 and 7.1).
     /// </summary>
     public const string InvalidDpopProof = "invalid_dpop_proof";
-
-    /// <summary>
-    ///     The DPoP proof lacks a valid server nonce. The response carries a new one in the <c>DPoP-Nonce</c> header,
-    ///     with which the Client sends the request again (RFC 9449, Section 8).
-    /// </summary>
-    public const string UseDpopNonce = "use_dpop_nonce";
 }

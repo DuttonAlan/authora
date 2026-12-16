@@ -25,22 +25,16 @@ public sealed class OAuthOptions
     public string Issuer { get; set; } = string.Empty;
 
     /// <summary>
-    ///     Lifetime of Authorization Codes. Defaults to 60 seconds, at most
-    ///     <see cref="AuthorizationCode.MaxLifetime"/>.
+    ///     Lifetime of Authorization Codes.
     /// </summary>
-    public TimeSpan AuthorizationCodeLifetime { get; set; } = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan AuthorizationCodeLifetime = TimeSpan.FromSeconds(60);
 
     /// <summary>
     ///     How long the origins that may call the token and revocation endpoints from a browser (CORS) are cached.
-    ///     A changed Redirect URI or Client status takes effect after at most this time. Defaults to 1 minute,
-    ///     at most <see cref="MaxCorsOriginsCacheDuration"/>. 0 disables the cache.
+    ///     A changed Redirect URI or Client status takes effect after at most this time. Not a
+    ///     setting; only tests change it.
     /// </summary>
-    public TimeSpan CorsOriginsCacheDuration { get; set; } = TimeSpan.FromMinutes(1);
-
-    /// <summary>
-    ///     Maximum of <see cref="CorsOriginsCacheDuration"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxCorsOriginsCacheDuration = TimeSpan.FromHours(1);
+    public TimeSpan CorsOriginsCacheDuration { get; internal set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>
     ///     Absolute lifetime of a Grant, counted from the exchange of the Authorization Code. Rotating Refresh Tokens
@@ -70,9 +64,8 @@ public sealed class OAuthOptions
 
     /// <summary>
     ///     How long the <c>request_uri</c> of a pushed authorization request may wait for its first use at the
-    ///     /authorize endpoint (<c>expires_in</c>). Defaults to 60 seconds, at most
-    ///     <see cref="PushedAuthorizationRequest.MaxLifetime"/>. From its first use on, the User has
+    ///     /authorize endpoint (<c>expires_in</c>). From its first use on, the User has
     ///     <see cref="PushedAuthorizationRequest.InteractionLifetime"/> to complete the request.
     /// </summary>
-    public TimeSpan PushedAuthorizationRequestLifetime { get; set; } = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan PushedAuthorizationRequestLifetime = TimeSpan.FromSeconds(60);
 }

@@ -9,7 +9,6 @@ using Authora.Core.Application.Account.StepUp;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -22,9 +21,8 @@ namespace Authora.Api.Pages.Account;
 ///     Starting only creates a pending sign-in; the Session stays as it is until the factor is complete.
 /// </remarks>
 /// <param name="startStepUpService">The Service to start the step-up.</param>
-/// <param name="signInOptions">The sign-in settings with the lifetime of a pending sign-in.</param>
 [Authorize]
-public sealed class StepUpModel(StartStepUpService startStepUpService, IOptions<SignInOptions> signInOptions) : PageModel
+public sealed class StepUpModel(StartStepUpService startStepUpService) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -59,7 +57,7 @@ public sealed class StepUpModel(StartStepUpService startStepUpService, IOptions<
             return Page();
         }
 
-        PendingSignInCookie.Append(Response, challengeToken, signInOptions.Value.PendingSignInLifetime);
+        PendingSignInCookie.Append(Response, challengeToken, SignInOptions.PendingSignInLifetime);
 
         return LocalRedirect($"{SecondFactorModel.PagePath}?returnUrl={Uri.EscapeDataString(SafeReturnUrl)}");
     }

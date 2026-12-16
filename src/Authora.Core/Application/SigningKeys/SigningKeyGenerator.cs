@@ -17,15 +17,19 @@ namespace Authora.Core.Application.SigningKeys;
 public sealed class SigningKeyGenerator(ISigningKeyProtector protector)
 {
     /// <summary>
+    ///     The size of new keys in bits. Existing keys keep their size. Only tests change it.
+    /// </summary>
+    public int KeySize { get; internal init; } = 3072;
+
+    /// <summary>
     ///     Generates a key for <see cref="SigningKey.Algorithm"/>.
     /// </summary>
-    /// <param name="keySize">The size in bits.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="activatesAt">From when the key signs (UTC).</param>
     /// <returns>The key, not yet saved.</returns>
-    public ManagedSigningKey Generate(int keySize, DateTime now, DateTime activatesAt)
+    public ManagedSigningKey Generate(DateTime now, DateTime activatesAt)
     {
-        using var rsa = RSA.Create(keySize);
+        using var rsa = RSA.Create(KeySize);
 
         var privateKey = rsa.ExportPkcs8PrivateKey();
         string protectedPrivateKey;

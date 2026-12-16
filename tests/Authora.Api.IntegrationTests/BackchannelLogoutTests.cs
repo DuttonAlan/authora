@@ -343,7 +343,7 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
     {
         var setup = await SetUpSessionWithGrantsAsync();
         factory.BackchannelLogoutHandler.Respond(setup.LogoutUri, HttpStatusCode.ServiceUnavailable);
-        var maxAttempts = new BackchannelLogoutOptions().MaxAttempts;
+        var maxAttempts = BackchannelLogoutOptions.MaxAttempts;
 
         await EndSessionAsync(setup);
         var now = DateTime.UtcNow;
@@ -376,7 +376,7 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
         // One failed attempt, then no delivery until the maximum age has passed, e.g. during an outage.
         await factory.DeliverBackchannelLogoutsAsync(now);
         factory.BackchannelLogoutHandler.Respond(setup.LogoutUri, HttpStatusCode.OK);
-        await factory.DeliverBackchannelLogoutsAsync(now + new BackchannelLogoutOptions().MaxAge + TimeSpan.FromMinutes(1));
+        await factory.DeliverBackchannelLogoutsAsync(now + BackchannelLogoutOptions.MaxAge + TimeSpan.FromMinutes(1));
 
         Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(setup.LogoutUri));
         Assert.Empty(await GetNotificationsAsync(setup.ClientWithUri));
@@ -514,33 +514,14 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
             var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
             await context.BackchannelLogoutNotifications
                 .Where(notification => notification.ClientId == setup.ClientWithUri)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.NextAttemptAt, now + new BackchannelLogoutOptions().ClaimDuration), TestContext.Current.CancellationToken);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.NextAttemptAt, now + BackchannelLogoutOptions.ClaimDuration), TestContext.Current.CancellationToken);
         }
 
         await factory.DeliverBackchannelLogoutsAsync(now);
         Assert.Empty(factory.BackchannelLogoutHandler.ReceivedFor(setup.LogoutUri));
 
-        await factory.DeliverBackchannelLogoutsAsync(now + new BackchannelLogoutOptions().ClaimDuration);
+        await factory.DeliverBackchannelLogoutsAsync(now + BackchannelLogoutOptions.ClaimDuration);
         Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(setup.LogoutUri));
-    }
-
-    [Fact]
-    public void Options_OutOfRange_AreRejected()
-    {
-        var validator = new BackchannelLogoutOptionsValidator();
-
-        Assert.True(validator.Validate(null, new BackchannelLogoutOptions()).Succeeded);
-
-        var result = validator.Validate(null, new BackchannelLogoutOptions
-        {
-            Timeout = TimeSpan.Zero,
-            MaxAttempts = 0,
-            MaxAge = TimeSpan.FromDays(8),
-            PollInterval = TimeSpan.FromHours(1),
-            BatchSize = 101
-        });
-
-        Assert.Equal(5, result.Failures!.Count());
     }
 
     [Theory]

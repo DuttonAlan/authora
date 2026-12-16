@@ -122,18 +122,6 @@ public sealed class EmailOptionsTests(AuthoraApiFactory factory) : IClassFixture
         AssertFails(options, nameof(EmailOptions.SenderName));
     }
 
-    [Theory]
-    [InlineData("00:00:00")]
-    [InlineData("00:05:01")]
-    [InlineData("30")]
-    public void Validator_RejectsTimeoutOutOfRange(string timeout)
-    {
-        var options = Valid();
-        options.Timeout = TimeSpan.Parse(timeout, System.Globalization.CultureInfo.InvariantCulture);
-
-        AssertFails(options, nameof(EmailOptions.Timeout));
-    }
-
     [Fact]
     public void Validator_RejectsTrustedCertificateWithoutTls()
     {

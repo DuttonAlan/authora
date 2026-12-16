@@ -6,38 +6,34 @@ using System.Security.Cryptography;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.SigningKeys.Maintain;
 
 /// <summary>
 ///     The Service that keeps the signing keys Authora manages on schedule. Every instance runs it every
-///     <see cref="OidcOptions.KeyReloadInterval"/>; the lock of the key set makes sure only one changes the keys at a
+///     <see cref="SigningKeySchedule.MaintenanceInterval"/>; the lock of the key set makes sure only one changes the keys at a
 ///     time, so no leader instance is needed.
 /// </summary>
 /// <remarks>
 ///     A run creates the first key (active at once: no Client knows a key yet), creates a <em>next</em> key once the
-///     rotation of the active key is due within <see cref="AutomaticKeysOptions.PublishLead"/>, records the promotion
+///     rotation of the active key is due within <see cref="SigningKeySchedule.PublishLead"/>, records the promotion
 ///     once a next key activated (the old key retires), removes retired keys after
-///     <see cref="AutomaticKeysOptions.RetainFor"/>, and replaces an active key this instance cannot decrypt.
+///     <see cref="SigningKeySchedule.RetainFor"/>, and replaces an active key this instance cannot decrypt.
 /// </remarks>
 /// <param name="repository">An Instance of a ISigningKeyRepository to load and save the keys.</param>
 /// <param name="generator">Generates new keys.</param>
 /// <param name="protector">Checks that the active key can be decrypted.</param>
 /// <param name="auditLog">The audit log to record the changes.</param>
-/// <param name="options">The settings of the keys.</param>
 /// <param name="logger">The Logger to record the changes.</param>
 public sealed class MaintainSigningKeysService(
     ISigningKeyRepository repository,
     SigningKeyGenerator generator,
     ISigningKeyProtector protector,
     IAuditLog auditLog,
-    IOptions<OidcOptions> options,
     ILogger<MaintainSigningKeysService> logger)
 {
     /// <summary>
@@ -71,7 +67,6 @@ public sealed class MaintainSigningKeysService(
             return false;
         }
 
-        var settings = options.Value.AutomaticKeys;
         var keys = (await repository.GetKeys(includeRemoved: false, cancellationToken)).ToList();
         var logs = new List<Action>();
         var changed = false;
@@ -102,7 +97,7 @@ public sealed class MaintainSigningKeysService(
         foreach (var earlier in keys.Where(key => key != active && key.HasActivated(now) && key.RetiresAt is null).ToList())
         {
             earlier.Retire(active.ActivatesAt);
-            RecordRetired(earlier, SigningKeyChangeReason.Scheduled, settings, logs);
+            RecordRetired(earlier, SigningKeyChangeReason.Scheduled, logs);
 
             if (!activationRecorded)
             {
@@ -120,23 +115,23 @@ public sealed class MaintainSigningKeysService(
 
             active = Create(keys, now, now, SigningKeyChangeReason.Recovery, logs);
             unreadable.Retire(now);
-            RecordRetired(unreadable, SigningKeyChangeReason.Recovery, settings, logs);
+            RecordRetired(unreadable, SigningKeyChangeReason.Recovery, logs);
             RecordActivated(active, SigningKeyChangeReason.Recovery, logs);
             changed = true;
         }
 
-        var rotationDue = SigningKeySchedule.GetRotationDue(active, settings);
+        var rotationDue = SigningKeySchedule.GetRotationDue(active);
 
-        if (SigningKeySchedule.GetNext(keys, now) is null && rotationDue - now <= settings.PublishLead)
+        if (SigningKeySchedule.GetNext(keys, now) is null && rotationDue - now <= SigningKeySchedule.PublishLead)
         {
             // Published for at least the lead, even if the rotation is overdue, e.g. after a long downtime.
-            var activatesAt = rotationDue > now + settings.PublishLead ? rotationDue : now + settings.PublishLead;
+            var activatesAt = rotationDue > now + SigningKeySchedule.PublishLead ? rotationDue : now + SigningKeySchedule.PublishLead;
 
             Create(keys, now, activatesAt, SigningKeyChangeReason.Scheduled, logs);
             changed = true;
         }
 
-        foreach (var retired in keys.Where(key => key.IsPublished && key.RetiresAt + settings.RetainFor <= now).ToList())
+        foreach (var retired in keys.Where(key => key.IsPublished && key.RetiresAt + SigningKeySchedule.RetainFor <= now).ToList())
         {
             retired.Remove(now);
             SigningKeyAudit.Record(auditLog, AuditEventTypes.SigningKeys.Removed, retired, SigningKeyChangeReason.Scheduled);
@@ -158,7 +153,7 @@ public sealed class MaintainSigningKeysService(
 
     private ManagedSigningKey Create(List<ManagedSigningKey> keys, DateTime now, DateTime activatesAt, string reason, List<Action> logs)
     {
-        var key = generator.Generate(options.Value.AutomaticKeys.KeySize, now, activatesAt);
+        var key = generator.Generate(now, activatesAt);
 
         repository.AddKey(key);
         keys.Add(key);
@@ -175,9 +170,9 @@ public sealed class MaintainSigningKeysService(
         logs.Add(() => logger.SigningKeyActivated(key.KeyId, reason));
     }
 
-    private void RecordRetired(ManagedSigningKey key, string reason, AutomaticKeysOptions settings, List<Action> logs)
+    private void RecordRetired(ManagedSigningKey key, string reason, List<Action> logs)
     {
-        var removesAt = key.RetiresAt!.Value + settings.RetainFor;
+        var removesAt = key.RetiresAt!.Value + SigningKeySchedule.RetainFor;
 
         SigningKeyAudit.Record(auditLog, AuditEventTypes.SigningKeys.Retired, key, reason, $"published until {removesAt:O}");
         logs.Add(() => logger.SigningKeyRetired(key.KeyId, removesAt, reason));

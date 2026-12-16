@@ -10,22 +10,22 @@ The keys are stored in the database (`auth.signing_keys`), so every instance use
 
 Each key goes through these states:
 
-1. **Next:** published in the JWKS, but not signing yet, for at least `Authora:Oidc:AutomaticKeys:PublishLead` (default 2 days). Every Client that caches the JWKS (up to one hour) knows the key before the first token signed with it arrives.
-2. **Active:** the one key that signs, for `Authora:Oidc:AutomaticKeys:RotationInterval` (default 90 days).
-3. **Retired:** no longer signs, but stays published for `Authora:Oidc:AutomaticKeys:RetainFor` (default 2 days, at least the longest token lifetime plus one hour), so tokens it signed can still be verified.
+1. **Next:** published in the JWKS, but not signing yet, for at least 2 days. Every Client that caches the JWKS (up to one hour) knows the key before the first token signed with it arrives.
+2. **Active:** the one key that signs, for 90 days.
+3. **Retired:** no longer signs, but stays published for 2 days (longer than any token lives plus the hour Clients cache the JWKS), so tokens it signed can still be verified.
 4. **Removed:** no longer published; its private key is deleted. The row with the public key stays for the audit trail until the [cleanup](../reference/configuration.md#cleanup) deletes it after `Authora:Cleanup:AuditRetention`.
 
-Every instance runs the maintenance every `Authora:Oidc:KeyReloadInterval` (default 1 minute) under a database lock, so only one changes the keys at a time: it creates the first key (active at once), creates a next key once the rotation is due within the publish lead, records the promotion when the next key's time has come, and removes retired keys after the retention. Every instance then reads the keys again, so a new active key reaches all of them within one interval; since the key was published days before, an instance that still signs with the previous key for a moment is harmless.
+Every instance runs the maintenance every minute under a database lock, so only one changes the keys at a time: it creates the first key (active at once), creates a next key once the rotation is due within 2 days, records the promotion when the next key's time has come, and removes retired keys 2 days later. Every instance then reads the keys again, so a new active key reaches all of them within a minute; since the key was published days before, an instance that still signs with the previous key for a moment is harmless.
 
 The keys and their schedule are shown in the admin interface under **Advanced** → **Signing keys** and by `GET /api/signing-keys`. Every change is recorded in the audit log (`signing-key.created`, `signing-key.activated`, `signing-key.retired`, `signing-key.removed`, `signing-key.revoked`) and logged (events 25001 – 25015). The health check `signing-keys` is `Degraded` if no next key was published although the rotation is due, and `Unhealthy` if the instance cannot decrypt the active key.
 
 ## Rotate now
 
-**Rotate now** in the admin interface, or `POST /api/signing-keys/rotate` (Permission `signing-keys.rotate`), creates a next key at once. It signs after the publish lead, like a scheduled one; until then nothing changes for Clients. Only one next key can wait at a time.
+**Rotate now** in the admin interface, or `POST /api/signing-keys/rotate` (Permission `signing-keys.rotate`), creates a next key at once. It signs after 2 days, like a scheduled one; until then nothing changes for Clients. Only one next key can wait at a time.
 
 ## Revoke a compromised key
 
-1. **Revoke** the key in the admin interface, or with `POST /api/signing-keys/{id}/revoke`. It leaves the JWKS at once and its private key is deleted. If it was the active key, the next key signs from now on, or a new one if there is none, without a lead time. Other instances switch within `KeyReloadInterval`.
+1. **Revoke** the key in the admin interface, or with `POST /api/signing-keys/{id}/revoke`. It leaves the JWKS at once and its private key is deleted. If it was the active key, the next key signs from now on, or a new one if there is none, without a lead time. Other instances switch within a minute.
 2. Tokens signed with the revoked key fail verification as soon as Clients and APIs refresh the JWKS, within at most one hour. Until then, Clients that cached the JWKS also reject the new tokens, unless they fetch it again when they see an unknown `kid`. Tell the operators of Clients and APIs that may still accept forged tokens in the meantime. A forged JWT Access Token is not stored at Authora, so APIs that also introspect tokens reject it at once.
 3. If forged ID Tokens may have been accepted, sign all Users out: **Users** → User → **Sign out everywhere**, or `POST /api/users/{id}/revoke-sessions` for each User.
 
@@ -38,4 +38,4 @@ Without the Data Protection keys that encrypted them, the stored signing keys ca
 ## Related
 
 - [OpenID Connect reference: signing keys](../reference/openid-connect.md#signing-keys-and-jwks)
-- [Configuration: `Authora:Oidc`](../reference/configuration.md#openid-connect)
+- [Configuration: fixed values](../reference/configuration.md#fixed-values)

@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 
 using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
+using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
@@ -20,6 +21,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -560,7 +562,8 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     public async Task Request_IsRateLimitedPerIpAddress()
     {
         await SetPoliciesAsync(enabled: true);
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:RegistrationPermitsPerMinute", "1"));
+        await using var limited = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.Configure<RateLimitOptions>(options => options.RegistrationPermitsPerMinute = 1)));
         using var browser = limited.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = AuthoraApiFactory.BaseAddress,

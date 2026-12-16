@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Options;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -42,6 +43,21 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
         Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
         Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal(SecurityHeadersMiddleware.DefaultContentSecurityPolicy, response.Headers.GetValues("Content-Security-Policy").Single());
+    }
+
+    [Fact]
+    public void FixedLimits_CannotBeConfigured()
+    {
+        using var configured = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Authora:RateLimiting:TokenPermitsPerMinute", "77");
+            builder.UseSetting("Authora:RateLimiting:DataExportPermitsPerMinute", "77");
+        });
+
+        var options = configured.Services.GetRequiredService<IOptions<RateLimitOptions>>().Value;
+
+        Assert.Equal(77, options.TokenPermitsPerMinute);
+        Assert.Equal(new RateLimitOptions().DataExportPermitsPerMinute, options.DataExportPermitsPerMinute);
     }
 
     [Fact]

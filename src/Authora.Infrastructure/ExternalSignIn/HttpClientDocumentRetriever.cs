@@ -33,7 +33,7 @@ internal sealed class HttpClientDocumentRetriever(IHttpClientFactory httpClientF
         }
 
         // One deadline for the headers and the body: HttpClient.Timeout ends with the headers of a streamed response.
-        using var deadline = BoundedResponse.CreateDeadline(options.Value.Timeout, cancel);
+        using var deadline = BoundedResponse.CreateDeadline(ExternalSignInOptions.Timeout, cancel);
         using var http = httpClientFactory.CreateClient(OidcRelyingParty.HttpClientName);
 
         try
@@ -49,7 +49,7 @@ internal sealed class HttpClientDocumentRetriever(IHttpClientFactory httpClientF
         }
         catch (OperationCanceledException exception) when (!cancel.IsCancellationRequested)
         {
-            throw new ExternalSignInException($"'{address}' did not answer within {options.Value.Timeout}.", exception);
+            throw new ExternalSignInException($"'{address}' did not answer within {ExternalSignInOptions.Timeout}.", exception);
         }
     }
 }

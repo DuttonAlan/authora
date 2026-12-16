@@ -4,7 +4,6 @@
 
 using System.Text;
 
-using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
@@ -20,7 +19,6 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 using Npgsql;
 
@@ -334,7 +332,7 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         context.AddRange(first, second);
         await context.SaveChangesAsync(Cancellation);
 
-        var sealer = new AuditChainSealer(context, Options.Create(new AuditChainOptions()), TimeProvider.System, NullLogger<AuditChainSealer>.Instance);
+        var sealer = new AuditChainSealer(context, TimeProvider.System, NullLogger<AuditChainSealer>.Instance);
         Assert.Equal(2, await sealer.SealAsync(Cancellation));
 
         return await context.AuditChainLinks.AsNoTracking().OrderByDescending(link => link.Sequence).FirstAsync(Cancellation);

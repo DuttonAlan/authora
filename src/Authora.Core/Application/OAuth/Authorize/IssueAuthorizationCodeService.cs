@@ -6,7 +6,6 @@ using Authora.Core.Abstractions;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.OAuth.Authorize;
 
@@ -20,7 +19,6 @@ namespace Authora.Core.Application.OAuth.Authorize;
 /// <param name="secretGenerator">The generator for the random code.</param>
 /// <param name="secretHasher">The hasher for the stored code.</param>
 /// <param name="timeProvider">The TimeProvider for the creation time and expiry.</param>
-/// <param name="options">The OAuth settings with the lifetime of the code.</param>
 /// <param name="logger">The Logger to record the issued code.</param>
 public sealed class IssueAuthorizationCodeService(
     IAuthorizationCodeRepository authorizationCodeRepository,
@@ -30,7 +28,6 @@ public sealed class IssueAuthorizationCodeService(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
-    IOptions<OAuthOptions> options,
     ILogger<IssueAuthorizationCodeService> logger)
 {
     /// <summary>
@@ -80,7 +77,7 @@ public sealed class IssueAuthorizationCodeService(
             authenticatedAt,
             authenticationMethods,
             timeProvider.GetUtcNow().UtcDateTime,
-            options.Value.AuthorizationCodeLifetime);
+            OAuthOptions.AuthorizationCodeLifetime);
 
         if (request.DpopJkt is { } dpopJkt)
         {

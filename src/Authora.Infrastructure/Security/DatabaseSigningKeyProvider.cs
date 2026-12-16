@@ -22,7 +22,7 @@ namespace Authora.Infrastructure.Security;
 /// <remarks>
 ///     <para>
 ///         <see cref="AutomaticSigningKeyService"/> loads the keys at startup and every
-///         <see cref="OidcOptions.KeyReloadInterval"/>, so a promotion reaches every instance within one interval. The
+///         <see cref="SigningKeySchedule.MaintenanceInterval"/>, so a promotion reaches every instance within one interval. The
 ///         key that signs is the one the schedule makes active at the time of the load (see
 ///         <see cref="SigningKeySchedule.GetActive"/>), so all instances switch at about the same time. Because a next
 ///         key is published long before it signs, an instance that still signs with the previous key for a moment is

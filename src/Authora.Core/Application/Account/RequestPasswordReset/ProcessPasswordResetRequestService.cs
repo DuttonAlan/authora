@@ -88,19 +88,19 @@ public sealed class ProcessPasswordResetRequestService(
             now - TimeSpan.FromHours(1),
             cancellationToken);
 
-        if (sentLastHour >= settings.MaxEmailsPerHour)
+        if (sentLastHour >= PasswordResetOptions.MaxEmailsPerHour)
         {
             await RecordNotSentAsync(user.Id, "Too many reset links for the address in the last hour", request, cancellationToken);
 
             return;
         }
 
-        var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, settings.LinkLifetime, cancellationToken);
+        var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, PasswordResetOptions.LinkLifetime, cancellationToken);
         var link = PasswordResetLink.Create(oauthOptions.Value.Issuer, token);
 
         try
         {
-            await emailSender.SendAsync(await emailComposer.ComposeAsync(EmailContents.PasswordReset(user, link, settings.LinkLifetime), cancellationToken), cancellationToken);
+            await emailSender.SendAsync(await emailComposer.ComposeAsync(EmailContents.PasswordReset(user, link, PasswordResetOptions.LinkLifetime), cancellationToken), cancellationToken);
         }
         catch (EmailDeliveryException)
         {
@@ -113,7 +113,7 @@ public sealed class ProcessPasswordResetRequestService(
         var sent = AuditEntry.ForUser(
             AuditEventTypes.Account.PasswordResetRequested,
             user.Id,
-            $"Link valid until {now + settings.LinkLifetime:O}");
+            $"Link valid until {now + PasswordResetOptions.LinkLifetime:O}");
 
         await RecordAsync(sent, request, cancellationToken);
 

@@ -54,7 +54,6 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="options">The sign-in settings with the idle timeout.</param>
-/// <param name="verificationOptions">The email verification settings with the limit of links per hour.</param>
 /// <param name="auditLog">The audit log to record the change and failed attempts.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class ChangeEmailService(
@@ -71,7 +70,6 @@ public sealed class ChangeEmailService(
     TimeProvider timeProvider,
     SignInLockout lockout,
     IOptions<SignInOptions> options,
-    IOptions<EmailVerificationOptions> verificationOptions,
     IAuditLog auditLog,
     ILogger<ChangeEmailService> logger)
 {
@@ -119,7 +117,7 @@ public sealed class ChangeEmailService(
 
         if (user.PasswordHash is not { } passwordHash || !(await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled)
         {
-            if (now - session.AuthenticatedAt > options.Value.RecentAuthenticationWindow)
+            if (now - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
             {
                 return ChangeEmailResult.SignInRequired;
             }
@@ -193,7 +191,7 @@ public sealed class ChangeEmailService(
                 now - TimeSpan.FromHours(1),
                 cancellationToken);
 
-            if (sentLastHour >= verificationOptions.Value.MaxEmailsPerHour)
+            if (sentLastHour >= EmailVerificationOptions.MaxEmailsPerHour)
             {
                 const string reason = "Too many verification links in the last hour";
                 logger.EmailVerificationRequestNotSent(user.Id, reason);

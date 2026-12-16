@@ -21,7 +21,6 @@ namespace Authora.Core.Application.Users;
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
 /// <param name="emailComposer">Builds the email.</param>
-/// <param name="options">The settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the invitation.</param>
 /// <param name="logger">The Logger to record the invitation.</param>
@@ -31,11 +30,15 @@ public sealed class InvitationSender(
     IEmailSender emailSender,
     EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
-    IOptions<InvitationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<InvitationSender> logger)
 {
+    /// <summary>
+    ///     How long the link of an invitation works.
+    /// </summary>
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromDays(7);
+
     /// <summary>
     ///     Whether email delivery is configured, so invitations can be sent.
     /// </summary>
@@ -56,13 +59,12 @@ public sealed class InvitationSender(
         ArgumentNullException.ThrowIfNull(user);
 
         var issuer = oauthOptions.Value.Issuer;
-        var lifetime = options.Value.LinkLifetime;
-        var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.Invitation, lifetime, cancellationToken);
+        var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.Invitation, LinkLifetime, cancellationToken);
 
         // A User who already used their account gets a link to set up another way to sign in, not to choose a password.
         var withPassword = user.IsInvitationPending && (await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled;
 
-        return await emailComposer.ComposeAsync(EmailContents.Invitation(user, InvitationLink.Create(issuer, token), lifetime, withPassword), cancellationToken);
+        return await emailComposer.ComposeAsync(EmailContents.Invitation(user, InvitationLink.Create(issuer, token), LinkLifetime, withPassword), cancellationToken);
     }
 
     /// <summary>

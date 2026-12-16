@@ -111,7 +111,7 @@ See [Check the integrity of the audit log](../how-to/verify-the-audit-log.md).
 
 ## Export
 
-`GET /api/audit-events/export?from=…&to=…&type=…` writes the events of a range as NDJSON (`application/x-ndjson`): one JSON object per line, in the order of the chain. It needs the Permission `audit.export`. `from` must be before `to`, and the range may be at most 31 days long. `type` filters by Area as on the search page. The endpoint is limited to `Authora:RateLimiting:AuditExportPermitsPerMinute` requests per minute and client IP address.
+`GET /api/audit-events/export?from=…&to=…&type=…` writes the events of a range as NDJSON (`application/x-ndjson`): one JSON object per line, in the order of the chain. It needs the Permission `audit.export`. `from` must be before `to`, and the range may be at most 31 days long. `type` filters by Area as on the search page. The endpoint is limited to 10 requests per minute and client IP address.
 
 Each event line has the fields `id`, `occurredAt`, `type`, `outcome`, `actorUserId`, `actorClientId`, `ipAddress`, `targetType`, `targetId` and `details`, which are the fields of the table above, and the chain fields `sequence`, `previousHash` and `hash`. The hash covers exactly the fields of the line, so each line can be checked on its own, see [below](#how-the-hash-is-computed). The export does not contain the Email of the actor or the name of the actor's Client, so it can be stored without the personal data of the search page.
 

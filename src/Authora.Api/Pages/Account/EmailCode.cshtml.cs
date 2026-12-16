@@ -14,7 +14,6 @@ using Authora.Core.Application.Email;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -23,12 +22,10 @@ namespace Authora.Api.Pages.Account;
 /// </summary>
 /// <param name="completeEmailCodeService">The Service to check the code.</param>
 /// <param name="continuation">Continues the sign-in in the browser.</param>
-/// <param name="options">The sign-in settings with the lifetime of the code.</param>
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 public sealed class EmailCodeModel(
     CompleteEmailCodeService completeEmailCodeService,
-    SignInContinuation continuation,
-    IOptions<SignInOptions> options) : PageModel
+    SignInContinuation continuation) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -72,7 +69,7 @@ public sealed class EmailCodeModel(
     /// <summary>
     ///     How long the code works.
     /// </summary>
-    public string Lifetime => EmailFormat.Duration(options.Value.EmailCodeLifetime, CultureInfo.CurrentUICulture.Name);
+    public string Lifetime => EmailFormat.Duration(SignInOptions.EmailCodeLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     The sign-in page with the same return URL.

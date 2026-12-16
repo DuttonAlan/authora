@@ -5,7 +5,7 @@
 namespace Authora.Api.Telemetry;
 
 /// <summary>
-///     Switches for the export of metrics, traces and logs through OpenTelemetry (OTLP), bound from the section
+///     Settings of the export of metrics and traces through OpenTelemetry (OTLP), bound from the section
 ///     <see cref="SectionName"/>.
 /// </summary>
 /// <remarks>
@@ -31,33 +31,4 @@ public sealed class TelemetryOptions
     ///     anywhere.
     /// </summary>
     public bool Enabled { get; set; }
-
-    /// <summary>
-    ///     Exports metrics, when <see cref="Enabled"/>. Defaults to <see langword="true"/>.
-    /// </summary>
-    public bool Metrics { get; set; } = true;
-
-    /// <summary>
-    ///     Exports traces, when <see cref="Enabled"/>. Defaults to <see langword="true"/>.
-    /// </summary>
-    public bool Traces { get; set; } = true;
-
-    /// <summary>
-    ///     Exports logs through OTLP too, with the trace and span Ids, when <see cref="Enabled"/>. The console logging
-    ///     stays as it is. Defaults to <see langword="false"/>.
-    /// </summary>
-    public bool Logs { get; set; }
-
-    /// <summary>
-    ///     The share of traces that start in Authora and are recorded, from 0 to 1. A span with a trusted parent (see
-    ///     <see cref="TrustIncomingTraceContext"/>) follows the decision of its parent. Defaults to 1, every trace.
-    /// </summary>
-    public double TraceSampleRatio { get; set; } = 1.0;
-
-    /// <summary>
-    ///     Continues the trace of an incoming <c>traceparent</c> header, e.g. of a gateway that is part of the same
-    ///     deployment. Defaults to <see langword="false"/>: every request starts a new trace, so outside callers cannot
-    ///     choose trace Ids or force sampling.
-    /// </summary>
-    public bool TrustIncomingTraceContext { get; set; }
 }

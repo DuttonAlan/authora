@@ -135,8 +135,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<BackchannelLogoutDeliverer>();
         serviceCollection.AddHostedService<BackchannelLogoutDeliveryService>();
         serviceCollection.AddHttpClient(BackchannelLogoutDeliverer.HttpClientName)
-            .ConfigureHttpClient((serviceProvider, http) =>
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<BackchannelLogoutOptions>>().Value.Timeout)
+            .ConfigureHttpClient(http => http.Timeout = BackchannelLogoutOptions.Timeout)
 
             // A redirect is a failed delivery: the Logout Token must only reach the registered URI. The URI is set by
             // whoever manages Clients, so it may not reach into Authora's network unless allowed.
@@ -149,8 +148,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IExternalIdentityRepository, ExternalIdentityRepository>();
         serviceCollection.AddSingleton<IOidcRelyingParty, OidcRelyingParty>();
         serviceCollection.AddHttpClient(OidcRelyingParty.HttpClientName)
-            .ConfigureHttpClient((serviceProvider, http) =>
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.Timeout)
+            .ConfigureHttpClient(http => http.Timeout = ExternalSignInOptions.Timeout)
 
             // No redirects: every URL is checked for HTTPS before it is requested. The default proxy settings apply. The
             // Issuer is set by whoever manages providers, so it may not reach into Authora's network unless allowed.
@@ -158,20 +156,19 @@ public static class ServiceCollectionExtensions
                 serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.AllowPrivateNetworks));
 
         // The range API with known breached passwords. Like the other outgoing requests: no redirects, and no addresses
-        // inside Authora's network unless allowed. Without the loggers of the factory, which would log the URL with the
+        // inside Authora's network. Without the loggers of the factory, which would log the URL with the
         // first characters of the hash next to the User whose password it is.
         serviceCollection.AddTransient<IBreachedPasswordChecker, PwnedPasswordsChecker>();
         serviceCollection.AddTransient<PwnedPasswordsChecker>();
         serviceCollection.AddHostedService<BreachCheckProbeService>();
         serviceCollection.AddHttpClient(PwnedPasswordsChecker.HttpClientName)
             .RemoveAllLoggers()
-            .ConfigureHttpClient((serviceProvider, http) =>
+            .ConfigureHttpClient(http =>
             {
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.Timeout;
+                http.Timeout = BreachCheckOptions.Timeout;
                 http.MaxResponseContentBufferSize = PwnedPasswordsChecker.MaxResponseLength;
             })
-            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
-                serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.AllowPrivateNetworks));
+            .ConfigurePrimaryHttpMessageHandler(() => PrivateNetworkGuard.CreateHandler(allowPrivateNetworks: false));
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<CleanupOptions>, CleanupOptionsValidator>());
         serviceCollection.AddTransient<ExpiredDataCleaner>();

@@ -21,6 +21,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Remove `emailCodeAfterPassword` from scripts that call `PUT /api/sign-in-policy`; it is ignored.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
 - **Remove `Authora:Oidc:AdditionalKeyPaths`; it no longer has an effect.** The keys in these files are no longer published, so tokens signed with them are rejected. From version 0.6 or earlier, upgrade to 0.7.0 first, and go on once the tokens of the old key file have expired. A leftover `Authora:Oidc:SigningKeyPath` is now ignored instead of stopping the start.
+- **Remove the settings listed under *Removed* below; they no longer have an effect.** Authora always uses the previous default. Check these before you upgrade:
+  - `Authora:Passwords:BreachCheck:Endpoint`: a mirror is no longer used. With `Enabled`, Authora sends the first 5 characters of password hashes to `api.pwnedpasswords.com`. Turn the check off if it must not.
+  - `Authora:Dpop:RequireNonce`: proofs without a server nonce are accepted.
+  - `Authora:Telemetry:Logs`: logs are no longer sent with OTLP. Collect them from the console of the container.
+  - `Authora:Telemetry:Metrics` and `Traces`: with `Enabled`, both are sent. Drop what you do not need in the Collector.
 
 ### Added
 
@@ -47,6 +52,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Publishing signing keys from files, with the setting `Authora:Oidc:AdditionalKeyPaths` and the log event 25016. Authora generates and rotates all its keys itself. `GET /api/signing-keys` no longer returns `source` and the state `Published`.
 - The choice of greys and corners on the page **Appearance**. The API no longer returns `neutralTone` and `cornerStyle` at `GET /api/branding`, and ignores them at `PUT /api/branding`.
 - The code by email *after* the password. It looked like two-step verification, but whoever reads the mailbox can also reset the password. Signing in with a code *instead of* a password stays. The API no longer has `emailCodeAfterPassword` in the sign-in policy.
+- 49 settings that hardly anyone changes. Their previous defaults are now fixed, see [Fixed values](docs/reference/configuration.md#fixed-values):
+  - `Authora:OAuth`: `AuthorizationCodeLifetime`, `PushedAuthorizationRequestLifetime`, `CorsOriginsCacheDuration`
+  - `Authora:Oidc`: `IdTokenLifetime`, `KeyReloadInterval` and everything under `AutomaticKeys`
+  - `Authora:Dpop`: `ProofLifetime`, `RequireNonce`
+  - `Authora:BackchannelLogout`: `Timeout`, `MaxAttempts`, `MaxAge`, `PollInterval`, `BatchSize`
+  - `Authora:ExternalSignIn:Timeout` and `Authora:Email:Timeout`
+  - `Authora:SignIn`: `PendingSignInLifetime`, `RecentAuthenticationWindow`, `EmailCodeLifetime`, `MaxEmailCodesPerHour`
+  - `Authora:RateLimiting`: `PasswordResetPermitsPerMinute`, `EmailVerificationPermitsPerMinute`, `RegistrationPermitsPerMinute`, `AuditExportPermitsPerMinute`, `DataExportPermitsPerMinute`
+  - `Authora:PasswordReset`, `Authora:Registration` and `Authora:EmailVerification`: `LinkLifetime`, `MaxEmailsPerHour`; `Authora:Invitations:LinkLifetime`
+  - `Authora:Passwords:BreachCheck`: everything except `Enabled`
+  - `Authora:Cleanup`: `Interval`, `BatchSize`; `Authora:Audit`: `SealInterval`, `BatchSize`
+  - `Authora:Telemetry`: everything except `Enabled`
+  - `Authora:Bootstrap:Administrator`: `FirstName`, `LastName`
+- DPoP server nonces, with the header `DPoP-Nonce`, the error `use_dpop_nonce` and the log event 22004. They were off by default. DPoP itself stays.
+- The export of logs with OTLP. The console logs stay.
 
 ## [0.7.0] - 2026-12-15
 

@@ -26,9 +26,9 @@ All cookies use the `__Host-` prefix: they are `Secure`, have the path `/` and n
 | Cookie | Attributes | Content |
 |---|---|---|
 | `__Host-authora_session` | `HttpOnly`, `SameSite=Lax`, no expiry | The Session token. The server enforces the idle timeout and the lifetime. |
-| `__Host-authora_pending_sign_in` | `HttpOnly`, `SameSite=Strict`, 5 minutes (`Authora:SignIn:PendingSignInLifetime`) | The token of a pending sign-in between the password and the second factor, or of a step-up. Not a Session: the browser is not signed in with it. |
+| `__Host-authora_pending_sign_in` | `HttpOnly`, `SameSite=Strict`, 5 minutes | The token of a pending sign-in between the password and the second factor, or of a step-up. Not a Session: the browser is not signed in with it. |
 | `__Host-authora_device` | `HttpOnly`, `SameSite=Lax`, 180 days after the last sign-in | A random token that marks the browser as one the User signed in with before, so others cannot lock the User out of it. Stored only as a hash. Not a Session. |
-| `__Host-authora_email_code` | `HttpOnly`, `SameSite=Strict`, `Authora:SignIn:EmailCodeLifetime` (10 minutes) | Binds a code sent by email to the browser that asked for it. Stored only as a hash. Not a Session. |
+| `__Host-authora_email_code` | `HttpOnly`, `SameSite=Strict`, 10 minutes | Binds a code sent by email to the browser that asked for it. Stored only as a hash. Not a Session. |
 | `__Host-authora_external_sign_in` | `HttpOnly`, `SameSite=Lax`, 10 minutes | `state`, `nonce`, PKCE verifier, provider and return URL of a running sign-in or link through an external identity provider, encrypted. Deleted when the response of the provider arrives. |
 | `__Host-authora_external_link` | `HttpOnly`, `SameSite=Lax`, 15 minutes | An account at an external identity provider with the verified Email of a User, waiting until the browser signs in to that User to link it: provider, `sub`, Email, User and return URL, encrypted. Deleted once the link is completed or refused. |
 | `__Host-authora_antiforgery` | `HttpOnly`, `SameSite=Strict` | Antiforgery token of the sign-in, sign-out and consent forms. |
@@ -42,8 +42,8 @@ Because the cookies are `Secure` and the antiforgery system refuses to issue its
 | Endpoint | Allowed origins | Methods | Headers | Exposed response headers |
 |---|---|---|---|---|
 | `/.well-known/openid-configuration`, `/.well-known/jwks.json` | Any | `GET` | – | – |
-| `/oauth/token`, `/oauth/par`, `/oauth/revoke` | Origins of the Redirect URIs of enabled Clients | `POST` | `Content-Type`, `DPoP` | `DPoP-Nonce` |
-| `/oauth/userinfo` | Origins of the Redirect URIs of enabled Clients | `GET`, `POST` | `Authorization`, `DPoP` | `DPoP-Nonce`, `WWW-Authenticate` |
+| `/oauth/token`, `/oauth/par`, `/oauth/revoke` | Origins of the Redirect URIs of enabled Clients | `POST` | `Content-Type`, `DPoP` | – |
+| `/oauth/userinfo` | Origins of the Redirect URIs of enabled Clients | `GET`, `POST` | `Authorization`, `DPoP` | `WWW-Authenticate` |
 | everything else, including `/oauth/introspect`, `/oauth/authorize`, `/account/*`, `/api/*` | none | | | |
 
-No endpoint allows credentials (cookies) in cross-origin requests. The `DPoP` request header and the `DPoP-Nonce` response header let browser applications use DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), see [Bind tokens with DPoP](../how-to/bind-tokens-with-dpop.md).
+No endpoint allows credentials (cookies) in cross-origin requests. The `DPoP` request header lets browser applications use DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), see [Bind tokens with DPoP](../how-to/bind-tokens-with-dpop.md).

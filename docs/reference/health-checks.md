@@ -22,7 +22,7 @@
 |---|---|---|
 | `database` | The database cannot be reached. | – |
 | `migrations` | Migrations are pending: the database is older than this version. | The database has migrations this version does not know: it is newer, e.g. after a rollback. |
-| `signing-keys` | No active key is loaded, or this instance cannot decrypt it (the Data Protection keys are missing or differ), so it cannot sign tokens. | No next key is published although the rotation of the active key is due within `PublishLead` (more than two reload intervals after it should have been), the last maintenance failed, or the keys could not be read from the database. See [Rotate signing keys](../how-to/rotate-signing-keys.md). |
+| `signing-keys` | No active key is loaded, or this instance cannot decrypt it (the Data Protection keys are missing or differ), so it cannot sign tokens. | No next key is published although the rotation of the active key is due within 2 days (more than 2 minutes after it should have been), the last maintenance failed, or the keys could not be read from the database. See [Rotate signing keys](../how-to/rotate-signing-keys.md). |
 | `shutdown` | The instance is shutting down. | – |
 
 ## Shutdown

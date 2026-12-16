@@ -36,8 +36,6 @@ namespace Authora.Api.IntegrationTests;
 /// <param name="instances">Two instances of the Api.</param>
 public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClassFixture<AuthoraInstances>
 {
-    private static readonly AutomaticKeysOptions Schedule = new();
-
     private readonly HttpClient _client = instances.First.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -67,18 +65,18 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
     {
         var start = await ResetAsync();
         var first = Assert.Single(await GetKeysAsync());
-        var rotationDue = start + Schedule.RotationInterval;
+        var rotationDue = start + SigningKeySchedule.RotationInterval;
 
-        await RunAsync(rotationDue - Schedule.PublishLead - TimeSpan.FromMinutes(1));
+        await RunAsync(rotationDue - SigningKeySchedule.PublishLead - TimeSpan.FromMinutes(1));
         Assert.Single(await GetKeysAsync());
 
         // Within the lead: the next key is published for the whole lead, while the first one still signs.
-        var publishedAt = rotationDue - Schedule.PublishLead + TimeSpan.FromMinutes(1);
+        var publishedAt = rotationDue - SigningKeySchedule.PublishLead + TimeSpan.FromMinutes(1);
         await RunAsync(publishedAt);
 
         var next = Assert.Single(await GetKeysAsync(), key => key.Id != first.Id);
 
-        Assert.Equal(publishedAt + Schedule.PublishLead, next.ActivatesAt);
+        Assert.Equal(publishedAt + SigningKeySchedule.PublishLead, next.ActivatesAt);
         Assert.All(instances.All, instance =>
         {
             var provider = GetProvider(instance);
@@ -114,10 +112,10 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         Assert.Single(events, auditEvent => auditEvent.Type == AuditEventTypes.SigningKeys.Retired && auditEvent.TargetId == first.KeyId);
 
         // Still published until the retention has passed.
-        await RunAsync(next.ActivatesAt + Schedule.RetainFor - TimeSpan.FromMinutes(1));
+        await RunAsync(next.ActivatesAt + SigningKeySchedule.RetainFor - TimeSpan.FromMinutes(1));
         Assert.True(Verify(idToken, instances.Second));
 
-        await RunAsync(next.ActivatesAt + Schedule.RetainFor);
+        await RunAsync(next.ActivatesAt + SigningKeySchedule.RetainFor);
 
         var removed = await GetKeyAsync(first.Id);
 
@@ -163,7 +161,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         var activatesAt = created.GetProperty("activatesAt").GetDateTime();
 
         Assert.Equal("Next", created.GetProperty("state").GetString());
-        Assert.InRange(activatesAt, before + Schedule.PublishLead - TimeSpan.FromSeconds(5), DateTime.UtcNow + Schedule.PublishLead);
+        Assert.InRange(activatesAt, before + SigningKeySchedule.PublishLead - TimeSpan.FromSeconds(5), DateTime.UtcNow + SigningKeySchedule.PublishLead);
 
         // Published on this instance at once, without signing.
         var provider = GetProvider(instances.First);
@@ -199,7 +197,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         var active = Assert.Single(await GetKeysAsync());
 
         // The scheduled next key, published long before it was due to sign.
-        await RunAsync(start + Schedule.RotationInterval - Schedule.PublishLead + TimeSpan.FromMinutes(1));
+        await RunAsync(start + SigningKeySchedule.RotationInterval - SigningKeySchedule.PublishLead + TimeSpan.FromMinutes(1));
         await ReloadAsync(DateTime.UtcNow);
 
         var next = Assert.Single(await GetKeysAsync(), key => key.Id != active.Id);
@@ -326,7 +324,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
             var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
             // Due within the lead for longer than the two runs of grace (the tests run every hour).
-            var activatesAt = DateTime.UtcNow - Schedule.RotationInterval + Schedule.PublishLead - TimeSpan.FromHours(3);
+            var activatesAt = DateTime.UtcNow - SigningKeySchedule.RotationInterval + SigningKeySchedule.PublishLead - TimeSpan.FromHours(3);
 
             await context.Database.ExecuteSqlAsync(
                 $"UPDATE auth.signing_keys SET \"CreatedAt\" = {activatesAt}, \"ActivatesAt\" = {activatesAt}",

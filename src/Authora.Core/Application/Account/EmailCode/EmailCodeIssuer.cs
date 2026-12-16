@@ -14,7 +14,6 @@ using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.ValueObjects;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account.EmailCode;
 
@@ -32,7 +31,6 @@ namespace Authora.Core.Application.Account.EmailCode;
 /// <param name="secretGenerator">Generates the token for the browser.</param>
 /// <param name="secretHasher">Hashes the token and the code.</param>
 /// <param name="timeProvider">The current time.</param>
-/// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record the request.</param>
 /// <param name="logger">The Logger to record the request.</param>
 public sealed class EmailCodeIssuer(
@@ -43,7 +41,6 @@ public sealed class EmailCodeIssuer(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<EmailCodeIssuer> logger)
 {
@@ -82,14 +79,14 @@ public sealed class EmailCodeIssuer(
         // Also counted for unknown Emails, so both take the same queries.
         var sent = await codeRepository.CountSentSince(userId, isKnownBrowser, now - TimeSpan.FromHours(1), cancellationToken);
 
-        if (sent >= options.Value.MaxEmailCodesPerHour)
+        if (sent >= SignInOptions.MaxEmailCodesPerHour)
         {
             refusal ??= "Too many codes in the last hour";
         }
 
         var token = secretGenerator.Generate();
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString($"D{EmailSignInCode.Digits}", CultureInfo.InvariantCulture);
-        var lifetime = options.Value.EmailCodeLifetime;
+        var lifetime = SignInOptions.EmailCodeLifetime;
 
         await codeRepository.CreateCode(
             EmailSignInCode.Create(

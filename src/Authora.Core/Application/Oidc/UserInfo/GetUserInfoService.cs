@@ -31,7 +31,7 @@ public sealed class GetUserInfoService(ResourceAccessValidator resourceAccessVal
     /// <returns>The claims by name.</returns>
     /// <exception cref="OAuthException">
     ///     Thrown with <see cref="OAuthErrors.InvalidToken"/> when the token is not active or has no User, with
-    ///     <see cref="OAuthErrors.InvalidDpopProof"/> or <see cref="OAuthErrors.UseDpopNonce"/> when its DPoP proof is
+    ///     <see cref="OAuthErrors.InvalidDpopProof"/> when its DPoP proof is
     ///     invalid, or with <see cref="OAuthErrors.InsufficientScope"/> when it lacks <see cref="OidcScopes.OpenId"/>.
     /// </exception>
     public async Task<IReadOnlyDictionary<string, object>> ExecuteAsync(

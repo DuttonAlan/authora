@@ -34,7 +34,6 @@ namespace Authora.Core.Application.Users.RecoverAdministrator;
 /// <param name="sessionRevoker">Ends the Sessions and revokes their Grants.</param>
 /// <param name="emailTokenIssuer">The issuer of the one-time token in the link.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation and the expiry of the link.</param>
-/// <param name="passwordResetOptions">The settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The settings with the Issuer, the base of the link.</param>
 /// <param name="auditLog">The audit log to record the recovery.</param>
 /// <param name="logger">The Logger to record the recovery.</param>
@@ -48,7 +47,6 @@ public sealed class RecoverAdministratorService(
     EmailTokenIssuer emailTokenIssuer,
     ISignInPolicyRepository policyRepository,
     TimeProvider timeProvider,
-    IOptions<PasswordResetOptions> passwordResetOptions,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<RecoverAdministratorService> logger)
@@ -114,7 +112,7 @@ public sealed class RecoverAdministratorService(
         await userRepository.SaveChangesAsync(cancellationToken);
 
         // After the new security stamp, which the token is bound to.
-        var lifetime = passwordResetOptions.Value.LinkLifetime;
+        var lifetime = PasswordResetOptions.LinkLifetime;
         var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, lifetime, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

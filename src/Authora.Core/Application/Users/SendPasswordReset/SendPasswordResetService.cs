@@ -30,7 +30,6 @@ namespace Authora.Core.Application.Users.SendPasswordReset;
 /// <param name="emailSender">Sends the email.</param>
 /// <param name="emailComposer">Builds the email.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
-/// <param name="options">The password reset settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the email.</param>
 /// <param name="logger">The Logger to record the email.</param>
@@ -42,7 +41,6 @@ public sealed class SendPasswordResetService(
     EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
     PrivilegeGuard privilegeGuard,
-    IOptions<PasswordResetOptions> options,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<SendPasswordResetService> logger)
@@ -69,7 +67,7 @@ public sealed class SendPasswordResetService(
             throw new ConflictException("Sign-in with a password is turned off. Send a setup link if the User cannot sign in.");
         }
 
-        var lifetime = options.Value.LinkLifetime;
+        var lifetime = PasswordResetOptions.LinkLifetime;
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.PasswordResetSent, id);
         Domain.Entities.User user;
         string token;

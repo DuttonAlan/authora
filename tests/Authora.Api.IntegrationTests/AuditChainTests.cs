@@ -9,7 +9,6 @@ using System.Net.Http.Json;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Verify;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain.Entities;
@@ -21,7 +20,6 @@ using Authora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -175,8 +173,8 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
         {
             var sealer = ActivatorUtilities.CreateInstance<AuditChainSealer>(
                 scope.ServiceProvider,
-                Options.Create(new AuditChainOptions { BatchSize = 2 }),
                 new FixedTimeProvider(new DateTimeOffset(now.AddMinutes(25))));
+            sealer.BatchSize = 2;
 
             Assert.Equal(backlog.Count, await sealer.SealAsync(TestContext.Current.CancellationToken));
         }

@@ -9,7 +9,6 @@ using SignInResult = Authora.Core.Application.Account.SignIn.SignInResult;
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -17,8 +16,7 @@ namespace Authora.Api.Pages.Account;
 ///     Continues in the browser after a step of a sign-in, the same way on every page that signs Users in.
 /// </summary>
 /// <param name="signOutService">Ends the previous Session of the browser.</param>
-/// <param name="options">The sign-in settings with the lifetimes of the cookies.</param>
-public sealed class SignInContinuation(SignOutService signOutService, IOptions<SignInOptions> options)
+public sealed class SignInContinuation(SignOutService signOutService)
 {
     /// <summary>
     ///     Sets the cookies and goes to the next step, or to the return URL once the User is signed in.
@@ -38,7 +36,7 @@ public sealed class SignInContinuation(SignOutService signOutService, IOptions<S
         // No Session yet: the browser keeps its current Session, if any, until the last step is complete.
         if (result.EmailCodeToken is { } emailCodeToken)
         {
-            EmailCodeCookie.Append(page.Response, emailCodeToken, options.Value.EmailCodeLifetime);
+            EmailCodeCookie.Append(page.Response, emailCodeToken, SignInOptions.EmailCodeLifetime);
 
             return page.LocalRedirect(EmailCodeModel.PagePath + query);
         }
@@ -46,7 +44,7 @@ public sealed class SignInContinuation(SignOutService signOutService, IOptions<S
         if (result.IsPending)
         {
             EmailCodeCookie.Delete(page.Response);
-            PendingSignInCookie.Append(page.Response, result.ChallengeToken!, options.Value.PendingSignInLifetime);
+            PendingSignInCookie.Append(page.Response, result.ChallengeToken!, SignInOptions.PendingSignInLifetime);
 
             return page.LocalRedirect(SecondFactorModel.PagePath + query);
         }

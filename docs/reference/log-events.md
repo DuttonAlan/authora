@@ -1,6 +1,6 @@
 # Log events
 
-Authora writes structured logs through the standard .NET logging. Every message has a stable **Event Id**, so you can alert on it. Codes, tokens, Secrets, passwords, key material and nonces are never logged; objects appear only by Id.
+Authora writes structured logs through the standard .NET logging. Every message has a stable **Event Id**, so you can alert on it. Codes, tokens, Secrets, passwords and key material are never logged; objects appear only by Id.
 
 ## Ranges
 
@@ -27,7 +27,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 19001 – 19007 | External identity providers: changes through the admin API, see below |
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
-| 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
+| 22001 – 22003, 22005 – 22006 | DPoP: rejected and replayed proofs, key mismatches, rejected bound tokens, see below |
 | 23001 – 23003 | Branding: changed appearance and logo, see below |
 | 25001 – 25006, 25011 – 25015 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
@@ -83,7 +83,7 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 |---|---|---|---|
 | 5012 | Information | A password reset link was sent to User … | Requested at `/account/forgot-password`; logged by the background handling once the mail server accepted the email. |
 | 5013 | Warning | A password reset was requested for an unknown Email | Nothing was sent. Many in a row suggest probing for accounts. |
-| 5014 | Warning | No password reset link was sent to User …: … | The User cannot sign in, the address got `Authora:PasswordReset:MaxEmailsPerHour` links in the last hour, or the email could not be sent (14004 has the reason). |
+| 5014 | Warning | No password reset link was sent to User …: … | The User cannot sign in, the address got 3 links in the last hour, or the email could not be sent (14004 has the reason). |
 | 5015 | Information | User … set a new password with a reset link | All Sessions and tokens of the User were revoked, a lockout ended. |
 | 5016 | Warning | A password reset link was not accepted: … | 14013 or 14014 has the reason. |
 | 1009 | Information | A password reset link was sent to User … at the request of an administrator | `POST /api/users/{id}/password-reset`. |
@@ -97,7 +97,7 @@ Registrations and their emails are only logged, never audited: anyone can send t
 | 29001 | Information | The registration policy was changed: … | Through the admin API; also recorded as `registration-policy.updated`. |
 | 29002 | Information | Sent a link to confirm registration request …, valid until … | Logged by the background handling once the mail server accepted the email. |
 | 29003 | Information | A registration was requested for the Email of User … | The address has an account, so it got the notice "You already have an account" instead of a link. Many in a row for one User suggest someone probing for accounts. |
-| 29004 | Warning | A registration email was not sent: … | The address got `Authora:Registration:MaxEmailsPerHour` emails in the last hour, or the email could not be sent (14004 has the reason). |
+| 29004 | Warning | A registration email was not sent: … | The address got 3 emails in the last hour, or the email could not be sent (14004 has the reason). |
 | 29005 | Information | User … registered themselves | The link was used and the account created; also recorded as `user.registered`. |
 | 29006 | Warning | A registration link was rejected: … | Unknown, expired or used link, or an account with the address was created meanwhile. |
 | 29009 | Information | A registration request was not stored, because registration was turned off meanwhile | It waited in the queue while registration was turned off, or email delivery stopped. |
@@ -113,7 +113,7 @@ Registrations and their emails are only logged, never audited: anyone can send t
 | 5017 | Information | User … confirmed their Email with a verification link | `email_verified` is `true` from now on. |
 | 5018 | Warning | An email verification link was not accepted: … | 14013 or 14014 has the reason. |
 | 5025 | Information | User … asked for a new email verification link, which was sent | At `/account/email-verification`; logged once the mail server accepted the email. |
-| 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), also for the link after an Email change at `/account/email`, or the email could not be sent (14004 has the reason). |
+| 5026 | Warning | No email verification link was sent to User … at their request: … | 3 links in the last hour already, also for the link after an Email change at `/account/email`, or the email could not be sent (14004 has the reason). |
 | 5027 | Information | User …, who had no password, set one in Session … | E.g. after signing up through an identity provider; all other Sessions ended. |
 | 5028 | Information | User … changed their name | At `/account`. |
 | 5029 | Information | User … changed their Email in Session … | At `/account/email`. A new address is not verified until the User opens the link sent to it. |
@@ -192,7 +192,7 @@ See [Back-channel logout](openid-connect.md#back-channel-logout).
 | 18001 | Information | Revoked … Sessions of User … and … Grants approved in them; queued … back-channel logout notifications | A sign-out, a password change or reset, removing a second factor, or an administrator ended Sessions. Written once per change, also without Clients to notify. |
 | 18011 | Information | Sent the Logout Token of notification … for User … to Client … | The Client answered with `2xx`. |
 | 18012 | Warning | Sending the Logout Token of notification … to Client … failed in attempt …: … Retried at … | Status code, network error or timeout; retried with a growing delay. |
-| 18013 | Warning | Gave up sending the Logout Token of notification … for User … to Client … after … attempts | After `Authora:BackchannelLogout:MaxAttempts`; or without sending, once older than `MaxAge` or for an HTTP URI while `AllowHttp` is off. Also recorded as `client.backchannel-logout-failed`. The Client may still consider the User signed in. |
+| 18013 | Warning | Gave up sending the Logout Token of notification … for User … to Client … after … attempts | After 10 attempts; or without sending, once older than a day or for an HTTP URI while `AllowHttp` is off. Also recorded as `client.backchannel-logout-failed`. The Client may still consider the User signed in. |
 | 18014 | Information | Dropped notification …, because Client … no longer has a Back-Channel Logout URI | The URI was removed after the Session ended. |
 | 18015 | Error | Sending back-channel logout notifications failed | E.g. the database was unavailable; retried with the next run. |
 
@@ -243,14 +243,13 @@ See [API Roles](admin-api.md#api-roles). Each event names the API Role, its API 
 
 ## DPoP
 
-See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, which is public; proofs and nonces are never logged.
+See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, which is public; proofs are never logged.
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
-| 22001 | Information | A DPoP proof for Client … at … was rejected: … | The reason, e.g. a wrong `htu`, an `iat` outside `Authora:Dpop:ProofLifetime` or an invalid signature. Answered with `invalid_dpop_proof`. |
+| 22001 | Information | A DPoP proof for Client … at … was rejected: … | The reason, e.g. a wrong `htu`, an `iat` more than 60 seconds off or an invalid signature. Answered with `invalid_dpop_proof`. |
 | 22002 | Warning | A DPoP proof of key … for Client … at … was used again and rejected | A replay, also from another instance; also the audit event `oauth.dpop-proof-replayed`. |
 | 22003 | Warning | The DPoP proof of Client … was signed by key …, but the … is bound to key … | An Authorization Code, Refresh Token or Access Token was used without a proof of its key, possibly after it was stolen. |
-| 22004 | Information | The DPoP proof for Client … at … had no valid nonce | Only with `Authora:Dpop:RequireNonce`; the Client gets a new nonce and retries. |
 | 22005 | Information | Access Token … of Client … was rejected: … | A bound token sent as `Bearer`, or a Bearer token sent with the `DPoP` scheme, at UserInfo or the admin API. |
 | 22006 | Information | Token request of Client … was rejected, because the Client requires DPoP and sent no proof | The Client has `requiresDpop`. |
 | 8008 | Information | Deleted … records of used DPoP proofs that expired before … | Written by the cleanup, without the retention. |
@@ -282,7 +281,7 @@ See [Rotate signing keys](../how-to/rotate-signing-keys.md). The changes (25001 
 | 25001 | Information | Generated signing key …, which signs from … (…) | A next key, the first key, or a key that replaces a revoked or unreadable one. The reason is `Scheduled`, `Manual`, `Revoked` or `Recovery`. |
 | 25002 | Information | Signing key … signs from now on (…) | A promotion was recorded, or a key replaced a revoked or unreadable one. |
 | 25003 | Information | Signing key … was retired; it stays published until … | |
-| 25004 | Information | Signing key … was removed from the JWKS and its private key deleted | After `RetainFor`. |
+| 25004 | Information | Signing key … was removed from the JWKS and its private key deleted | 2 days after it retired. |
 | 25005 | Warning | Signing key … was revoked and removed from the JWKS | `POST /api/signing-keys/{id}/revoke`. |
 | 25006 | Error | The active signing key … cannot be decrypted …, so a new key signs from now on | The Data Protection keys were lost, or the instances use different ones. Clients must fetch the JWKS again. |
 | 25011 | Information | Tokens are signed with key … | Logged when an instance starts using a key, or the number of published keys changes. |
@@ -323,8 +322,8 @@ See [Metrics and traces](telemetry.md).
 | 18015 | Error | Sending back-channel logout notifications failed | Retried with the next run. |
 | 20006 | Warning | A sign-in through identity provider … failed: … | Many in a row with an invalid ID Token or wrong `state` suggest an attack; with "cannot be decrypted", the Data Protection key ring is missing. |
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched | Users cannot sign in through the provider. |
-| 9006 | Warning | A new password could not be checked against known data breaches … | The password was accepted without the check, see [Breached passwords](configuration.md#breached-passwords). Check that the host of `Authora:Passwords:BreachCheck:Endpoint` is reachable from Authora. |
-| 9007 | Error | The check of new passwords against known data breaches does not work: the request to … at startup failed: … | Logged once at startup. `Authora:Passwords:BreachCheck:Endpoint` is wrong or unreachable, or at a private address without `AllowPrivateNetworks`; passwords are accepted without the check until it answers. |
+| 9006 | Warning | A new password could not be checked against known data breaches … | The password was accepted without the check, see [Breached passwords](configuration.md#breached-passwords). Check that `api.pwnedpasswords.com` is reachable from Authora. |
+| 9007 | Error | The check of new passwords against known data breaches does not work: the request to … at startup failed: … | Logged once at startup. `api.pwnedpasswords.com` cannot be reached from Authora; passwords are accepted without the check until it answers. |
 | 25006, 25012 | Error | … signing key … cannot be decrypted … | The Data Protection key ring is missing or differs between instances. |
 | 25005 | Warning | Signing key … was revoked | Expected only after a key was compromised. |
 | 25013, 25014 | Error | The signing keys could not be loaded / The maintenance of the signing keys failed | Retried with the next run; a rotation may be stuck. |

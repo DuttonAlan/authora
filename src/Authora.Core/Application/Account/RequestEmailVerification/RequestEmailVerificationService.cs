@@ -104,7 +104,7 @@ public sealed class RequestEmailVerificationService(
             now - TimeSpan.FromHours(1),
             cancellationToken);
 
-        if (sentLastHour >= settings.MaxEmailsPerHour)
+        if (sentLastHour >= EmailVerificationOptions.MaxEmailsPerHour)
         {
             await RecordNotSentAsync(user.Id, "Too many verification links in the last hour", cancellationToken);
 
@@ -128,7 +128,7 @@ public sealed class RequestEmailVerificationService(
         var sent = AuditEntry.ForUser(
             AuditEventTypes.Account.EmailVerificationRequested,
             user.Id,
-            $"Link valid until {now + settings.LinkLifetime:O}");
+            $"Link valid until {now + EmailVerificationOptions.LinkLifetime:O}");
 
         await auditLog.RecordNowAsync(sent, cancellationToken);
 

@@ -21,7 +21,7 @@ Validate the token like this, and answer `400 Bad Request` if any check fails:
 5. There is no `nonce`.
 6. `sid` (always sent) and `sub` (the User Id) are present.
 
-Then end every local session with that `sid`, and answer `200 OK`. Any `2xx` counts as delivered. Answer quickly, within `Authora:BackchannelLogout:Timeout` (5 seconds by default): end the sessions, don't do slow work in the request.
+Then end every local session with that `sid`, and answer `200 OK`. Any `2xx` counts as delivered. Answer quickly, within 5 seconds: end the sessions, don't do slow work in the request.
 
 Authora retries a delivery that fails, first after 10 seconds and then with a growing delay, for up to a day (see [Configuration](../reference/configuration.md#back-channel-logout)). The same logout can therefore arrive more than once, each time with a new `jti`; ending sessions that are already ended must succeed.
 

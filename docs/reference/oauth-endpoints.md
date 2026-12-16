@@ -45,7 +45,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 - Errors are JSON: `{"error": "…", "error_description": "…"}`. A failed Client authentication returns `401` with `WWW-Authenticate: Basic`; all other errors return `400`.
 - Responses carry `Cache-Control: no-store`.
 - **Rate limit:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` (and the sign-in of the admin interface) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute). `/oauth/introspect` has its own (`Authora:RateLimiting:IntrospectionPermitsPerMinute`, 6000 per minute). Requests over a limit get `429 Too Many Requests`.
-- **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the headers `Content-Type` and `DPoP`, and no credentials; the page may read the response header `DPoP-Nonce`. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
+- **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the headers `Content-Type` and `DPoP`, and no credentials. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
 
 ## Client authentication
 
@@ -131,7 +131,7 @@ Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsuppo
 
 **Use:** the browser opens `/oauth/authorize?client_id={client_id}&request_uri={request_uri}`. Other query parameters are ignored.
 
-- The `request_uri` must be used within `expires_in` seconds (`Authora:OAuth:PushedAuthorizationRequestLifetime`, 60 by default). Its first use starts the sign-in, which may then take up to 30 minutes: the sign-in, second factor and consent pages return to the same reference. Until the response is sent, the reference is not tied to the browser that opened it first ([RFC 9126, Section 4](https://www.rfc-editor.org/rfc/rfc9126#section-4) allows repeated use while the User reloads or moves through the pages). That is no weaker than a request that is not pushed, whose URL carries the same `state` and `code_challenge`: someone who gets hold of the reference can only produce a code for the Client's Redirect URI, which only the Client can exchange with its PKCE verifier.
+- The `request_uri` must be used within `expires_in` seconds (60). Its first use starts the sign-in, which may then take up to 30 minutes: the sign-in, second factor and consent pages return to the same reference. Until the response is sent, the reference is not tied to the browser that opened it first ([RFC 9126, Section 4](https://www.rfc-editor.org/rfc/rfc9126#section-4) allows repeated use while the User reloads or moves through the pages). That is no weaker than a request that is not pushed, whose URL carries the same `state` and `code_challenge`: someone who gets hold of the reference can only produce a code for the Client's Redirect URI, which only the Client can exchange with its PKCE verifier.
 - It is **single use**: it is consumed when the authorization response is sent, the code or an error such as `access_denied`. Using it again, after it expired, with another `client_id` or without `client_id` shows an error page (`invalid_request_uri`) and sends nothing to the Client, because the Redirect URI is not trusted for an unknown reference.
 - The stored parameters are validated again on every use, so a Client that was disabled or lost a Scope in the meantime gets the error like any other request.
 - `prompt=login`, `prompt=select_account` and `max_age` are satisfied by a sign-in after the first use of the reference.
@@ -155,7 +155,7 @@ A value that is no enabled API, was not approved, serves none of the Scopes, or 
 
 | Parameter | Rule |
 |---|---|
-| `code` | Required. Single use; valid for `Authora:OAuth:AuthorizationCodeLifetime` (1 minute), and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. A code bound with `dpop_jkt` needs a DPoP proof of that key (`invalid_grant` otherwise, without using it up or counting as reuse). |
+| `code` | Required. Single use; valid for 1 minute, and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. A code bound with `dpop_jkt` needs a DPoP proof of that key (`invalid_grant` otherwise, without using it up or counting as reuse). |
 | `code_verifier` | Required if the authorization request had a `code_challenge`, and must match it. Otherwise must not be sent, see [PKCE](#pkce). |
 | `redirect_uri` | Required if it was sent in the authorization request, and then identical. |
 | Client authentication | See above. Must be the Client the code was issued to. |
@@ -202,7 +202,7 @@ A **Confidential** Client obtains an Access Token for itself, without a User ([R
 - `scope` lists the Scopes of the Access Token, cut to its audience when resources were named. The ID Token is issued for the approved Scopes, so it is also issued when `openid` was cut from the Access Token.
 - `access_token` is opaque, or a JWT for an audience of exactly one API that chose JWTs, see [JWT Access Tokens](#jwt-access-tokens). `token_type` is `DPoP` if the request carried a DPoP proof, see [DPoP](#dpop), and `Bearer` otherwise, for both formats. `expires_in` is the Client's `accessTokenTTL`, for a JWT at most the API's `maxAccessTokenLifetime`, and never beyond the end of the Grant.
 
-Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target`, `invalid_dpop_proof`, `use_dpop_nonce`.
+Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target`, `invalid_dpop_proof`.
 
 ### DPoP
 
@@ -215,9 +215,8 @@ A token request may carry a DPoP proof ([RFC 9449](https://www.rfc-editor.org/rf
 | `alg` | `ES256` (P-256), `ES384` (P-384), `RS256` or `PS256` (RSA, 2048 to 8192 bits), matching the key. |
 | `jwk` | The public key, without private or symmetric members (`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`, `k`). The signature must verify with it. |
 | `htm`, `htu` | The method and URL of the request. `htu` is compared without query and fragment, after normalizing scheme, host and default port, with the URL below the Issuer (e.g. `{Issuer}/oauth/token`), so it works behind a reverse proxy. |
-| `iat` | At most `Authora:Dpop:ProofLifetime` (60 seconds) before or after the server's time. |
-| `jti` | Required. Each proof is accepted **once**: its key and `jti` are recorded in the database until `iat` plus the lifetime, so a replay is rejected also at another instance. |
-| `nonce` | Only with `Authora:Dpop:RequireNonce`: a nonce Authora issued in the `DPoP-Nonce` header, at most 10 minutes old. Missing or invalid: `use_dpop_nonce` with a new nonce in `DPoP-Nonce`. With required nonces, every response of `/oauth/token` and `/oauth/par` carries the current one. |
+| `iat` | At most 60 seconds before or after the server's time. |
+| `jti` | Required. Each proof is accepted **once**: its key and `jti` are recorded in the database until `iat` plus 60 seconds, so a replay is rejected also at another instance. |
 
 - A failed check is answered with `400 invalid_dpop_proof` **before** the code or Refresh Token is used, so the Client can retry.
 - A Client with `requiresDpop` (see [admin API](admin-api.md#clients)) must send a proof with every token request (`invalid_dpop_proof` otherwise). Without the setting, a request without a proof gets a Bearer token.
@@ -284,18 +283,18 @@ A token is active only if:
 
 A User who has enrolled a second factor gets no Session for the password alone. The correct password starts a pending sign-in in the cookie `__Host-authora_pending_sign_in` and redirects to `/account/second-factor`, with the same `returnUrl`:
 
-- The pending sign-in lasts `Authora:SignIn:PendingSignInLifetime` (5 minutes), can be completed only once, and only while the User's security stamp is unchanged. Otherwise the page asks the User to sign in again.
+- The pending sign-in lasts 5 minutes, can be completed only once, and only while the User's security stamp is unchanged. Otherwise the page asks the User to sign in again.
 - A wrong second factor counts towards the same lockout as a wrong password; the failed attempts are only reset once the sign-in is complete. Submissions share the sign-in rate limit.
 - Once the factor is correct, the Session starts with both methods, e.g. `pwd otp` or `pwd hwk`, and the browser returns to `returnUrl`.
 - A password reset by email never signs in and never skips the second factor.
 
 `/account/step-up` starts the same second step for a signed-in User whose Session lacks one of their enrolled factors, and returns to a local `returnUrl` afterwards. Completing it adds the method to the Session, sets its authentication time to now and gives it a new Session token; the old token stops working. Without a missing factor, the page says there is nothing to confirm.
 
-Account changes that need a recent authentication (setting up or removing the authenticator app, generating recovery codes, registering, renaming or removing passkeys) send a User who authenticated longer than `Authora:SignIn:RecentAuthenticationWindow` (10 minutes) ago to the sign-in page and back.
+Account changes that need a recent authentication (setting up or removing the authenticator app, generating recovery codes, registering, renaming or removing passkeys) send a User who authenticated longer than 10 minutes ago to the sign-in page and back.
 
 The [sign-in policy](../how-to/configure-sign-in.md) decides what `/account/login` offers:
 
-- **Code by email** (`/account/email-code`): 6 digits, 5 attempts, `Authora:SignIn:EmailCodeLifetime`, only in the browser that asked for it. The pages look the same whether or not an account exists. Wrong codes count towards the lockout. The Session records `email`.
+- **Code by email** (`/account/email-code`): 6 digits, 5 attempts, valid for 10 minutes, only in the browser that asked for it. The pages look the same whether or not an account exists. Wrong codes count towards the lockout. The Session records `email`.
 - **Passkey alone**: user verification is required, and the Session records `hwk` or `swk` and `mfa`. A lockout does not apply, because a passkey cannot be guessed.
 
 ### Authenticator app and recovery codes
@@ -338,7 +337,7 @@ Enabled providers (see [Add an external identity provider](../how-to/add-an-exte
 
 `/account/password` lets a signed-in User change their own password. Without a Session, it redirects to the sign-in page and back. An optional local `returnUrl` is offered as a link afterwards (the admin interface uses it).
 
-A User without a password, e.g. one who signed up through an external identity provider, *sets* one on the same page instead: there is no current password to enter, so it needs a recent authentication (`Authora:SignIn:RecentAuthenticationWindow`), otherwise it redirects to the sign-in page. Like a change, it ends every other Session and is recorded as `account.password-changed` (Details `First password set, …`). Until then the password sign-in fails for such a User exactly like a wrong password.
+A User without a password, e.g. one who signed up through an external identity provider, *sets* one on the same page instead: there is no current password to enter, so it needs a recent authentication (10 minutes), otherwise it redirects to the sign-in page. Like a change, it ends every other Session and is recorded as `account.password-changed` (Details `First password set, …`). Until then the password sign-in fails for such a User exactly like a wrong password.
 
 - The User enters the current password and the new one twice. The new password follows the same policy as the admin API: 12 to 128 characters, and not one of the 10,000 most common passwords of that length, which come with Authora, nor [known from a data breach](configuration.md#breached-passwords) if that check is on.
 - A wrong current password counts as a failed sign-in: after `Authora:SignIn:MaxFailedAttempts` (5) in a row, the User is locked out for `Authora:SignIn:LockoutDuration`, here and at sign-in.
@@ -353,7 +352,7 @@ A User created without a password gets an email with a link to `/account/invitat
 
 - Needs email delivery. The email is sent before the admin API answers, so the administrator sees if it failed.
 - Choosing the password also verifies the Email, because the link only goes to that address. No separate verification link is sent.
-- The link works for `Authora:Invitations:LinkLifetime` (7 days) and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Assigning Roles or Groups does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
+- The link works for 7 days and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Assigning Roles or Groups does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
 - If an administrator changes the Email of an invited User, a new invitation goes to the new address.
 - An invited User can also choose a password with **Forgot password?**. The Email then stays unverified until they confirm it.
 - An account at an identity provider can be linked only after the first sign-in with the password.
@@ -367,8 +366,8 @@ A User who forgot their password follows **Forgot password?** on the sign-in pag
 
 - Offered only with email delivery configured and `Authora:PasswordReset:SelfServiceEnabled` (default `true`); otherwise **Forgot password?** is hidden and `/account/forgot-password` returns `404`.
 - Every address gets the same answer, whether or not an account has it. The page only queues the request; the address is looked up and the email sent in the background, so neither the page nor the response time reveals whether an account exists. Deactivated Users get no link. While the queue is full (1,000 requests), requests are dropped without counting towards the limit per address (log event 14024).
-- At most `Authora:PasswordReset:MaxEmailsPerHour` (3) links per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:PasswordResetPermitsPerMinute`, 5).
-- The link works for `Authora:PasswordReset:LinkLifetime` (30 minutes) and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"). Opening the link does not use it up, so mail scanners that follow links do not break it; setting the password does. An invalid new password does not use it up either.
+- At most 3 links per address and hour. Submissions of both pages share a rate limit of 5 per minute and IP address.
+- The link works for 30 minutes and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"). Opening the link does not use it up, so mail scanners that follow links do not break it; setting the password does. An invalid new password does not use it up either.
 - The new password follows the usual policy (12 to 128 characters, not a common one). It rotates the User's security stamp: every Session and every Grant of the User, with its Access and Refresh Tokens, ends. A lockout ends too. The User then signs in with the new password.
 - The User gets an email that the password was reset.
 - Recorded as audit events `account.password-reset-requested` and `account.password-reset` (and `user.password-reset-sent` for links sent by an administrator).
@@ -381,8 +380,8 @@ While self-registration is on (see [Allow self-registration](../how-to/allow-sel
 - Every address gets the same answer. The page only queues the request; the address is looked up and the email sent in the background. A new address gets the link; an address that already has an account gets an email that says so, with links to sign in and to **Forgot password?**, and nothing is stored. While the queue is full (1,000 requests), requests are dropped (log event 14031).
 - No User exists until the link is used: the registration is kept in `auth.registration_requests`, with only the hash of the token, and deleted by the cleanup once it expired. An unfinished registration does not take the Email.
 - The email with the link does not contain the entered name, neither in the text nor as the recipient, because anyone can enter any name for an address that is not theirs. Names must not contain control characters such as line breaks.
-- At most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5).
-- The link works for `Authora:Registration:LinkLifetime` (24 hours) and only once. Opening it does not use it up, so mail scanners that follow links do not create the account; the form does. Several links for one address can exist; the first one used creates the User and the others stop working. If an account with the address was created meanwhile, nothing is created.
+- At most 3 registration emails per address and hour. Submissions of both pages share a rate limit of 5 per minute and IP address.
+- The link works for 24 hours and only once. Opening it does not use it up, so mail scanners that follow links do not create the account; the form does. Several links for one address can exist; the first one used creates the User and the others stop working. If an account with the address was created meanwhile, nothing is created.
 - The email is written in the language of the registration page, and the new User keeps that language as their own (`locale`), so later emails use it too. The notice to an address that has an account uses the language its User chose, otherwise the one of the page.
 - With passwords on in the [sign-in policy](admin-api.md#sign-in-policy), the person chooses one (the usual policy: 12 to 128 characters, not a common one; an invalid one does not use up the link). With passwords off, they confirm without one and sign in later with a code by email or a passkey.
 - The Email of the new User is verified. They are signed in like after a code by email: a second factor is asked for or set up as the sign-in policy requires, then the browser continues to the stored `returnUrl` (e.g. the authorization request it came from) or to `/account`.
@@ -395,7 +394,7 @@ A signed-in User manages their own name and Email at `/account`.
 - **Name**: the First and Last Name (each 1 to 50 characters, trimmed) are saved with the Session alone, because they are not used to sign in. Applications get the new name with the next ID Token or UserInfo request. Recorded as audit event `account.profile-updated` with the changed fields; a save without a change records nothing.
 - **Language**: the language of the pages and emails, one of the offered ones (`Authora:Localization:Languages`), or *Same as the browser* to follow `Accept-Language`. Saved with the Session alone and released as the `locale` claim with the Scope `profile`. The page is shown again in the new language. Recorded as `account.profile-updated` with `Fields: Language (de)`.
 - **Email**: changed at `/account/email` with the current password, because whoever controls the address can reset the password. A wrong password counts as a failed sign-in towards the lockout, and the page shares the rate limit of the sign-in page (`Authora:RateLimiting:SignInPermitsPerMinute`). Users without a password (signed up through an identity provider) set one first.
-- The new address must not belong to another User, and is not verified until the User opens the link sent to it (sent with email delivery configured, even if `Authora:EmailVerification:SendAutomatically` is `false`; but only up to `Authora:EmailVerification:MaxEmailsPerHour` links per hour, counting all verification links of the User; beyond it, the Email is changed without a link, the page says so, and the User requests one later). A change of upper and lower case only keeps the verification. The old address gets a notice of the change, so its owner notices if someone else made it.
+- The new address must not belong to another User, and is not verified until the User opens the link sent to it (sent with email delivery configured, even if `Authora:EmailVerification:SendAutomatically` is `false`; but only up to 3 links per hour, counting all verification links of the User; beyond it, the Email is changed without a link, the page says so, and the User requests one later). A change of upper and lower case only keeps the verification. The old address gets a notice of the change, so its owner notices if someone else made it.
 - The User signs in with the new address right away. Sessions and tokens stay valid; open password reset and verification links stop working, because they are bound to the address.
 - Recorded as audit event `account.email-changed` (failed: wrong password, locked out, address used by another User). The addresses are not recorded.
 
@@ -403,7 +402,7 @@ A signed-in User manages their own name and Email at `/account`.
 
 A signed-in User downloads the data Authora keeps about them and deletes their own account (GDPR Art. 15, 17 and 20). `/account` links to both in the section *Your data*. See also [Answer data protection requests](../how-to/manage-users-and-access.md#answer-data-protection-requests).
 
-- Both need a fresh authentication: a sign-in within `Authora:SignIn:RecentAuthenticationWindow` (10 minutes), otherwise the User signs in again first; and a User with a second factor must have completed it in the Session, otherwise the page offers a step-up at `/account/step-up`.
+- Both need a fresh authentication: a sign-in within the last 10 minutes, otherwise the User signs in again first; and a User with a second factor must have completed it in the Session, otherwise the page offers a step-up at `/account/step-up`.
 - **Download** at `/account/data`: the button sends a `POST` that returns `account-data-<date>.json` (`application/json`, `Cache-Control: no-store`) with `exportedAt`, `issuer` and:
   - `profile`: Id (the `sub`), Email and when it was verified, First and Last Name, language, state, whether the User has a password (`hasPassword`), whether they registered themselves, and when the account was created, last changed and last signed in to.
   - `emailHistory`: the addresses Authora sent links to (password reset, email verification, invitation), with purpose, sending, expiry and use. Links are kept until the cleanup deletes them (`Authora:Cleanup:Retention` after they expired), so older ones are not listed. The address changes themselves are not recorded, see `account.email-changed`.
@@ -413,7 +412,7 @@ A signed-in User downloads the data Authora keeps about them and deletes their o
   - `sessions`: the active Sessions as on `/account/security`, with IP address, device and applications.
   - `auditEvents`: the events with the User as target or actor up to `exportedAt` (so not the `user.data-exported` event of this download), oldest first, with `actor` (`you`, `another-user`, `client` or `authora`). Of an event where another User acted, e.g. an administrator, neither their Id nor their IP address is included.
 - The file never contains a password, code, token, key, the secret of the authenticator app, or any hash of them.
-- Downloads are limited per User (`Authora:RateLimiting:DataExportPermitsPerMinute`, 3; per IP address without a Session); opening the page is not. Recorded as audit event `user.data-exported` with the Session.
+- Downloads are limited to 3 per minute and User (per IP address without a Session); opening the page is not. Recorded as audit event `user.data-exported` with the Session.
 - **Delete** at `/account/delete`: offered while the registration policy allows it (`allowAccountDeletion`, on for a new installation and off after an upgrade from a version without it, see [Admin API](admin-api.md#registration)); otherwise the link is hidden and the page returns `404`. The User types their Email (case ignored) to confirm.
 - The last administrator who can sign in cannot delete their account: the page says so, and a submission returns `409`, like `DELETE /api/users/{id}`.
 - The deletion is the one of `DELETE /api/users/{id}`: the User is kept in the state `Deleted` with Email and name anonymized, so the address can be used again; all Sessions, Grants and tokens are revoked, with back-channel logout to the Clients; Consents, linked accounts, passkeys, the authenticator app and the recovery codes are deleted. The browser's Session cookie is removed. Audit events keep the User Id; there is no grace period to undo it.
@@ -426,11 +425,11 @@ A User confirms that they receive email at their address with a link to `/accoun
 
 - With email delivery configured, the link is sent in the background when an administrator creates a User with a password and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
 - A signed-in User whose Email is not verified requests a new link at `/account/email-verification`. `/account` and the page after a sign-in without a return URL (`/account/login`) show a notice with a **Send a new link** button that submits to it. The email is sent before the page answers, so a delivery failure is shown; earlier links stop working. Offered only with email delivery configured; otherwise there is no notice and the page returns `404`.
-- At most `Authora:EmailVerification:MaxEmailsPerHour` (3) links per User and hour, counting links sent automatically or by an administrator; further requests send nothing and say so. Requests also have their own rate limit per IP address (`Authora:RateLimiting:EmailVerificationPermitsPerMinute`, 5).
+- At most 3 links per User and hour, counting links sent automatically or by an administrator; further requests send nothing and say so. Requests also have their own rate limit of 5 per minute and IP address.
 - Changing the Email to a different address, by an administrator or by the User at `/account/email`, makes it unverified again; a change of upper and lower case only keeps the verification. Deleting a User removes it.
 - Opening the link only shows a **Confirm email address** button, so mail scanners that follow links do not use it up; submitting it does. No sign-in is needed: the link itself proves that whoever opens it receives the email.
-- The link works for `Authora:EmailVerification:LinkLifetime` (24 hours) and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"), the User is deactivated, or an administrator marks the address as verified.
-- Submissions of `/account/verify-email` share the rate limit of the password reset pages (`Authora:RateLimiting:PasswordResetPermitsPerMinute`, 5 per IP address).
+- The link works for 24 hours and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"), the User is deactivated, or an administrator marks the address as verified.
+- Submissions of `/account/verify-email` share the rate limit of the password reset pages (5 per minute and IP address).
 - Recorded as audit events `user.email-verification-sent`, `account.email-verification-requested` and `account.email-verified` (and `user.email-marked-verified` when an administrator marks the address).
 
 ## Events that invalidate tokens

@@ -15,7 +15,6 @@ namespace Authora.Core.Application.OAuth.Dpop;
 /// <param name="Uri">The <c>htu</c>: the URI of the request, possibly with query and fragment.</param>
 /// <param name="IssuedAt">The <c>iat</c> (UTC).</param>
 /// <param name="AccessTokenHash">The <c>ath</c>: the hash of the Access Token, or null if absent.</param>
-/// <param name="Nonce">The <c>nonce</c>: a server nonce, or null if absent.</param>
 public sealed record DpopProof(
     string JwkThumbprint,
     string Algorithm,
@@ -23,12 +22,4 @@ public sealed record DpopProof(
     string Method,
     string Uri,
     DateTime IssuedAt,
-    string? AccessTokenHash,
-    string? Nonce)
-{
-    /// <summary>
-    ///     Returns a description without the nonce, so it is not written to logs by accident.
-    /// </summary>
-    /// <returns>A description of the proof.</returns>
-    public override string ToString() => $"DpopProof({JwkThumbprint}, {Algorithm}, {Method} {Uri})";
-}
+    string? AccessTokenHash);

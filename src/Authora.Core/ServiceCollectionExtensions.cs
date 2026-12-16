@@ -39,7 +39,6 @@ using Authora.Core.Application.ApiRoles.Delete;
 using Authora.Core.Application.ApiRoles.GetAll;
 using Authora.Core.Application.ApiRoles.Update;
 using Authora.Core.Application.Audit.Activity;
-using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
@@ -88,7 +87,6 @@ using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.SignInTarget;
 using Authora.Core.Application.OAuth.Token;
-using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.ExternalSignIn.Complete;
 using Authora.Core.Application.ExternalSignIn.CompleteLink;
 using Authora.Core.Application.ExternalSignIn.GetIdentities;
@@ -133,7 +131,6 @@ using Authora.Core.Application.Passkeys.SignIn;
 using Authora.Core.Application.Passkeys.StartAuthentication;
 using Authora.Core.Application.Passkeys.StartRegistration;
 using Authora.Core.Application.Permissions.GetAll;
-using Authora.Core.Application.Registration;
 using Authora.Core.Application.Registration.Confirm;
 using Authora.Core.Application.Registration.Get;
 using Authora.Core.Application.Registration.Request;
@@ -210,9 +207,6 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddApplication(this IServiceCollection serviceCollection)
     {
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SignInOptions>, SignInOptionsValidator>());
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<PasswordResetOptions>, PasswordResetOptionsValidator>());
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InvitationOptions>, InvitationOptionsValidator>());
         serviceCollection.AddTransient<AddPasswordService>();
         serviceCollection.AddTransient<ChangeEmailService>();
         serviceCollection.AddTransient<ChangePasswordService>();
@@ -244,7 +238,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateSignInPolicyService>();
         serviceCollection.AddTransient<PreviewSignInPolicyService>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RegistrationOptions>, RegistrationOptionsValidator>());
         serviceCollection.AddTransient<GetRegistrationPolicyService>();
         serviceCollection.AddTransient<UpdateRegistrationPolicyService>();
         serviceCollection.AddTransient<RequestRegistrationService>();
@@ -294,7 +287,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartPasskeyAuthenticationService>();
         serviceCollection.AddTransient<StartPasskeyRegistrationService>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ExternalSignInOptions>, ExternalSignInOptionsValidator>());
         serviceCollection.AddTransient<CompleteExternalSignInService>();
         serviceCollection.AddTransient<CompletePendingLinkService>();
         serviceCollection.AddTransient<GetExternalIdentitiesService>();
@@ -313,7 +305,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<PermissionEvaluator>();
         serviceCollection.AddTransient<PrivilegeGuard>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AuditChainOptions>, AuditChainOptionsValidator>());
         serviceCollection.AddTransient<SearchAuditEventsService>();
         serviceCollection.AddTransient<GetAuditActivityService>();
         serviceCollection.AddTransient<VerifyAuditChainService>();
@@ -346,11 +337,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<PushAuthorizationRequestService>();
         serviceCollection.AddTransient<ConsumePushedAuthorizationRequestService>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DpopOptions>, DpopOptionsValidator>());
         serviceCollection.AddTransient<DpopProofValidator>();
         serviceCollection.AddTransient<ResourceAccessValidator>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcOptionsValidator>());
         serviceCollection.AddTransient<GetUserInfoService>();
         serviceCollection.AddTransient<IdTokenIssuer>();
 
@@ -360,7 +349,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<RotateSigningKeyService>();
         serviceCollection.AddTransient<RevokeSigningKeyService>();
 
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BackchannelLogoutOptions>, BackchannelLogoutOptionsValidator>());
         serviceCollection.AddTransient<LogoutTokenIssuer>();
         serviceCollection.AddTransient<IdTokenHintReader>();
         serviceCollection.AddTransient<ValidateEndSessionRequestService>();
@@ -460,7 +448,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<SendInvitationService>();
         serviceCollection.AddTransient<SendPasswordResetService>();
         serviceCollection.AddTransient<SetPasswordService>();
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BreachCheckOptions>, BreachCheckOptionsValidator>());
         serviceCollection.AddTransient<BreachedPasswordGuard>();
         serviceCollection.AddTransient<UnlockUserService>();
         serviceCollection.AddTransient<UpdateUserService>();

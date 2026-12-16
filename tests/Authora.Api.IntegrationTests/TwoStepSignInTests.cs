@@ -658,23 +658,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         Assert.Equal(succeeds, result.Succeeded);
     }
 
-    [Theory]
-    [InlineData("00:00:00", "00:10:00")]
-    [InlineData("00:16:00", "00:10:00")]
-    [InlineData("00:05:00", "00:00:00")]
-    [InlineData("00:05:00", "02:00:00")]
-    public void Options_RejectInvalidDurations(string pendingSignInLifetime, string recentAuthenticationWindow)
-    {
-        var options = new SignInOptions
-        {
-            PendingSignInLifetime = TimeSpan.Parse(pendingSignInLifetime, System.Globalization.CultureInfo.InvariantCulture),
-            RecentAuthenticationWindow = TimeSpan.Parse(recentAuthenticationWindow, System.Globalization.CultureInfo.InvariantCulture)
-        };
-
-        Assert.True(new SignInOptionsValidator().Validate(null, options).Failed);
-        Assert.True(new SignInOptionsValidator().Validate(null, new SignInOptions()).Succeeded);
-    }
-
     [Fact]
     public async Task SecurityPage_WithoutSession_RedirectsToSignIn()
     {

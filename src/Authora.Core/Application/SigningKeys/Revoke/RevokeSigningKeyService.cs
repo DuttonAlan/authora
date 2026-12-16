@@ -5,10 +5,8 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.Oidc;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.SigningKeys.Revoke;
 
@@ -19,7 +17,6 @@ namespace Authora.Core.Application.SigningKeys.Revoke;
 /// <param name="generator">Generates a new active key if needed.</param>
 /// <param name="reloader">Loads the changed keys into this instance right away.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
-/// <param name="options">The settings of the keys.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class RevokeSigningKeyService(
@@ -27,7 +24,6 @@ public sealed class RevokeSigningKeyService(
     SigningKeyGenerator generator,
     ISigningKeyReloader reloader,
     IAuditLog auditLog,
-    IOptions<OidcOptions> options,
     TimeProvider timeProvider,
     ILogger<RevokeSigningKeyService> logger)
 {
@@ -43,8 +39,6 @@ public sealed class RevokeSigningKeyService(
     /// <exception cref="ConflictException">Thrown when the key is already removed.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var settings = options.Value.AutomaticKeys;
-
         await using var transaction = await repository.BeginKeyChangeAsync(cancellationToken);
 
         var keys = (await repository.GetKeys(includeRemoved: true, cancellationToken)).ToList();
@@ -69,7 +63,7 @@ public sealed class RevokeSigningKeyService(
 
             if (replacement is null)
             {
-                replacement = generator.Generate(settings.KeySize, now, now);
+                replacement = generator.Generate(now, now);
                 repository.AddKey(replacement);
                 SigningKeyAudit.Record(auditLog, AuditEventTypes.SigningKeys.Created, replacement, SigningKeyChangeReason.Revoked, $"signs from {now:O}");
             }

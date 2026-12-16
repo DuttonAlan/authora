@@ -41,7 +41,6 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="getConsentsService">The Consents of the User.</param>
 /// <param name="getSessionsService">The active Sessions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the time of the export and the recent authentication.</param>
-/// <param name="signInOptions">The sign-in settings with the window of a recent authentication.</param>
 /// <param name="oauthOptions">The Issuer, named in the export.</param>
 /// <param name="auditLog">The audit log to record the export.</param>
 /// <param name="logger">The Logger to record the export.</param>
@@ -59,7 +58,6 @@ public sealed class ExportAccountDataService(
     GetUserConsentsService getConsentsService,
     GetUserSessionsService getSessionsService,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> signInOptions,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<ExportAccountDataService> logger)
@@ -178,7 +176,7 @@ public sealed class ExportAccountDataService(
             return (ExportAccountDataStatus.SessionEnded, null, null);
         }
 
-        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > signInOptions.Value.RecentAuthenticationWindow)
+        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
         {
             return (ExportAccountDataStatus.SignInRequired, user, session);
         }

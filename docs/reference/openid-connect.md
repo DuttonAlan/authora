@@ -134,7 +134,7 @@ Returned by `POST /oauth/token` when exchanging a code whose Scopes include `ope
 | `iss` | `Authora:OAuth:Issuer` |
 | `sub` | User Id |
 | `aud` | `client_id` |
-| `iat`, `exp` | Issue time, and issue time plus `Authora:Oidc:IdTokenLifetime` (5 minutes) |
+| `iat`, `exp` | Issue time, and issue time plus 5 minutes |
 | `auth_time` | When the User last authenticated in the Session: the sign-in, or a later step-up |
 | `nonce` | The `nonce` of the authorization request, if sent |
 | `at_hash` | Hash of the Access Token |
@@ -149,11 +149,11 @@ ID Tokens are never stored and are never accepted as Access Tokens.
 
 ## Signing keys and JWKS
 
-ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits). Authora generates its keys (3072 bits by default), stores them in the database with the private part encrypted with the Data Protection keys, and rotates them on a schedule: a new key is published `PublishLead` before it signs, and a retired key stays published for `RetainFor`.
+ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key. Authora generates its keys (3072 bits), stores them in the database with the private part encrypted with the Data Protection keys, and rotates them on a schedule: a new key is published 2 days before it signs, and a retired key stays published for 2 days.
 
 - The JWKS contains the signing key, the next and the retired keys, with only `kty`, `use`, `alg`, `kid`, `n` and `e`. The signing key comes first.
 - The `kid` of each key is its JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), so it is the same on every instance and after restarts.
-- Every instance reads the keys again every `Authora:Oidc:KeyReloadInterval`. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
+- Every instance reads the keys again every minute. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
 
 ## UserInfo
 
@@ -168,7 +168,6 @@ The proof is checked like at the [token endpoint](oauth-endpoints.md#dpop), with
 | DPoP-bound token sent as `Bearer` | `401`, `WWW-Authenticate: Bearer error="invalid_token"` |
 | Bearer token sent with the `DPoP` scheme, or a proof of another key | `401`, `WWW-Authenticate: DPoP error="invalid_token"` |
 | `DPoP` scheme without a proof, or an invalid or replayed proof | `401`, `WWW-Authenticate: DPoP error="invalid_dpop_proof"` |
-| Proof without a valid nonce, with `Authora:Dpop:RequireNonce` | `401`, `WWW-Authenticate: DPoP error="use_dpop_nonce"` and a new nonce in `DPoP-Nonce` |
 | Token without `openid` | `403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="openid"` (or `DPoP`) |
 
 Responses carry `Cache-Control: no-store`.
@@ -240,11 +239,11 @@ A Logout Token never contains a `nonce`.
 
 ### Delivery
 
-Notifications are written to a database outbox in the same transaction that ends the Session, so they survive restarts and are sent by any instance. Every instance looks for due notifications every `Authora:BackchannelLogout:PollInterval` (5 seconds); an instance claims a notification before sending it, so several instances never send it at the same time.
+Notifications are written to a database outbox in the same transaction that ends the Session, so they survive restarts and are sent by any instance. Every instance looks for due notifications every 5 seconds; an instance claims a notification before sending it, so several instances never send it at the same time.
 
-- Any `2xx` response counts as delivered. Redirects are not followed and count as failed, like other status codes, network errors and no response within `Authora:BackchannelLogout:Timeout` (5 seconds).
+- Any `2xx` response counts as delivered. Redirects are not followed and count as failed, like other status codes, network errors and no response within 5 seconds.
 - A failed delivery is retried after 10 seconds, then with a delay that doubles every time, up to one hour.
-- Authora gives up after `Authora:BackchannelLogout:MaxAttempts` attempts (10), and records the audit event `client.backchannel-logout-failed` and the log event 18013. It also gives up, without sending, a notification whose Session ended more than `Authora:BackchannelLogout:MaxAge` (1 day) ago, e.g. after an outage, and one for a URI that does not use HTTPS while `Authora:BackchannelLogout:AllowHttp` is off (e.g. saved in development).
+- Authora gives up after 10 attempts, and records the audit event `client.backchannel-logout-failed` and the log event 18013. It also gives up, without sending, a notification whose Session ended more than a day ago, e.g. after an outage, and one for a URI that does not use HTTPS while `Authora:BackchannelLogout:AllowHttp` is off (e.g. saved in development).
 - The Grants of a Session that is not revoked are kept by the cleanup, even when they have no tokens left, so every Client that received tokens in the Session is notified when it ends.
 - If the Client is deleted or its URI removed before the notification is sent, the notification is dropped. The current URI of the Client is used, not the one it had when the Session ended.
 

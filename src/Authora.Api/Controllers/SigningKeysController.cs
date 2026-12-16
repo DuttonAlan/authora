@@ -53,7 +53,7 @@ public sealed class SigningKeysController(
     ///     Starts a rotation now.
     /// </summary>
     /// <remarks>
-    ///     Creates a next key that is published in the JWKS at once and signs after <c>Authora:Oidc:AutomaticKeys:PublishLead</c>,
+    ///     Creates a next key that is published in the JWKS at once and signs after 2 days,
     ///     when the active key retires.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -78,7 +78,7 @@ public sealed class SigningKeysController(
     ///     The key is removed from the JWKS at once and its private key deleted. If it was the active key, the next key
     ///     signs from now on, or a new key if there is none, without a lead time: tokens signed with the revoked key stop
     ///     validating, and Clients that cached the JWKS reject new tokens until they fetch it again. Other instances
-    ///     switch within <c>Authora:Oidc:KeyReloadInterval</c>.
+    ///     switch within a minute.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the key.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
