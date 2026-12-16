@@ -35,7 +35,9 @@ services:
         }
         cd /secrets
         create tls localhost DNS:localhost,IP:127.0.0.1
-        create mail-tls mailpit DNS:mailpit
+        # In its own directory, so that the mail catcher cannot read the key of Authora.
+        mkdir -p mail
+        create mail/tls mailpit DNS:mailpit
     volumes:
       - ./secrets:/secrets
 
@@ -55,21 +57,21 @@ services:
       retries: 30
 
   # Catches every email Authora sends; read them at http://localhost:8025. Requires STARTTLS with the certificate
-  # from ./secrets, like a real mail server outside Development.
+  # from ./secrets/mail, like a real mail server outside Development.
   mailpit:
     image: axllent/mailpit:v1.34.1
     depends_on:
       certificates:
         condition: service_completed_successfully
     environment:
-      MP_SMTP_TLS_CERT: /run/mailpit/mail-tls.crt
-      MP_SMTP_TLS_KEY: /run/mailpit/mail-tls.key
+      MP_SMTP_TLS_CERT: /run/mailpit/tls.crt
+      MP_SMTP_TLS_KEY: /run/mailpit/tls.key
       MP_SMTP_REQUIRE_STARTTLS: "true"
     ports:
       - "127.0.0.1:8025:8025"
     volumes:
       # The whole directory: Docker would create a directory for each single file that does not exist yet.
-      - ./secrets:/run/mailpit:ro
+      - ./secrets/mail:/run/mailpit:ro
 
   authora:
     build:
@@ -104,7 +106,7 @@ services:
       Authora__Email__Host: mailpit
       Authora__Email__Port: "1025"
       Authora__Email__SenderAddress: no-reply@example.com
-      Authora__Email__TrustedCertificatePath: /run/authora/mail-tls.crt
+      Authora__Email__TrustedCertificatePath: /run/authora/mail/tls.crt
       # Metrics and traces go to the Collector of the 'telemetry' profile. Off unless AUTHORA_TELEMETRY=true.
       Authora__Telemetry__Enabled: ${AUTHORA_TELEMETRY:-false}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
