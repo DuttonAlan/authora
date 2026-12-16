@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 
 using Authora.Core.Application.Authorization;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.HealthChecks;
 
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -15,8 +16,7 @@ using Microsoft.Extensions.Hosting;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that the public health endpoints only return the overall status, and the details need a Permission
-///    .
+///     Checks that the public health endpoints only return the overall status, and the details need an admin role.
 /// </summary>
 public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
@@ -47,9 +47,9 @@ public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task Details_WithoutPermission_IsForbidden()
+    public async Task Details_WithoutAdminRole_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync();
 
         using var response = await GetDetailsAsync(await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]));
 
@@ -57,9 +57,9 @@ public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task Details_WithPermission_ReturnsChecks()
+    public async Task Details_AsViewer_ReturnsChecks()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Health.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
 
         using var response = await GetDetailsAsync(await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]));
 

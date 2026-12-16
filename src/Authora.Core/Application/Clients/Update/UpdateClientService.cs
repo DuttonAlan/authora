@@ -79,7 +79,7 @@ public sealed class UpdateClientService(
             var grantTypes = GrantTypeNames.Parse(request.GrantTypes);
 
             // With a Secret, client_credentials would give tokens for the Scopes of a first-party Client without any
-            // User, so allowing it needs the Permission to manage first-party Clients, see AddRedirectUriService.
+            // User, so the Client must be marked as third-party first, see AddRedirectUriService.
             // Keeping or removing it is always allowed.
             if (client.IsFirstParty
                 && grantTypes.HasFlag(GrantTypes.ClientCredentials)

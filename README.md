@@ -64,7 +64,7 @@ sequenceDiagram
 **For administrators**
 
 - **Admin interface** at `/admin` that never hands a token to the browser, and a REST API for everything in it
-- **Users, Groups and Roles** with fine-grained Permissions, plus API Roles and Groups as claims for your applications
+- **Users, Groups and API Roles**, with Groups and Roles as claims for your applications, and two admin roles: Viewer and Administrator
 - **Two-step verification** with authenticator apps (TOTP), recovery codes and passkeys (WebAuthn): required for administrators by default, for everyone or per application if you like
 - **External identity providers**: sign in with Google or any OpenID Connect provider, with safe account linking
 - **Your sign-in pages**: your name, logo and colors on the sign-in, consent and account pages, in English and German

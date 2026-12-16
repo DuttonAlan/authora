@@ -20,7 +20,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     <para>
 ///         Multi-factor authentication is <b>required</b> if the Client requires it
 ///         (<see cref="Domain.Entities.Client.RequiresMfa"/>), if the sign-in policy requires it for everyone, or if the request contains the <c>authora.admin</c>
-///         Scope and the User holds a Permission while <see cref="MfaOptions.RequireForAdministrators"/> is on. A User
+///         Scope and the User has an admin role while <see cref="MfaOptions.RequireForAdministrators"/> is on. A User
 ///         without a second factor must then set one up.
 ///     </para>
 ///     <para>
@@ -30,7 +30,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     </para>
 /// </remarks>
 /// <param name="secondFactors">The second factors, to find those the User enrolled.</param>
-/// <param name="administratorMfaPolicy">Decides whether the User must use MFA because they hold a Permission.</param>
+/// <param name="administratorMfaPolicy">Decides whether the User must use MFA because they have an admin role.</param>
 /// <param name="logger">The Logger to record why the User is asked for more.</param>
 /// <param name="secondStepPolicy">Whether the User needs multi-factor authentication.</param>
 public sealed class CheckAuthenticationRequirementService(

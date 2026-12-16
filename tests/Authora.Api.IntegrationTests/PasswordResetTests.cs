@@ -444,9 +444,9 @@ public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : ICla
     }
 
     [Fact]
-    public async Task Administrator_WithoutPermission_IsForbidden()
+    public async Task Viewer_IsForbidden()
     {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var callerId = await factory.CreateUserAsync(AdminRole.Viewer);
         var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
 

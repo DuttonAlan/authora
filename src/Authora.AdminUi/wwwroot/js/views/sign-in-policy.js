@@ -35,7 +35,7 @@ const custom = 'custom';
  */
 export async function show(context) {
     const policy = await api('GET', '/sign-in-policy');
-    const disabled = !context.can('sign-in-policy.update');
+    const disabled = !context.canChange;
     const needsEmail = policy.emailEnabled ? '' : ' Needs email delivery, which is not configured.';
 
     const element = form([
@@ -96,7 +96,7 @@ export async function show(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Sign-in', 'How every User signs in, also to this admin interface.',
-            auditLink(context, 'sign-in-policy', '00000000-0000-0000-0000-000000000001')),
+            auditLink('sign-in-policy', '00000000-0000-0000-0000-000000000001')),
         panel('Ways to sign in',
             hint('Changes apply from the next sign-in on. Accounts at identity providers are turned on and off under Identity providers.'),
             element));

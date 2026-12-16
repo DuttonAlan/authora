@@ -25,7 +25,6 @@ using Authora.Core;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.AdminUi;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
@@ -203,7 +202,7 @@ builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, configureOptions: null)
     .AddScheme<AuthenticationSchemeOptions, AccessTokenAuthenticationHandler>(AccessTokenAuthenticationHandler.SchemeName, configureOptions: null);
 builder.Services.AddAuthorization(options => options.AddAuthoraPolicies());
-builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, AdminRoleHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, RecentAuthenticationHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, AdministratorMfaHandler>();
 builder.Services.AddRateLimiter(options => options.AddAuthoraPolicies());
@@ -324,12 +323,12 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     ResponseWriter = HealthReportWriter.WriteStatusAsync
 });
 
-// The details reveal the schema version, so they need an admin Access Token with the Permission.
+// The details reveal the schema version, so they need an Access Token for the admin API.
 app.MapHealthChecks("/health/details", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains(HealthCheckTags.Ready),
     ResponseWriter = HealthReportWriter.WriteAsync
-}).RequireAuthorization(AuthorizationPolicies.AdminApi, PermissionNames.Health.Read);
+}).RequireAuthorization(AuthorizationPolicies.AdminApi);
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

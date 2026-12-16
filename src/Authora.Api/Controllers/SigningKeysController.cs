@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.SigningKeys;
 using Authora.Core.Application.SigningKeys.Get;
 using Authora.Core.Application.SigningKeys.Revoke;
@@ -43,7 +42,6 @@ public sealed class SigningKeysController(
     [HttpGet]
     [ProducesResponseType<SigningKeysResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Read)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         return Ok(await getService.ExecuteAsync(cancellationToken));
@@ -65,7 +63,6 @@ public sealed class SigningKeysController(
     [ProducesResponseType<SigningKeyResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Rotate)]
     public async Task<IActionResult> Rotate(CancellationToken cancellationToken)
     {
         return Ok(await rotateService.ExecuteAsync(cancellationToken));
@@ -92,7 +89,6 @@ public sealed class SigningKeysController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Rotate)]
     public async Task<IActionResult> Revoke(Guid id, CancellationToken cancellationToken)
     {
         await revokeService.ExecuteAsync(id, cancellationToken);

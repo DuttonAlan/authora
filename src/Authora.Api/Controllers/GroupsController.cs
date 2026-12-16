@@ -5,10 +5,8 @@
 using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Groups.AddMember;
 using Authora.Core.Application.Groups.AssignApiRole;
-using Authora.Core.Application.Groups.AssignRole;
 using Authora.Core.Application.Groups.Create;
 using Authora.Core.Application.Groups.Delete;
 using Authora.Core.Application.Groups.Get;
@@ -16,7 +14,6 @@ using Authora.Core.Application.Groups.GetAll;
 using Authora.Core.Application.Groups.GetMembers;
 using Authora.Core.Application.Groups.RemoveMember;
 using Authora.Core.Application.Groups.RemoveApiRole;
-using Authora.Core.Application.Groups.RemoveRole;
 using Authora.Core.Application.Groups.Update;
 using Authora.Core.Application.Paging;
 
@@ -30,7 +27,6 @@ namespace Authora.Api.Controllers;
 /// </summary>
 /// <param name="addGroupMemberService">The Service to add a User to the Group.</param>
 /// <param name="assignGroupApiRoleService">The Service to assign an API Role to the Group.</param>
-/// <param name="assignGroupRoleService">The Service to assign a Role to the Group.</param>
 /// <param name="createGroupService">The Service to create the Group.</param>
 /// <param name="deleteGroupService">The Service to delete the Group.</param>
 /// <param name="getAllGroupsService">The Service to get all Groups.</param>
@@ -38,7 +34,6 @@ namespace Authora.Api.Controllers;
 /// <param name="getGroupService">The Service to get the Group.</param>
 /// <param name="removeGroupMemberService">The Service to remove a User from the Group.</param>
 /// <param name="removeGroupApiRoleService">The Service to remove an API Role from the Group.</param>
-/// <param name="removeGroupRoleService">The Service to remove a Role from the Group.</param>
 /// <param name="updateGroupService">The Service to update the Group.</param>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
@@ -47,7 +42,6 @@ namespace Authora.Api.Controllers;
 public sealed class GroupsController(
     AddGroupMemberService addGroupMemberService,
     AssignGroupApiRoleService assignGroupApiRoleService,
-    AssignGroupRoleService assignGroupRoleService,
     CreateGroupService createGroupService,
     DeleteGroupService deleteGroupService,
     GetAllGroupsService getAllGroupsService,
@@ -55,7 +49,6 @@ public sealed class GroupsController(
     GetGroupService getGroupService,
     RemoveGroupMemberService removeGroupMemberService,
     RemoveGroupApiRoleService removeGroupApiRoleService,
-    RemoveGroupRoleService removeGroupRoleService,
     UpdateGroupService updateGroupService) : ControllerBase
 {
     /// <summary>
@@ -64,7 +57,7 @@ public sealed class GroupsController(
     /// <remarks>
     ///     Leading and trailing whitespace is trimmed from the Display Name and the Description before the Group is
     ///     saved. The Name must not contain whitespace.
-    ///     New Groups have no Roles and no members.
+    ///     New Groups have no API Roles and no members.
     /// </remarks>
     /// <param name="request">The request to create the Group.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -79,7 +72,6 @@ public sealed class GroupsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Create)]
     public async Task<IActionResult> Create(
         CreateGroupRequest request,
         CancellationToken cancellationToken)
@@ -97,7 +89,7 @@ public sealed class GroupsController(
     ///     Deletes the Group based on the given Id.
     /// </summary>
     /// <remarks>
-    ///     All memberships end, so the members lose the Roles of the Group on their next request, unless they have
+    ///     All memberships end, so the members lose the API Roles of the Group on their next request, unless they have
     ///     them directly or through another Group. The Users themselves are not changed.
     ///     This operation is idempotent: deleting a Group that does not exist also succeeds.
     /// </remarks>
@@ -109,7 +101,6 @@ public sealed class GroupsController(
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Delete)]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken)
@@ -129,7 +120,6 @@ public sealed class GroupsController(
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<GetAllGroupsResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Read)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var groups = await getAllGroupsService.ExecuteAsync(cancellationToken);
@@ -143,14 +133,13 @@ public sealed class GroupsController(
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the Group, or 404 Not Found if the Group does not exist.</returns>
-    /// <response code="200">Responds with the Group matching the given Id, including its Roles.</response>
+    /// <response code="200">Responds with the Group matching the given Id, including its API Roles.</response>
     /// <response code="404">Responds with problem details if no Group with the given Id exists.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<GetGroupResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Read)]
     public async Task<IActionResult> Get(
         Guid id,
         CancellationToken cancellationToken)
@@ -192,7 +181,6 @@ public sealed class GroupsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Update)]
     public async Task<IActionResult> Update(
         Guid id,
         UpdateGroupRequest request,
@@ -207,73 +195,9 @@ public sealed class GroupsController(
     }
 
     /// <summary>
-    ///     Assigns a Role to the Group, so every member has it.
-    /// </summary>
-    /// <remarks>
-    ///     This operation is idempotent: assigning a Role that is already assigned also succeeds.
-    ///     The administrator Role can only be assigned to Users directly.
-    /// </remarks>
-    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
-    /// <param name="roleId" example="0199d1a2-7c3e-7b4a-9f10-2c963f66afa6">Id of the Role.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content once the Role is assigned.</returns>
-    /// <response code="204">Responds with no content once the Role was assigned.</response>
-    /// <response code="403">Responds with problem details if the caller does not hold all Permissions of the Role. Administrators are exempt.</response>
-    /// <response code="404">Responds with problem details if no Group or no Role with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the Role is the administrator Role.</response>
-    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpPut("{id:guid}/roles/{roleId:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.AssignRoles)]
-    public async Task<IActionResult> AssignRole(
-        Guid id,
-        Guid roleId,
-        CancellationToken cancellationToken)
-    {
-        await assignGroupRoleService.ExecuteAsync(id, roleId, cancellationToken);
-
-        return NoContent();
-    }
-
-    /// <summary>
-    ///     Removes a Role from the Group.
-    /// </summary>
-    /// <remarks>
-    ///     The members lose the Role on their next request, unless they have it directly or through another Group.
-    ///     This operation is idempotent: removing a Role that is not assigned also succeeds.
-    /// </remarks>
-    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
-    /// <param name="roleId" example="0199d1a2-7c3e-7b4a-9f10-2c963f66afa6">Id of the Role.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content once the Role is removed.</returns>
-    /// <response code="204">Responds with no content once the Role was removed, or if the Role was not assigned.</response>
-    /// <response code="404">Responds with problem details if no Group with the given Id exists.</response>
-    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpDelete("{id:guid}/roles/{roleId:guid}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.AssignRoles)]
-    public async Task<IActionResult> RemoveRole(
-        Guid id,
-        Guid roleId,
-        CancellationToken cancellationToken)
-    {
-        await removeGroupRoleService.ExecuteAsync(id, roleId, cancellationToken);
-
-        return NoContent();
-    }
-
-    /// <summary>
     ///     Assigns an API Role to the Group, so every member has it.
     /// </summary>
     /// <remarks>
-    ///     API Roles hold no Permissions of Authora, so any caller with the Permission may assign them, except to a
-    ///     Group they are a member of: only an administrator can give themselves API Roles.
     ///     This operation is idempotent: assigning an API Role that is already assigned also succeeds.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
@@ -281,15 +205,12 @@ public sealed class GroupsController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the API Role is assigned.</returns>
     /// <response code="204">Responds with no content once the API Role was assigned.</response>
-    /// <response code="403">Responds with problem details if the caller is a member of the Group. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no Group or no API Role with the given Id exists.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}/api-roles/{apiRoleId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.AssignApiRoles)]
     public async Task<IActionResult> AssignApiRole(
         Guid id,
         Guid apiRoleId,
@@ -318,7 +239,6 @@ public sealed class GroupsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.AssignApiRoles)]
     public async Task<IActionResult> RemoveApiRole(
         Guid id,
         Guid apiRoleId,
@@ -349,7 +269,6 @@ public sealed class GroupsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.Read)]
     public async Task<IActionResult> GetMembers(
         Guid id,
         CancellationToken cancellationToken,
@@ -365,7 +284,7 @@ public sealed class GroupsController(
     }
 
     /// <summary>
-    ///     Adds a User to the Group, so the User has all Roles of the Group.
+    ///     Adds a User to the Group, so the User has all API Roles of the Group.
     /// </summary>
     /// <remarks>
     ///     This operation is idempotent: adding a User who is already a member also succeeds.
@@ -375,17 +294,14 @@ public sealed class GroupsController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the User is a member.</returns>
     /// <response code="204">Responds with no content once the User was added.</response>
-    /// <response code="403">Responds with problem details if the Roles of the Group or the User have Permissions that the caller does not hold, or the Group has API Roles and the caller lacks groups.assign-api-roles or adds themselves. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no Group or no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}/members/{userId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.ManageMembers)]
     public async Task<IActionResult> AddMember(
         Guid id,
         Guid userId,
@@ -400,7 +316,7 @@ public sealed class GroupsController(
     ///     Removes a User from the Group.
     /// </summary>
     /// <remarks>
-    ///     The User loses the Roles of the Group on their next request, unless they have them directly or through
+    ///     The User loses the API Roles of the Group on their next request, unless they have them directly or through
     ///     another Group. This operation is idempotent: removing a User who is not a member also succeeds.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
@@ -416,7 +332,6 @@ public sealed class GroupsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Groups.ManageMembers)]
     public async Task<IActionResult> RemoveMember(
         Guid id,
         Guid userId,

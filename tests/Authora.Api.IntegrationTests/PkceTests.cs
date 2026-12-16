@@ -182,10 +182,10 @@ public sealed class PkceTests(AuthoraApiFactory factory) : IClassFixture<Authora
     }
 
     [Fact]
-    public async Task MakePkceOptional_WithoutUpdatePermission_IsForbidden()
+    public async Task MakePkceOptional_AsViewer_IsForbidden()
     {
         var token = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Clients.Read),
+            await factory.CreateUserAsync(AdminRole.Viewer),
             [AdminApiScope.Name]);
         var (clientId, _) = await CreateConfidentialClientAsync(isPkceOptional: false);
 

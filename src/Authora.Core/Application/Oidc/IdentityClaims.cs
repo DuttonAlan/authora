@@ -17,7 +17,7 @@ namespace Authora.Core.Application.Oidc;
 ///         (e.g. <c>picture</c> or <c>birthdate</c>) are never returned, not even as <c>null</c>.
 ///     </para>
 ///     <para>
-///         Authora's admin Roles and Permissions are never released: they only control access to the admin API,
+///         The admin role of the User is never released: it only controls access to the admin API,
 ///         which loads them on every request. Applications get released Groups instead (<see cref="Groups"/>), and
 ///         APIs their own API Roles in Access Tokens, see <see cref="OAuth.Claims.ApplicationClaims"/>.
 ///     </para>

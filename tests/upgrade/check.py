@@ -160,8 +160,10 @@ def check_data(state):
     expect(set(state["key_ids"]) <= set(key_ids()), "A key that signed tokens before is no longer published.")
 
     api = administrator()
-    permissions = {permission["name"] for permission in api("GET", f"/users/{state['user_id']}/permissions")}
-    expect(permissions == {"groups.read"}, f"The User has other Permissions: {permissions}")
+    user = api("GET", f"/users/{state['user_id']}")
+    expect(user["role"] is None, f"A custom Role became the admin role {user['role']}.")
+    groups = {group["name"] for group in api("GET", f"/users/{state['user_id']}/groups")}
+    expect(groups == {"staff"}, f"The User is in other Groups: {groups}")
     verification = api("GET", "/audit-events/verification")
     expect(verification["isIntact"] and verification["eventsChecked"] > 0, f"The audit log is not intact: {verification}")
     return api
@@ -174,6 +176,7 @@ def seed(state):
                                      "password": state["password"]}, 201)["id"]
     state["user_id"] = user_id
 
+    # Custom Roles end with the upgrade; the Group and its members stay.
     permission = next(p["id"] for p in api("GET", "/permissions") if p["name"] == "groups.read")
     role = api("POST", "/roles", {"name": "reader", "displayName": "Reader"}, 201)["id"]
     api("PUT", f"/roles/{role}/permissions/{permission}", status=204)

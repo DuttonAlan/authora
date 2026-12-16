@@ -4,11 +4,16 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 
 using Authora.Api.Authentication;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Domain.Enums;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -17,9 +22,11 @@ namespace Authora.Api.IntegrationTests;
 /// </summary>
 public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
-    // Any admin endpoint works, they all share the same policies.
+    // Any admin endpoint works, they all share the same policy.
     private const string Endpoint = "/api/users";
-    private const string RequiredPermission = PermissionNames.Users.Read;
+
+    // Returns only the own User, so everyone with the admin Scope can call it.
+    private const string OwnUserEndpoint = "/api/me";
 
     private readonly HttpClient _client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false });
 
@@ -83,9 +90,9 @@ public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task RequestWithoutPermission_IsForbidden()
+    public async Task RequestWithoutAdminRole_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Roles.Read);
+        var userId = await factory.CreateUserAsync();
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var response = await SendAsync(token);
@@ -96,10 +103,12 @@ public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Empty(response.Headers.WwwAuthenticate);
     }
 
-    [Fact]
-    public async Task RequestWithPermission_Succeeds()
+    [Theory]
+    [InlineData(AdminRole.Viewer)]
+    [InlineData(AdminRole.Administrator)]
+    public async Task RequestWithAdminRole_Succeeds(AdminRole role)
     {
-        var userId = await factory.CreateUserAsync(RequiredPermission);
+        var userId = await factory.CreateUserAsync(role);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var response = await SendAsync(token);
@@ -108,20 +117,62 @@ public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task RequestOfAdministrator_Succeeds()
+    public async Task EveryEndpoint_RefusesAUserWithoutAdminRole()
     {
-        var userId = await factory.CreateAdministratorAsync();
-        var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(), [AdminApiScope.Name]);
 
-        using var response = await SendAsync(token);
+        foreach (var (method, path) in GetAdminEndpoints())
+        {
+            Assert.Equal((method, path, HttpStatusCode.Forbidden), (method, path, await SendAsync(method, path, token)));
+        }
+    }
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    [Fact]
+    public async Task EveryChangingEndpoint_RefusesAViewer()
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
+        var changing = GetAdminEndpoints().Where(endpoint => endpoint.Method != HttpMethod.Get).ToList();
+
+        Assert.Contains((HttpMethod.Put, $"/api/users/{Guid.Empty}/role"), changing);
+        Assert.Contains((HttpMethod.Delete, $"/api/users/{Guid.Empty}/role"), changing);
+
+        foreach (var (method, path) in changing)
+        {
+            Assert.Equal((method, path, HttpStatusCode.Forbidden), (method, path, await SendAsync(method, path, token)));
+        }
+    }
+
+    [Fact]
+    public async Task EveryReadingEndpoint_IsOpenToAViewer()
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
+        var reading = GetAdminEndpoints().Where(endpoint => endpoint.Method == HttpMethod.Get).ToList();
+
+        Assert.NotEmpty(reading);
+
+        // The Ids do not exist and parameters are missing, so some answer 404 or 400, but none refuses the caller.
+        foreach (var (method, path) in reading)
+        {
+            var status = await SendAsync(method, path, token);
+
+            Assert.True(
+                status is HttpStatusCode.OK or HttpStatusCode.NotFound or HttpStatusCode.BadRequest,
+                $"{method} {path} answered {status}");
+        }
+    }
+
+    [Fact]
+    public async Task OwnUser_NeedsNoAdminRole()
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(), [AdminApiScope.Name]);
+
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(HttpMethod.Get, OwnUserEndpoint, token));
     }
 
     [Fact]
     public async Task RoleRemovedBetweenRequests_TakesEffectOnNextRequest()
     {
-        var userId = await factory.CreateUserAsync(RequiredPermission);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using (var response = await SendAsync(token))
@@ -129,12 +180,54 @@ public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixtu
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        await factory.RemoveRolesAsync(userId);
+        await factory.SetRoleAsync(userId, role: null);
 
         using (var response = await SendAsync(token))
         {
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         }
+    }
+
+    /// <summary>
+    ///     Gets the admin endpoints that the running app serves, so a new one is tested without adding it here.
+    /// </summary>
+    private List<(HttpMethod Method, string Path)> GetAdminEndpoints()
+    {
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("api/", StringComparison.Ordinal) == true)
+            .SelectMany(endpoint => endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods
+                .Select(method => (Method: new HttpMethod(method), Path: GetPath(endpoint))))
+            .Where(endpoint => endpoint.Path != OwnUserEndpoint)
+            .ToList();
+
+        Assert.True(endpoints.Count > 50, $"Only {endpoints.Count} admin endpoints were found.");
+
+        return [.. endpoints, (HttpMethod.Get, "/health/details")];
+    }
+
+    // Every route parameter is an Id, also where the route does not constrain it.
+    private static string GetPath(RouteEndpoint endpoint)
+    {
+        return "/" + string.Join('/', endpoint.RoutePattern.PathSegments
+            .Select(segment => string.Concat(segment.Parts.Select(part => part is RoutePatternLiteralPart literal
+                ? literal.Content
+                : Guid.Empty.ToString()))));
+    }
+
+    private async Task<HttpStatusCode> SendAsync(HttpMethod method, string path, string accessToken)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+        if (method == HttpMethod.Post || method == HttpMethod.Put)
+        {
+            request.Content = JsonContent.Create(new { });
+        }
+
+        using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        return response.StatusCode;
     }
 
     private async Task<HttpResponseMessage> SendAsync(string accessToken)

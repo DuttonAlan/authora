@@ -1429,7 +1429,7 @@ button.link {
     gap: 6px;
 }
 
-/* Scopes, Permissions and Grant Types: the identifiers Clients and the API use, written as they are sent. */
+/* Scopes and Grant Types: the identifiers Clients and the API use, written as they are sent. */
 code.token {
     display: inline-block;
     padding: 1px 7px;
@@ -2469,41 +2469,6 @@ a.bar-list-row:hover {
 
 .chain.compact .chain-link {
     padding: 6px 0;
-}
-
-/* Roles: Permissions grouped by area */
-
-.permission-areas {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-    gap: 16px;
-}
-
-.permission-area {
-    min-width: 0;
-    padding: 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-}
-
-.permission-area h3, .permission-area legend {
-    margin-bottom: 10px;
-    color: var(--text-2);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: capitalize;
-}
-
-.permission-area legend {
-    float: left;
-    width: 100%;
-    padding: 0;
-}
-
-.permission-area .checks {
-    clear: both;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
 }
 
 /*

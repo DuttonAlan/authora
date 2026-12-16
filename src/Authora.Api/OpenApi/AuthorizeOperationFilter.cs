@@ -4,6 +4,7 @@
 
 using System.Globalization;
 
+using Authora.Api.Authorization;
 using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.Authorization;
@@ -37,14 +38,13 @@ public sealed class AuthorizeOperationFilter : IOperationFilter
             return;
         }
 
-        var permissions = metadata.OfType<IAuthorizeData>()
-            .Select(authorize => authorize.Policy)
-            .Where(policy => policy is not null && PermissionNames.All.Contains(policy))
-            .ToList();
+        var policies = metadata.OfType<IAuthorizeData>().Select(authorize => authorize.Policy);
 
-        if (permissions.Count > 0)
+        if (policies.Contains(AuthorizationPolicies.AdminApi))
         {
-            operation.Description = $"{operation.Description}\n\nRequires the Permission `{string.Join("`, `", permissions)}`.".Trim();
+            var role = HttpMethods.IsGet(context.ApiDescription.HttpMethod ?? string.Empty) ? "Viewer or Administrator" : "Administrator";
+
+            operation.Description = $"{operation.Description}\n\nRequires the admin role {role}.".Trim();
         }
 
         operation.Responses ??= [];
@@ -53,7 +53,7 @@ public sealed class AuthorizeOperationFilter : IOperationFilter
             new OpenApiResponse { Description = "The Access Token is missing or not active." });
         operation.Responses.TryAdd(
             StatusCodes.Status403Forbidden.ToString(CultureInfo.InvariantCulture),
-            new OpenApiResponse { Description = $"The Access Token lacks the Scope `{AdminApiScope.Name}`, or the User lacks the Permission." });
+            new OpenApiResponse { Description = $"The Access Token lacks the Scope `{AdminApiScope.Name}`, or the User lacks the admin role." });
 
         operation.Security ??= [];
         operation.Security.Add(new OpenApiSecurityRequirement

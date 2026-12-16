@@ -12,7 +12,7 @@ using Authora.Api.Pages.Account;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain;
-using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -325,9 +325,9 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task RequireMfa_WithoutUpdatePermission_IsForbidden()
+    public async Task RequireMfa_AsViewer_IsForbidden()
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Clients.Read), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
         var (clientId, _) = await factory.CreatePublicClientAsync("openid");
 
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}/mfa-required", token));
@@ -342,13 +342,15 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, await SendAsync(HttpMethod.Get, "/api/me", token));
     }
 
-    [Fact]
-    public async Task AdminApi_AdministratorRequirement_RejectsTokensWithoutMfa()
+    [Theory]
+    [InlineData(AdminRole.Viewer)]
+    [InlineData(AdminRole.Administrator)]
+    public async Task AdminApi_AdministratorRequirement_RejectsTokensWithoutMfa(AdminRole role)
     {
         await using var required = RequireMfaForAdministrators();
         using var client = required.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress });
 
-        var userId = await factory.CreateAdministratorAsync();
+        var userId = await factory.CreateUserAsync(role);
 
         // Whichever Client the token was issued to.
         var passwordOnly = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
@@ -370,7 +372,7 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task AdminApi_AdministratorRequirement_DoesNotApplyToUsersWithoutPermissions()
+    public async Task AdminApi_AdministratorRequirement_DoesNotApplyToUsersWithoutAdminRole()
     {
         await using var required = RequireMfaForAdministrators();
         using var client = required.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress });
@@ -390,7 +392,7 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
             new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
-        await AssignAdministratorRoleAsync(userId);
+        await factory.SetRoleAsync(userId, AdminRole.Administrator);
 
         using var response = await SignInAsync(client, email, SecurityModel.PagePath);
 
@@ -402,7 +404,7 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task SignIn_UserWithoutPermissions_IsNotAskedToSetUpAFactor()
+    public async Task SignIn_UserWithoutAdminRole_IsNotAskedToSetUpAFactor()
     {
         await using var required = RequireMfaForAdministrators();
         using var client = required.CreateClient(
@@ -507,17 +509,6 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     private async Task<string> IssueAdminTokenAsync()
     {
         return await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
-    }
-
-    private async Task AssignAdministratorRoleAsync(Guid userId)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-
-        var user = await context.Users.SingleAsync(user => user.Id == userId, TestContext.Current.CancellationToken);
-        user.AssignRole(await context.Roles.SingleAsync(role => role.Name == Role.AdministratorName, TestContext.Current.CancellationToken));
-
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     // Starts a step-up on its page and completes it with the fake factor; returns the new Session token.

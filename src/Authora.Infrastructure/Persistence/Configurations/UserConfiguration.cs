@@ -64,21 +64,6 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.HasIndex(x => x.NormalizedEmail)
             .IsUnique();
 
-        builder.HasMany(x => x.Roles)
-            .WithMany()
-            .UsingEntity<Dictionary<string, object>>(
-                "UserRole",
-                right => right.HasOne<Role>().WithMany().HasForeignKey("RoleId").OnDelete(DeleteBehavior.Cascade),
-                left => left.HasOne<User>().WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Cascade),
-                join =>
-                {
-                    join.ToTable("user_roles", Schemas.Identity);
-                    join.HasKey("UserId", "RoleId");
-                });
-
-        builder.Navigation(x => x.Roles)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
-
         builder.HasMany(x => x.Groups)
             .WithMany()
             .UsingEntity<Dictionary<string, object>>(

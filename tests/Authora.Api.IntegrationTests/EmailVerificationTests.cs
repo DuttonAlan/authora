@@ -364,9 +364,9 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
     }
 
     [Fact]
-    public async Task Administrator_WithoutPermission_IsForbidden()
+    public async Task Viewer_IsForbidden()
     {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var callerId = await factory.CreateUserAsync(AdminRole.Viewer);
         var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
 
@@ -377,19 +377,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
         Assert.Empty(factory.EmailSender.SentTo(email));
         Assert.False((await GetUserAsync(userId)).IsEmailVerified);
-    }
-
-    [Fact]
-    public async Task Administrator_CannotMarkAnAdministratorVerified_WithoutBeingOne()
-    {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Update);
-        var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
-        var administratorId = await factory.CreateAdministratorAsync();
-
-        using var mark = await MarkVerifiedAsync(callerToken, administratorId);
-
-        Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
-        Assert.False((await GetUserAsync(administratorId)).IsEmailVerified);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ const chain = [
           <div class="tile-text">
             <h3>Users and access</h3>
             <p>
-              Users, Groups and Roles with fine-grained Permissions, in a browser interface and a REST API for
+              Users, Groups and Roles for your applications, in a browser interface and a REST API for
               everything in it.
               <a class="home-more" :href="withBase('/how-to/manage-users-and-access')">Learn more</a>
             </p>

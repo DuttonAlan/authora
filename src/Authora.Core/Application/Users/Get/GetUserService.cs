@@ -19,7 +19,7 @@ public sealed class GetUserService(
     SignInMethodChecker signInMethodChecker)
 {
     /// <summary>
-    ///     Gets a User based on the Id, including its directly assigned Roles.
+    ///     Gets a User based on the Id, including its admin role.
     /// </summary>
     /// <param name="id">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -34,11 +34,6 @@ public sealed class GetUserService(
         {
             return null;
         }
-
-        var roles = user.Roles
-            .OrderBy(role => role.Name, StringComparer.Ordinal)
-            .Select(role => new UserRoleResponse(role.Id, role.Name, role.DisplayName))
-            .ToList();
 
         // Also a lockout in one of the User's own browsers only, so an administrator sees it and can end it.
         var deviceLockoutEndAt = await deviceRepository.GetLockoutEnd(user.Id, cancellationToken);
@@ -61,6 +56,6 @@ public sealed class GetUserService(
             user.LastLoginAt,
             user.CreatedAt,
             user.ModifiedAt,
-            roles);
+            user.Role);
     }
 }

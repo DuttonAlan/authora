@@ -14,7 +14,7 @@ namespace Authora.Core.Application.Groups.Get;
 public sealed class GetGroupService(IGroupRepository groupRepository)
 {
     /// <summary>
-    ///     Gets a Group based on the Id, including its Roles.
+    ///     Gets a Group based on the Id, including its API Roles.
     /// </summary>
     /// <param name="id">Id of the Group.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -30,11 +30,6 @@ public sealed class GetGroupService(IGroupRepository groupRepository)
             return null;
         }
 
-        var roles = group.Roles
-            .OrderBy(role => role.Name, StringComparer.Ordinal)
-            .Select(role => new GroupRoleResponse(role.Id, role.Name, role.DisplayName))
-            .ToList();
-
         var apiRoles = group.ApiRoles
             .Select(AssignedApiRoleResponse.From)
             .OrderBy(apiRole => apiRole.ClientName, StringComparer.Ordinal)
@@ -49,7 +44,6 @@ public sealed class GetGroupService(IGroupRepository groupRepository)
             group.Description,
             group.CreatedAt,
             group.ModifiedAt,
-            roles,
             group.IsReleased,
             apiRoles);
     }

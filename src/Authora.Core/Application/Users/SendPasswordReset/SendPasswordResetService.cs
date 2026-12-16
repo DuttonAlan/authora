@@ -5,7 +5,6 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.OAuth;
@@ -29,7 +28,6 @@ namespace Authora.Core.Application.Users.SendPasswordReset;
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
 /// <param name="emailComposer">Builds the email.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the email.</param>
 /// <param name="logger">The Logger to record the email.</param>
@@ -40,7 +38,6 @@ public sealed class SendPasswordResetService(
     IEmailSender emailSender,
     EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
-    PrivilegeGuard privilegeGuard,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<SendPasswordResetService> logger)
@@ -53,7 +50,6 @@ public sealed class SendPasswordResetService(
     /// <returns>A Task that completes once the mail server accepted the email.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when email delivery is not configured, or the User is deleted or deactivated.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     /// <exception cref="EmailDeliveryException">Thrown when the mail server could not be reached or rejected the email.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -72,7 +68,7 @@ public sealed class SendPasswordResetService(
         Domain.Entities.User user;
         string token;
 
-        await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
+        await using (var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken))
         {
             user = await userRepository.GetUserById(id, cancellationToken)
                 ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -83,8 +79,6 @@ public sealed class SendPasswordResetService(
             {
                 throw new ConflictException("The User is deactivated. Activate the User first.");
             }
-
-            await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
             // Joins the transaction, so the token is only saved if the check passed.
             token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, lifetime, cancellationToken);

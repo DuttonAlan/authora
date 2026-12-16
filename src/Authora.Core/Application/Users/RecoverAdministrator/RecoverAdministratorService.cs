@@ -24,7 +24,7 @@ namespace Authora.Core.Application.Users.RecoverAdministrator;
 ///     or password when no other administrator can help.
 /// </summary>
 /// <remarks>
-///     It checks no Permission, because whoever runs commands on the server controls Authora anyway. Never call it from
+///     It checks no admin role, because whoever runs commands on the server controls Authora anyway. Never call it from
 ///     a request.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load and save the administrator.</param>
@@ -64,7 +64,7 @@ public sealed class RecoverAdministratorService(
     {
         ArgumentNullException.ThrowIfNull(email);
 
-        // The lock of every change of rights, so the User cannot lose the administrator Role meanwhile.
+        // The lock of every change of an admin role, so the User cannot lose theirs meanwhile.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var found = await userRepository.GetUserByNormalizedEmail(User.Normalize(email), cancellationToken);
@@ -75,7 +75,7 @@ public sealed class RecoverAdministratorService(
             throw new NotFoundException("No User has this Email.");
         }
 
-        if (!user.Roles.Any(role => role.IsAdministrator))
+        if (user.Role != AdminRole.Administrator)
         {
             throw new ConflictException("The User is not an administrator. An administrator can help them in the admin interface.");
         }

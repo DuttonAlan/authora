@@ -4,7 +4,6 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Enums;
@@ -24,14 +23,12 @@ namespace Authora.Core.Application.Users.SendEmailVerification;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="emailVerificationSender">Issues the token and builds the email.</param>
 /// <param name="emailSender">Sends the email.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="auditLog">The audit log to record the email.</param>
 /// <param name="logger">The Logger to record the email.</param>
 public sealed class SendEmailVerificationService(
     IUserRepository userRepository,
     EmailVerificationSender emailVerificationSender,
     IEmailSender emailSender,
-    PrivilegeGuard privilegeGuard,
     IAuditLog auditLog,
     ILogger<SendEmailVerificationService> logger)
 {
@@ -43,7 +40,6 @@ public sealed class SendEmailVerificationService(
     /// <returns>A Task that completes once the mail server accepted the email.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when email delivery is not configured, the User is deleted or deactivated, or their Email is already verified.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     /// <exception cref="EmailDeliveryException">Thrown when the mail server could not be reached or rejected the email.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -56,7 +52,7 @@ public sealed class SendEmailVerificationService(
         Domain.Entities.User user;
         EmailMessage message;
 
-        await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
+        await using (var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken))
         {
             user = await userRepository.GetUserById(id, cancellationToken)
                 ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -72,8 +68,6 @@ public sealed class SendEmailVerificationService(
             {
                 throw new ConflictException("The Email of the User is already verified.");
             }
-
-            await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
             // Joins the transaction, so the token is only saved if the check passed.
             message = await emailVerificationSender.PrepareAsync(user, cancellationToken);

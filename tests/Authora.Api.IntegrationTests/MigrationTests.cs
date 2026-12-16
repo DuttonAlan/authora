@@ -7,6 +7,7 @@ using System.Text;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
+using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Paging;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -36,6 +37,9 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
 
     // The last migration of version 0.7.0.
     private const string LastMigrationOfVersion07 = "RemoveBrandingDesignAndPattern";
+
+    // The last migration before the admin roles became fixed.
+    private const string LastMigrationWithCustomRoles = "RemoveEmailCodeAfterPassword";
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -89,12 +93,11 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
-    public async Task RemovedWebhooks_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
+    public async Task RemovedWebhooks_AreDeleted_AndTheirAuditEventsStillVerify()
     {
         await using var context = await CreateDatabaseAsync("authora_webhooks");
         await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
         await AddWebhookAsync(context);
-        await AddRoleAsync(context, "audit.read", "webhooks.read", "webhooks.manage");
 
         var webhookId = Guid.NewGuid().ToString();
         var occurredAt = DateTime.UtcNow.AddMinutes(-5);
@@ -102,14 +105,13 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         await AssertRemovedFeatureAsync(
             context,
             "webhook",
-            "webhooks.",
             "webhook%",
             AuditEvent.Create("webhook.created", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "webhook", webhookId, "Name 'SIEM'"),
             AuditEvent.Create("webhook.disabled", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "webhook", webhookId, "TooManyFailures"));
     }
 
     [Fact]
-    public async Task RemovedEmailTemplates_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
+    public async Task RemovedEmailTemplates_AreDeleted_AndTheirAuditEventsStillVerify()
     {
         await using var context = await CreateDatabaseAsync("authora_email_templates");
         await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
@@ -119,21 +121,19 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             VALUES (gen_random_uuid(), 'PasswordReset', 'en', 'Custom subject', now());
             """,
             Cancellation);
-        await AddRoleAsync(context, "audit.read", "email-templates.read", "email-templates.update");
 
         var occurredAt = DateTime.UtcNow.AddMinutes(-5);
 
         await AssertRemovedFeatureAsync(
             context,
             "email-template",
-            "email-templates.",
             "email_templates",
             AuditEvent.Create("email-template.updated", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "email-template", "password-reset", "Language en, subject 'Custom subject', button built-in, intro built-in, outro built-in"),
             AuditEvent.Create("email-template.reset", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "email-template", "password-reset", "Language en"));
     }
 
     [Fact]
-    public async Task RemovedUserAttributes_AreDeletedWithTheirPermissions_AndTheirAuditEventsStillVerify()
+    public async Task RemovedUserAttributes_AreDeleted_AndTheirAuditEventsStillVerify()
     {
         await using var context = await CreateDatabaseAsync("authora_user_attributes");
         await context.GetService<IMigrator>().MigrateAsync(LastMigrationOfVersion07, Cancellation);
@@ -152,7 +152,6 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             UPDATE identity.users SET "Attributes" = jsonb_build_object('department', 'Sales');
             """,
             Cancellation);
-        await AddRoleAsync(context, "audit.read", "user-attributes.read", "user-attributes.manage");
 
         var attributeId = Guid.NewGuid().ToString();
         var occurredAt = DateTime.UtcNow.AddMinutes(-5);
@@ -160,7 +159,6 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         await AssertRemovedFeatureAsync(
             context,
             "user-attribute",
-            "user-attributes.",
             "%_attributes",
             AuditEvent.Create("user-attribute.created", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "user-attribute", attributeId, "Name 'department'"),
             AuditEvent.Create("user-attribute.deleted", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "user-attribute", attributeId, "Name 'department'"));
@@ -284,20 +282,76 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
         await AssertEventsStillVerifyAsync(scope.ServiceProvider, "branding", head, first, second);
     }
 
+    [Fact]
+    public async Task FixedAdminRoles_KeepAdministrators_EndOtherRoles_AndTheirAuditEventsStillVerify()
+    {
+        await using var context = await CreateDatabaseAsync("authora_admin_roles");
+        await context.GetService<IMigrator>().MigrateAsync(LastMigrationWithCustomRoles, Cancellation);
+
+        await AddUserAsync(context, "administrator@example.com");
+        await AddUserAsync(context, "both@example.com");
+        await AddUserAsync(context, "custom@example.com");
+        await AddUserAsync(context, "group@example.com");
+        await AddUserAsync(context, "none@example.com");
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO identity.roles ("Id", "Name", "DisplayName", "IsSystem", "CreatedAt")
+            VALUES (gen_random_uuid(), 'admin', 'Administrator', true, now()),
+                   (gen_random_uuid(), 'operations', 'Operations', false, now());
+
+            INSERT INTO identity.permissions ("Id", "Name", "CreatedAt") VALUES (gen_random_uuid(), 'users.read', now());
+            INSERT INTO identity.role_permissions ("RoleId", "PermissionId") SELECT r."Id", p."Id" FROM identity.roles r CROSS JOIN identity.permissions p;
+
+            INSERT INTO identity.user_roles ("UserId", "RoleId")
+            SELECT u."Id", r."Id" FROM identity.users u CROSS JOIN identity.roles r
+            WHERE (u."Email" IN ('administrator@example.com', 'both@example.com') AND r."Name" = 'admin')
+               OR (u."Email" IN ('custom@example.com', 'both@example.com') AND r."Name" = 'operations');
+
+            INSERT INTO identity.groups ("Id", "Name", "DisplayName", "CreatedAt") VALUES (gen_random_uuid(), 'support', 'Support', now());
+            INSERT INTO identity.group_members ("GroupId", "UserId") SELECT g."Id", u."Id" FROM identity.groups g CROSS JOIN identity.users u WHERE u."Email" = 'group@example.com';
+            INSERT INTO identity.group_roles ("GroupId", "RoleId") SELECT g."Id", r."Id" FROM identity.groups g CROSS JOIN identity.roles r WHERE r."Name" = 'operations';
+
+            INSERT INTO identity.scopes ("Id", "Name", "DisplayName", "IsSystem", "Description", "CreatedAt")
+            VALUES (gen_random_uuid(), 'authora.admin', 'Administer Authora', true, 'Manage Users, Roles, Scopes and Clients of Authora with your Permissions.', now());
+            """,
+            Cancellation);
+
+        var roleId = Guid.NewGuid().ToString();
+        var occurredAt = DateTime.UtcNow.AddMinutes(-5);
+        var first = AuditEvent.Create("role.created", AuditOutcome.Succeeded, occurredAt, null, null, "203.0.113.7", "role", roleId, "Name 'operations'");
+        var second = AuditEvent.Create("role.permission-granted", AuditOutcome.Succeeded, occurredAt.AddMinutes(1), null, null, null, "role", roleId, "Permission 'users.read'");
+        var head = await SealAsync(context, first, second);
+
+        await context.Database.MigrateAsync(Cancellation);
+
+        var roles = await context.Users.AsNoTracking().ToDictionaryAsync(user => user.Email, user => user.Role, Cancellation);
+        Assert.Equal(AdminRole.Administrator, roles["administrator@example.com"]);
+        Assert.Equal(AdminRole.Administrator, roles["both@example.com"]);
+        Assert.Null(roles["custom@example.com"]);
+        Assert.Null(roles["group@example.com"]);
+        Assert.Null(roles["none@example.com"]);
+
+        // The Group and its members stay.
+        Assert.Equal(1, await context.Users.CountAsync(user => user.Email == "group@example.com" && user.Groups.Any(group => group.Name == "support"), Cancellation));
+        Assert.Equal(AdminApiScope.Description, (await context.Scopes.AsNoTracking().SingleAsync(scope => scope.Name == AdminApiScope.Name, Cancellation)).Description);
+
+        await using var upgraded = StartUpgraded(context);
+        await using var scope = upgraded.Services.CreateAsyncScope();
+        await AssertEventsStillVerifyAsync(scope.ServiceProvider, "role", head, first, second);
+    }
+
     /// <summary>
-    ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables and
-    ///     Permissions are gone, while the events can still be searched, exported and verified.
+    ///     Seals two audit events of a feature that was removed, upgrades the database, and checks that its tables are
+    ///     gone, while the events can still be searched, exported and verified.
     /// </summary>
     /// <param name="context">The database with the older schema.</param>
     /// <param name="area">The Area of the events, which is also their target type.</param>
-    /// <param name="permissionPrefix">The start of the names of the removed Permissions.</param>
     /// <param name="tablePattern">The removed tables, as a pattern for <c>LIKE</c>.</param>
     /// <param name="first">The earlier event.</param>
     /// <param name="second">The later event, with the same target.</param>
     private async Task AssertRemovedFeatureAsync(
         AuthoraContext context,
         string area,
-        string permissionPrefix,
         string tablePattern,
         AuditEvent first,
         AuditEvent second)
@@ -306,15 +360,8 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
 
         await context.Database.MigrateAsync(Cancellation);
 
-        // Starts Authora on the upgraded database, which seeds the Permissions.
         await using var upgraded = StartUpgraded(context);
         await using var scope = upgraded.Services.CreateAsyncScope();
-
-        Assert.False(await context.Permissions.AnyAsync(permission => permission.Name.StartsWith(permissionPrefix), Cancellation));
-
-        // The Role keeps its other Permissions.
-        var role = await context.Roles.AsNoTracking().Include(role => role.Permissions).SingleAsync(role => role.Name == "operations", Cancellation);
-        Assert.Equal("audit.read", Assert.Single(role.Permissions).Name);
 
         Assert.Equal(0, await context.Database
             .SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM information_schema.tables WHERE table_name LIKE {tablePattern}")
@@ -381,20 +428,6 @@ public sealed class MigrationTests(AuthoraApiFactory factory) : IClassFixture<Au
             VALUES (gen_random_uuid(), 'user.created', 0, now());
             """,
             Cancellation);
-    }
-
-    // A Role of the installation with the Permissions.
-    private static async Task AddRoleAsync(AuthoraContext context, params string[] permissions)
-    {
-        var role = Role.Create("operations", "Operations", null);
-
-        foreach (var name in permissions)
-        {
-            role.GrantPermission(new Permission { Name = name });
-        }
-
-        context.Add(role);
-        await context.SaveChangesAsync(Cancellation);
     }
 
     // With SQL, because the entity has columns that the older schema lacks.

@@ -7,7 +7,6 @@ using Authora.Core.Application.Appearance.Get;
 using Authora.Core.Application.Appearance.RemoveLogo;
 using Authora.Core.Application.Appearance.SetLogo;
 using Authora.Core.Application.Appearance.Update;
-using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -45,7 +44,6 @@ public sealed class BrandingController(
     [HttpGet]
     [ProducesResponseType<GetBrandingResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Read)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         return Ok(await getBrandingService.ExecuteAsync(cancellationToken));
@@ -70,7 +68,6 @@ public sealed class BrandingController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> Update(UpdateBrandingRequest request, CancellationToken cancellationToken)
     {
         await updateBrandingService.ExecuteAsync(request, cancellationToken);
@@ -97,7 +94,6 @@ public sealed class BrandingController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> SetLogo(SetBrandingLogoRequest request, CancellationToken cancellationToken)
     {
         await setBrandingLogoService.ExecuteAsync(request, cancellationToken);
@@ -118,7 +114,6 @@ public sealed class BrandingController(
     [HttpDelete("logo")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> RemoveLogo(CancellationToken cancellationToken)
     {
         await removeBrandingLogoService.ExecuteAsync(cancellationToken);

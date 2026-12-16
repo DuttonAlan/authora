@@ -49,7 +49,7 @@ PostgreSQL holds all state, in three schemas:
 
 | Schema | Content |
 |---|---|
-| `identity` | Users, Groups, Roles, Permissions, Scopes, Clients with their Redirect URIs and Secret hashes. |
+| `identity` | Users, Groups, API Roles, Scopes, Clients with their Redirect URIs and Secret hashes. |
 | `auth` | Sessions, Authorization Codes, Grants, Access and Refresh Tokens, as hashes only; also Consents and signing keys. |
 | `audit` | Audit events and their hash chain. |
 
@@ -109,7 +109,7 @@ Telemetry leaves Authora, so it carries no personal data: metric tags take value
 At startup, Authora:
 
 1. validates every setting and refuses to start with an insecure or invalid configuration;
-2. seeds what it needs to work: the Permissions, the `admin` Role, the System Scopes, the admin interface's Client and, if configured, the first administrator;
+2. seeds what it needs to work: the System Scopes, the admin interface's Client and, if configured, the first administrator;
 3. creates the first signing key if there is none, and loads the signing keys.
 
 Seeding is idempotent and never overwrites changes an administrator made.

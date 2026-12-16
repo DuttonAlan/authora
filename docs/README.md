@@ -57,7 +57,7 @@ Advanced, for special requirements. A typical installation needs none of these:
 - [Configuration](reference/configuration.md): every setting, its default and its limits
 - [OAuth endpoints](reference/oauth-endpoints.md): authorize, token, revoke, introspect
 - [OpenID Connect](reference/openid-connect.md): discovery, Scopes and claims, ID Tokens, UserInfo, JWKS
-- [Admin API](reference/admin-api.md): endpoints and the Permission each one needs
+- [Admin API](reference/admin-api.md): endpoints and who may use them
 - [Audit events](reference/audit-events.md): event types, fields, search and verification
 - [HTTP security headers and cookies](reference/http-security.md)
 - [Health checks](reference/health-checks.md)
@@ -68,7 +68,7 @@ Advanced, for special requirements. A typical installation needs none of these:
 ## Explanation
 
 - [Architecture](explanation/architecture.md)
-- [The access model](explanation/access-model.md): Users, Groups, Roles, Permissions, Scopes and Clients
+- [The access model](explanation/access-model.md): Users, admin roles, Groups, API Roles, Scopes and Clients
 - [Tokens, Grants and Sessions](explanation/tokens-and-sessions.md)
 - [Security model](explanation/security-model.md)
 - [The admin interface](explanation/admin-interface.md)
@@ -76,4 +76,4 @@ Advanced, for special requirements. A typical installation needs none of these:
 
 ## Terms
 
-Authora capitalizes the names of its own objects (User, Group, Role, Permission, Scope, Client, Grant, Session) to tell them apart from the everyday words. A *Client* is an application registered at Authora; a *User* is a person who signs in to Authora.
+Authora capitalizes the names of its own objects (User, Group, API Role, Scope, Client, Grant, Session) to tell them apart from the everyday words. A *Client* is an application registered at Authora; a *User* is a person who signs in to Authora.

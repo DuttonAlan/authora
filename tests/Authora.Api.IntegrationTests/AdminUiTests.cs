@@ -5,6 +5,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using Authora.Api.AdminUi;
 using Authora.Api.Authentication;
@@ -33,6 +35,11 @@ public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<Auth
     private const string RedirectUri = $"{AuthoraApiFactory.Issuer}/admin/callback";
 
     private const string AdminHeader = "X-Authora-Admin";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
@@ -128,7 +135,7 @@ public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var me = await GetMeAsync(CookiePair(tokensCookie));
 
         Assert.Equal(administratorId, me.Id);
-        Assert.Equal(PermissionNames.All.Order(StringComparer.Ordinal), me.Permissions);
+        Assert.Equal(AdminRole.Administrator, me.Role);
     }
 
     [Fact]
@@ -364,25 +371,28 @@ public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
     }
 
-    [Fact]
-    public async Task Me_ReturnsOnlyThePermissionsOfTheUser()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(AdminRole.Viewer)]
+    [InlineData(AdminRole.Administrator)]
+    public async Task Me_ReturnsTheAdminRoleOfTheUser(AdminRole? role)
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read, PermissionNames.Groups.Read);
+        var userId = await factory.CreateUserAsync(role);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
-        var me = await response.Content.ReadFromJsonAsync<GetCurrentUserResponse>(TestContext.Current.CancellationToken);
+        var me = await response.Content.ReadFromJsonAsync<GetCurrentUserResponse>(JsonOptions, TestContext.Current.CancellationToken);
 
         Assert.Equal(userId, me!.Id);
-        Assert.Equal([PermissionNames.Groups.Read, PermissionNames.Users.Read], me.Permissions);
+        Assert.Equal(role, me.Role);
     }
 
     [Fact]
     public async Task Me_WithoutAdminScope_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var token = await factory.IssueAccessTokenAsync(userId, ["openid"]);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
@@ -474,7 +484,7 @@ public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<Auth
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        return (await response.Content.ReadFromJsonAsync<GetCurrentUserResponse>(TestContext.Current.CancellationToken))!;
+        return (await response.Content.ReadFromJsonAsync<GetCurrentUserResponse>(JsonOptions, TestContext.Current.CancellationToken))!;
     }
 
     private async Task<HttpResponseMessage> SendAsync(

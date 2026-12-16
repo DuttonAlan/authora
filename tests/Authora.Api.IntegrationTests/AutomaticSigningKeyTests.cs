@@ -16,6 +16,7 @@ using Authora.Core.Application.Oidc;
 using Authora.Core.Application.SigningKeys;
 using Authora.Core.Application.SigningKeys.Maintain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Security;
 
@@ -150,7 +151,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
     {
         await ResetAsync();
         var active = Assert.Single(await GetKeysAsync());
-        var token = await IssueTokenAsync(PermissionNames.SigningKeys.Read, PermissionNames.SigningKeys.Rotate);
+        var token = await IssueTokenAsync(AdminRole.Administrator);
         var before = DateTime.UtcNow;
 
         using var response = await SendAsync(HttpMethod.Post, "/api/signing-keys/rotate", token);
@@ -202,7 +203,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
 
         var next = Assert.Single(await GetKeysAsync(), key => key.Id != active.Id);
         var idToken = SignIdToken(GetProvider(instances.First));
-        var token = await IssueTokenAsync(PermissionNames.SigningKeys.Rotate);
+        var token = await IssueTokenAsync(AdminRole.Administrator);
 
         using var response = await SendAsync(HttpMethod.Post, $"/api/signing-keys/{active.Id}/revoke", token);
 
@@ -234,7 +235,7 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
     {
         await ResetAsync();
         var active = Assert.Single(await GetKeysAsync());
-        var token = await IssueTokenAsync(PermissionNames.SigningKeys.Rotate);
+        var token = await IssueTokenAsync(AdminRole.Administrator);
 
         using (var response = await SendAsync(HttpMethod.Post, $"/api/signing-keys/{active.Id}/revoke", token))
         {
@@ -257,10 +258,10 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
     }
 
     [Fact]
-    public async Task Endpoints_WithoutPermission_AreForbidden()
+    public async Task Endpoints_WithoutTheAdminRole_AreForbidden()
     {
-        var readOnly = await IssueTokenAsync(PermissionNames.SigningKeys.Read);
-        var none = await IssueTokenAsync(PermissionNames.Users.Read);
+        var readOnly = await IssueTokenAsync(AdminRole.Viewer);
+        var none = await IssueTokenAsync();
 
         using var rotate = await SendAsync(HttpMethod.Post, "/api/signing-keys/rotate", readOnly);
         using var revoke = await SendAsync(HttpMethod.Post, $"/api/signing-keys/{Guid.NewGuid()}/revoke", readOnly);
@@ -455,9 +456,9 @@ public sealed class AutomaticSigningKeyTests(AuthoraInstances instances) : IClas
         return report.Status;
     }
 
-    private async Task<string> IssueTokenAsync(params string[] permissions)
+    private async Task<string> IssueTokenAsync(AdminRole? role = null)
     {
-        var userId = await instances.First.CreateUserAsync(permissions);
+        var userId = await instances.First.CreateUserAsync(role);
 
         return await instances.First.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
     }

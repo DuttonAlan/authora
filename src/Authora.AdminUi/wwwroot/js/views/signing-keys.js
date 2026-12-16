@@ -22,13 +22,13 @@ const states = {
  */
 export async function show(context) {
     const signingKeys = await api('GET', '/signing-keys');
-    const canRotate = context.can('signing-keys.rotate');
+    const canRotate = context.canChange;
     const next = signingKeys.keys.find(key => key.state === 'Next');
 
     return h('div', { class: 'stack' },
         pageHeader('Signing keys', 'Authora generates, publishes, rotates and retires these keys itself.',
             canRotate && !next ? button('Rotate now', () => rotate(context), 'primary') : null,
-            context.can('audit.read') ? h('a', { class: 'button', href: '#/audit?targetType=signing-key' }, icon('audit'), 'Show audit log') : null),
+            h('a', { class: 'button', href: '#/audit?targetType=signing-key' }, icon('audit'), 'Show audit log')),
         panel('Keys',
             hint('A next key is published before it signs, so Clients that cache the JWKS know it in time. A retired key stays published until the tokens it signed have expired.'),
             table([

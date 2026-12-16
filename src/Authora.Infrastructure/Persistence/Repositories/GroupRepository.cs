@@ -30,7 +30,6 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     {
         return await context.Groups
             .AsSplitQuery()
-            .Include(group => group.Roles)
             .Include(group => group.ApiRoles)
             .ThenInclude(apiRole => apiRole.Client)
             .FirstOrDefaultAsync(group => group.Id == id, cancellationToken);
@@ -85,16 +84,9 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     /// <inheritdoc/>
     public async Task DeleteGroup(Group group, CancellationToken cancellationToken = default)
     {
-        // group_members and group_roles are removed by the database (cascade delete).
+        // group_members and group_api_roles are removed by the database (cascade delete).
         context.Groups.Remove(group);
         await context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task<bool> HasRole(Guid groupId, Guid roleId, CancellationToken cancellationToken = default)
-    {
-        return await context.Groups
-            .AnyAsync(group => group.Id == groupId && group.Roles.Any(role => role.Id == roleId), cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -135,12 +127,12 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
         }
         catch (DbUpdateConcurrencyException exception)
         {
-            // E.g. a concurrent request removed the same Role first, so the delete matched no row.
+            // E.g. a concurrent request removed the same API Role first, so the delete matched no row.
             throw new ConflictException("The Group was changed by another request. Load it again and retry.", exception);
         }
         catch (DbUpdateException exception) when (exception.IsUniqueViolation())
         {
-            // E.g. a concurrent request assigned the same Role first.
+            // E.g. a concurrent request assigned the same API Role first.
             throw new ConflictException(DbUpdateExceptionExtensions.UniqueViolationMessage, exception);
         }
     }

@@ -13,17 +13,23 @@ namespace Authora.Api.Authorization;
 ///     Authorization policies of the admin API and the account pages.
 /// </summary>
 /// <remarks>
-///     Every admin controller requires <see cref="AdminApi"/>, and every action additionally the policy of its
-///     Permission, named after the Permission (e.g. <c>[Authorize(PermissionNames.Users.Create)]</c>).
-///     An action without a Permission therefore still needs an Access Token with the admin Scope.
+///     Every admin controller requires <see cref="AdminApi"/>, which also decides between Viewers and administrators.
+///     Its actions need no policy of their own.
 /// </remarks>
 internal static class AuthorizationPolicies
 {
     /// <summary>
-    ///     Requires an Access Token with the <see cref="AdminApiScope"/>, and, if MFA is required for administrators, a
-    ///     multi-factor sign-in (<see cref="AdministratorMfaRequirement"/>). The Session cookie is not accepted.
+    ///     Requires everything of <see cref="AdminToken"/>, and an admin role of the User: any to read, Administrator to
+    ///     change something (<see cref="AdminRoleRequirement"/>).
     /// </summary>
     public const string AdminApi = "admin-api";
+
+    /// <summary>
+    ///     Requires an Access Token with the <see cref="AdminApiScope"/>, and, if MFA is required for administrators, a
+    ///     multi-factor sign-in (<see cref="AdministratorMfaRequirement"/>). The Session cookie is not accepted. Does not
+    ///     check the admin role: only for <c>GET /api/me</c>, which tells a User without one that they have none.
+    /// </summary>
+    public const string AdminToken = "admin-token";
 
     /// <summary>
     ///     For the account pages: requires a Session in which the User authenticated recently, see
@@ -40,23 +46,27 @@ internal static class AuthorizationPolicies
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        options.AddPolicy(AdminApi, policy => policy
-            .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
-            .RequireAuthenticatedUser()
-            .RequireClaim(AccessTokenClaimTypes.Scope, AdminApiScope.Name)
-            .AddRequirements(new AdministratorMfaRequirement()));
+        options.AddPolicy(AdminToken, RequireAdminToken);
+
+        options.AddPolicy(AdminApi, policy =>
+        {
+            RequireAdminToken(policy);
+            policy.AddRequirements(new AdminRoleRequirement());
+        });
 
         options.AddPolicy(RecentAuthentication, policy => policy
             .AddAuthenticationSchemes(SessionAuthenticationHandler.SchemeName)
             .RequireAuthenticatedUser()
             .AddRequirements(new RecentAuthenticationRequirement()));
 
-        foreach (var permissionName in PermissionNames.All)
-        {
-            options.AddPolicy(permissionName, policy => policy
-                .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
-                .RequireAuthenticatedUser()
-                .AddRequirements(new PermissionRequirement(permissionName)));
-        }
+    }
+
+    private static void RequireAdminToken(AuthorizationPolicyBuilder policy)
+    {
+        policy
+            .AddAuthenticationSchemes(AccessTokenAuthenticationHandler.SchemeName)
+            .RequireAuthenticatedUser()
+            .RequireClaim(AccessTokenClaimTypes.Scope, AdminApiScope.Name)
+            .AddRequirements(new AdministratorMfaRequirement());
     }
 }

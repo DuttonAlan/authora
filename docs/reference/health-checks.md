@@ -4,7 +4,7 @@
 |---|---|---|
 | `GET /health/live` | Public | Liveness: the process answers. Never touches the database. |
 | `GET /health` | Public | Readiness: only the overall status. |
-| `GET /health/details` | Access Token with `authora.admin` and Permission `health.read` | Full report for monitoring. |
+| `GET /health/details` | Access Token with `authora.admin` of a User with an [admin role](admin-api.md#admin-roles) | Full report for monitoring. |
 
 ## Status
 

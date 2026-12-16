@@ -64,7 +64,7 @@ public sealed class AddRedirectUriService(
         }
 
         // A first-party Client gets codes without asking the User, so a new Redirect URI would send them anywhere
-        // without a click. Marking it as third-party first needs the Permission to manage first-party Clients.
+        // without a click. Marking it as third-party first makes that a deliberate decision.
         if (client.IsFirstParty)
         {
             throw new ConflictException(

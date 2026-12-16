@@ -59,7 +59,7 @@ Which ways to sign in are on is set in the admin interface, not here, see [Choos
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Mfa:IssuerName` | `Authora` | 1 to 64 characters, no colon or control characters | The name authenticator apps show next to the User's Email, and the relying party name of passkeys, e.g. the name of your company. Changing it does not change the entries Users already added. |
-| `Authora:Mfa:RequireForAdministrators` | `true` | – | Require multi-factor authentication for every User who holds a Permission of the admin API. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Only `appsettings.Development.json` and the Docker Compose file for local evaluation turn it off. |
+| `Authora:Mfa:RequireForAdministrators` | `true` | – | Require multi-factor authentication for every User with an admin role, `Viewer` or `Administrator`. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Only `appsettings.Development.json` and the Docker Compose file for local evaluation turn it off. |
 
 The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-SHA-1, 6 digits, 30-second steps, one step of clock drift either way; 10 recovery codes per set. The secrets are encrypted with the Data Protection keys below. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md).
 
@@ -153,7 +153,7 @@ Used when Authora starts. Nothing is created a second time.
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:Bootstrap:Administrator:Email` | not set | Email of the first administrator. If no administrator who can sign in exists and this is set, Authora creates one with the `admin` Role. |
+| `Authora:Bootstrap:Administrator:Email` | not set | Email of the first administrator. If no administrator who can sign in exists and this is set, Authora creates one. |
 | `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters and not a common one. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
 
 ## Admin interface

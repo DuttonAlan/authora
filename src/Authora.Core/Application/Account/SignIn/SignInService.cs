@@ -297,7 +297,7 @@ public sealed record SignInResult
     public string? ChallengeToken { get; private init; }
 
     /// <summary>
-    ///     Whether the User is signed in, but must set up a second factor right away, because they hold a Permission and
+    ///     Whether the User is signed in, but must set up a second factor right away, because they have an admin role and
     ///     multi-factor authentication is required for administrators.
     /// </summary>
     public bool MustEnrollSecondFactor { get; private init; }

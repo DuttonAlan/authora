@@ -148,7 +148,7 @@ public sealed class ClientCredentialsTests(AuthoraApiFactory factory) : IClassFi
     [InlineData("authora.admin")]
     public async Task SystemScope_IsRejected_EvenIfAllowed(string systemScope)
     {
-        // System Scopes need a User: openid for ID Tokens and UserInfo, authora.admin for the User's Permissions.
+        // System Scopes need a User: openid for ID Tokens and UserInfo, authora.admin for the User's admin role.
         var clientId = await CreateClientAsync(GrantTypes.ClientCredentials, systemScope);
 
         using var response = await RequestTokenAsync(clientId, systemScope);

@@ -41,21 +41,6 @@ public sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
         builder.HasIndex(x => x.Name)
             .IsUnique();
 
-        builder.HasMany(x => x.Roles)
-            .WithMany()
-            .UsingEntity<Dictionary<string, object>>(
-                "GroupRole",
-                right => right.HasOne<Role>().WithMany().HasForeignKey("RoleId").OnDelete(DeleteBehavior.Cascade),
-                left => left.HasOne<Group>().WithMany().HasForeignKey("GroupId").OnDelete(DeleteBehavior.Cascade),
-                join =>
-                {
-                    join.ToTable("group_roles", Schemas.Identity);
-                    join.HasKey("GroupId", "RoleId");
-                });
-
-        builder.Navigation(x => x.Roles)
-            .UsePropertyAccessMode(PropertyAccessMode.Field);
-
         builder.Property(x => x.IsReleased)
             .IsRequired()
             .HasDefaultValue(false);

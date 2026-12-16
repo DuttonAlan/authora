@@ -7,9 +7,9 @@ using Microsoft.AspNetCore.Authorization;
 namespace Authora.Api.Authorization;
 
 /// <summary>
-///     Requires that the Access Token of a User who holds a Permission was issued for a multi-factor sign-in, if
+///     Requires that the Access Token of a User with an admin role was issued for a multi-factor sign-in, if
 ///     <see cref="Core.Application.Mfa.MfaOptions.RequireForAdministrators"/> is on. Part of
-///     <see cref="AuthorizationPolicies.AdminApi"/>.
+///     <see cref="AuthorizationPolicies.AdminToken"/>.
 /// </summary>
 public sealed class AdministratorMfaRequirement : IAuthorizationRequirement
 {

@@ -21,7 +21,7 @@ namespace Authora.Api.IntegrationTests;
 
 /// <summary>
 ///     Checks the export of the audit log: the NDJSON lines verify on their own and form a chain, unsealed events are
-///     left out, the range and the Permission are enforced, and every export is audited.
+///     left out, the range and the admin role are enforced, and every export is audited.
 /// </summary>
 /// <remarks>
 ///     The tests share one database and run one after another. Background sealing runs every few seconds, so the tests
@@ -145,9 +145,9 @@ public sealed class AuditExportTests(AuthoraApiFactory factory) : IClassFixture<
     }
 
     [Fact]
-    public async Task Export_NeedsTheExportPermission_NotOnlyReadAccess()
+    public async Task Export_WithoutAdminRole_IsForbidden()
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Audit.Read), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(), [AdminApiScope.Name]);
 
         using var response = await SendAsync(HttpMethod.Get, ExportUrl(DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow), token);
 
@@ -230,7 +230,7 @@ public sealed class AuditExportTests(AuthoraApiFactory factory) : IClassFixture<
     private async Task<string> CreateExporterTokenAsync()
     {
         return await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Audit.Export, PermissionNames.Audit.Read),
+            await factory.CreateUserAsync(AdminRole.Viewer),
             [AdminApiScope.Name]);
     }
 

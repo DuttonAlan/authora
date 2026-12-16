@@ -48,16 +48,6 @@ public sealed record AuditEntry(
         => new(type, AuditTargetTypes.User, userId.ToString(), details);
 
     /// <summary>
-    ///     Creates an entry about a Role.
-    /// </summary>
-    /// <param name="type">What happened.</param>
-    /// <param name="roleId">The Id of the Role.</param>
-    /// <param name="details">A short description, or null.</param>
-    /// <returns>The entry.</returns>
-    public static AuditEntry ForRole(string type, Guid roleId, string? details = null)
-        => new(type, AuditTargetTypes.Role, roleId.ToString(), details);
-
-    /// <summary>
     ///     Creates an entry about a Group.
     /// </summary>
     /// <param name="type">What happened.</param>

@@ -6,19 +6,17 @@ Authora writes structured logs through the standard .NET logging. Every message 
 
 | Range | Area |
 |---|---|
-| 1001 – 1017 | Users (1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, 1015: an administrator was recovered on the server, see below; 1016: an invitation was sent; 1017: an administrator ended a single Session) |
-| 2001 – 2005 | Roles |
+| 1001 – 1017 | Users (1006, 1007: an admin role was given to a User or removed; 1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, 1015: an administrator was recovered on the server, see below; 1016: an invitation was sent; 1017: an administrator ended a single Session) |
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
 | 5001 – 5041 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035), setup links used without a password (5036), other devices signed out by the User at `/account/security` (5037: one Session, 5038: all other Sessions), a User who deleted their account at `/account/delete` (5039; 5040, a warning: the notice email was not queued because the queue was full) and a User who downloaded their data at `/account/data` (5041) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
-| 7001 – 7009 | Seeding at startup |
+| 7003 – 7009 | Seeding at startup |
 | 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
 | 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
-| 10001 – 10007 | Groups |
+| 10001 – 10003, 10006 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
-| 13001 | Admin API changes denied because they exceed the caller's rights |
 | 14001 – 14006, 14011 – 14014, 14021 – 14035 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops |
 | 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
@@ -129,7 +127,7 @@ Registrations and their emails are only logged, never audited: anyone can send t
 | 5021 | Information | Pending sign-in … was not completed: … | It was already completed, expired, its User cannot sign in or has a new security stamp, no factor is left, or the Session of a step-up ended. The User signs in again. |
 | 5022 | Information | User … started a step-up … of Session … | At `/account/step-up`. |
 | 5023 | Information | User … completed … for Session …, which got a new token | The step-up is complete. |
-| 5024 | Information | User … must set up a second factor … | `Authora:Mfa:RequireForAdministrators` is on and the User holds a Permission, or the sign-in policy requires a second step for everyone. The User is sent to set up an authenticator app. |
+| 5024 | Information | User … must set up a second factor … | `Authora:Mfa:RequireForAdministrators` is on and the User has an admin role, or the sign-in policy requires a second step for everyone. The User is sent to set up an authenticator app. |
 | 6017 | Information | Authorization request of Client … requires multi-factor authentication, which the Session of User … lacks: … | `StepUp` or `Enrollment`: the Client or the admin Scope requires a second factor. |
 | 6018 | Information | Authorization request of Client … asks for acr …, so User … is asked for another factor | `acr_values` asks for a level the User can reach with a factor the Session lacks. |
 | 6019 | Information | Authorization Code … was rejected, because Client … requires multi-factor authentication … | The code was issued before *Require MFA* was turned on for the Client. |
@@ -333,7 +331,6 @@ See [Metrics and traces](telemetry.md).
 | 14025 | Error | A queued password reset request failed | E.g. the database was unavailable; the User asks again. |
 | 14023, 14026 | Warning | … queued emails / password reset requests were not sent / handled … | A server stopped before its queue was empty; give it more time to stop. |
 | 14031, 14032 | Error | The queue of registration requests is full / A queued registration request failed | Registrations are dropped; the person registers again. |
-| 13001 | Warning | User … was denied a change of … | A User tried to give out or act on more rights than they hold, see [Admin API](admin-api.md#nobody-grants-more-than-they-hold). Possibly a compromised account. |
 | 11002 | Error | Sealing the audit events failed | Retried with the next run. |
 | 11011 | Critical | The audit chain is broken at Sequence … | The audit log was changed in the database. |
 

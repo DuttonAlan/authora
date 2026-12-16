@@ -144,14 +144,14 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task Endpoints_NeedTheirPermissions()
+    public async Task Endpoints_NeedTheAdminRoles()
     {
         await SetPoliciesAsync(enabled: false);
 
-        var nobody = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Registration.Read), [AdminApiScope.Name]);
+        var nobody = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
         var updater = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Registration.Read, PermissionNames.Registration.Update),
+            await factory.CreateUserAsync(AdminRole.Administrator),
             [AdminApiScope.Name]);
 
         Assert.Equal(HttpStatusCode.Forbidden, await SendForStatusAsync(nobody, HttpMethod.Get, "/api/registration-policy"));

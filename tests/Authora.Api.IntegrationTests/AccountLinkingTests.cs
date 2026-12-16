@@ -549,10 +549,10 @@ public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task AdminApi_LinkedAccounts_NeedThePermissions()
+    public async Task AdminApi_LinkedAccounts_Viewer_CanOnlyReadThem()
     {
         var (userId, _, _, identityId) = await ProvisionAsync();
-        var readerToken = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
+        var readerToken = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
         using var list = await SendAdminAsync(HttpMethod.Get, $"/api/users/{userId}/external-identities", readerToken);
         using var remove = await SendAdminAsync(HttpMethod.Delete, $"/api/users/{userId}/external-identities/{identityId}", readerToken);

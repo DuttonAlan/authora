@@ -7,7 +7,7 @@ paths:
 # Persistence and Infrastructure
 
 - `AuthoraContext` uses one `IEntityTypeConfiguration` per entity in `Persistence/Configurations/`.
-- Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens) and `audit` (audit events). The production database user has no `UPDATE` on `audit`, so tables with changing rows go elsewhere (`RestrictedDatabaseUserTests`).
+- Three PostgreSQL schemas: `identity` (users, groups, clients, API roles, scopes), `auth` (sessions, codes, grants, tokens) and `audit` (audit events). The production database user has no `UPDATE` on `audit`, so tables with changing rows go elsewhere (`RestrictedDatabaseUserTests`).
 - Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` and a key from `AdvisoryLockKeys`.
 - Every model change needs a migration: use the `add-migration` skill. The API does not migrate at startup.
 - Never read or edit `Migrations/*.Designer.cs` or `AuthoraContextModelSnapshot.cs`: generated, about 90 KB each. `dotnet ef` maintains them.

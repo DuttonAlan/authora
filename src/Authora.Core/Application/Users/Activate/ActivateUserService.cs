@@ -4,7 +4,6 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Enums;
 
@@ -16,12 +15,10 @@ namespace Authora.Core.Application.Users.Activate;
 ///     The Service to activate a User.
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to activate a User.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the activation.</param>
 public sealed class ActivateUserService(
     IUserRepository userRepository,
-    PrivilegeGuard privilegeGuard,
     IAuditLog auditLog,
     ILogger<ActivateUserService> logger)
 {
@@ -33,12 +30,11 @@ public sealed class ActivateUserService(
     /// <returns>A Task that completes once the User is activated.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -49,8 +45,6 @@ public sealed class ActivateUserService(
         }
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.Activated, user.Id);
-
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         if (user.State == UserState.Active)
         {

@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Registration.Get;
 using Authora.Core.Application.Registration.Update;
 
@@ -18,7 +17,7 @@ namespace Authora.Api.Controllers;
 /// <param name="getRegistrationPolicyService">The Service to get the policy.</param>
 /// <param name="updateRegistrationPolicyService">The Service to change the policy.</param>
 /// <response code="401">The Access Token is missing, invalid or expired.</response>
-/// <response code="403">The Access Token lacks the Scope authora.admin, or the User lacks the Permission.</response>
+/// <response code="403">The Access Token lacks the Scope authora.admin, or the User lacks the admin role.</response>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
 [Route("api/registration-policy")]
@@ -41,7 +40,6 @@ public sealed class RegistrationPolicyController(
     [HttpGet]
     [ProducesResponseType<RegistrationPolicyResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Registration.Read)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         return Ok(await getRegistrationPolicyService.ExecuteAsync(cancellationToken));
@@ -62,7 +60,6 @@ public sealed class RegistrationPolicyController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Registration.Update)]
     public async Task<IActionResult> Update(UpdateRegistrationPolicyRequest request, CancellationToken cancellationToken)
     {
         await updateRegistrationPolicyService.ExecuteAsync(request, cancellationToken);

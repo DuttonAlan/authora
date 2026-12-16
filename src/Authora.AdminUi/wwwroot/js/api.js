@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 // Calls the admin API. The admin interface uses only these documented endpoints, the same ones every other Client
-// uses; the server checks every Permission itself. The Access Token stays in the HttpOnly cookie of the
+// uses; the server checks the admin role itself. The Access Token stays in the HttpOnly cookie of the
 // backend for frontend, which the server turns into the Bearer token.
 
 import { adminHeader, basePath, refresh, signIn } from './auth.js';
@@ -120,8 +120,8 @@ async function send(method, path, body, accept = 'application/json') {
 
 function describe(status, problem) {
     if (status === 403) {
-        // A missing Permission has no body; a change that would give out more rights than the User holds says why.
-        return problem?.detail ?? 'You do not have the Permission for this action.';
+        // A missing role has no body, other refusals say why.
+        return problem?.detail ?? 'Your admin role does not allow this action.';
     }
 
     if (status === 429) {

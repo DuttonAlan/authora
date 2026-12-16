@@ -13,7 +13,6 @@ using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
-using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Registration;
 using Authora.Core.Application.Users.SetPassword;
@@ -88,25 +87,15 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     }
 
     [Fact]
-    public async Task SetPassword_OfAUserTheCallerMayNotActOn_IsDeniedAndRecordedWithoutACheck()
+    public async Task SetPassword_AsViewer_IsForbiddenWithoutACheck()
     {
-        var callerId = await _factory.CreateUserAsync(PermissionNames.Users.SetPassword);
-        var administratorId = await _factory.CreateAdministratorAsync();
+        var viewerId = await _factory.CreateUserAsync(AdminRole.Viewer);
         var breached = NewBreachedPassword();
 
-        using var response = await SendAsync(callerId, HttpMethod.Put, $"/api/users/{administratorId}/password", new { password = breached });
+        using var response = await SendAsync(viewerId, HttpMethod.Put, $"/api/users/{await _factory.CreateUserAsync()}/password", new { password = breached });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(_factory.PwnedPasswords.RequestsFor(breached));
-
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var target = administratorId.ToString();
-        var auditEvent = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.SingleAsync(
-            auditEvent => auditEvent.Type == AuditEventTypes.Users.PasswordSet && auditEvent.TargetId == target,
-            Cancellation);
-
-        Assert.Equal(AuditOutcome.Failed, auditEvent.Outcome);
-        Assert.Equal(callerId, auditEvent.ActorUserId);
     }
 
     [Fact]

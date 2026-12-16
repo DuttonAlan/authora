@@ -70,4 +70,4 @@ Some data is cached per instance and changes through the admin API reach the oth
 - the allowed CORS origins of Clients, after at most 1 minute,
 - the discovery documents and keys of external identity providers, which are fetched from the provider and cached; the settings of a provider itself (Client Id, Secret, enabled) are read from the database on every sign-in.
 
-Everything else, e.g. Clients, Users, Roles, Sessions and revocations, takes effect on every instance at once.
+Everything else, e.g. Clients, Users, admin roles, Sessions and revocations, takes effect on every instance at once.

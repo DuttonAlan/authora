@@ -5,7 +5,6 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Mfa;
 
@@ -20,14 +19,12 @@ namespace Authora.Core.Application.Users.ResetMfa;
 /// </summary>
 /// <remarks>
 ///     Rotates the Security Stamp, so all Sessions and Grants of the User end: whoever signed in with the lost factor
-///     is signed out. The Sessions are revoked explicitly, so their Clients are notified (back-channel logout). The caller must be allowed to act on the User (<see cref="PrivilegeGuard"/>), so only an
-///     administrator can reset an administrator.
+///     is signed out. The Sessions are revoked explicitly, so their Clients are notified (back-channel logout).
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to remove the authenticator and the codes.</param>
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to remove the passkeys.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
 /// <param name="auditLog">The audit log to record the reset.</param>
 /// <param name="logger">The Logger to record the reset.</param>
@@ -36,7 +33,6 @@ public sealed class ResetMfaService(
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
     SessionRevoker sessionRevoker,
-    PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
     IAuditLog auditLog,
     ILogger<ResetMfaService> logger)
@@ -50,10 +46,9 @@ public sealed class ResetMfaService(
     /// <returns>A Task that completes once the reset is saved.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or was changed by another request at the same time.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -62,9 +57,7 @@ public sealed class ResetMfaService(
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.MfaReset, user.Id);
 
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
-
-        // Joins the transaction of the guard, so a setup, new recovery codes or a passkey cannot be saved during the reset.
+        // Joins the transaction, so a setup, new recovery codes or a passkey cannot be saved during the reset.
         await using var mfaTransaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
 
         var removed = await SecondFactorRemover.RemoveAllAsync(mfaRepository, passkeyRepository, user.Id, cancellationToken);

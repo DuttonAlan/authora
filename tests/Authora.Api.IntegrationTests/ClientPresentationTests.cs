@@ -8,6 +8,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 
 using Authora.Core.Application.Authorization;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -45,7 +46,7 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
         using var logo = await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}/logo", new { image = Convert.ToBase64String(Png) });
         Assert.Equal(HttpStatusCode.NoContent, logo.StatusCode);
 
-        using var get = await SendAsync(HttpMethod.Get, $"/api/clients/{clientId}", null, PermissionNames.Clients.Read);
+        using var get = await SendAsync(HttpMethod.Get, $"/api/clients/{clientId}", null, AdminRole.Viewer);
         var client = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("https://notes.example.com/privacy", client.GetProperty("policyUri").GetString());
         var logoUrl = client.GetProperty("logoUrl").GetString();
@@ -98,7 +99,7 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
 
         using var again = await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}/logo", new { image = Convert.ToBase64String(Png) });
-        using var delete = await SendAsync(HttpMethod.Delete, $"/api/clients/{clientId}", null, PermissionNames.Clients.Delete);
+        using var delete = await SendAsync(HttpMethod.Delete, $"/api/clients/{clientId}", null, AdminRole.Administrator);
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
         await using var scope = factory.Services.CreateAsyncScope();
@@ -114,9 +115,9 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string permission = PermissionNames.Clients.Update)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, AdminRole role = AdminRole.Administrator)
     {
-        var userId = await factory.CreateUserAsync(permission);
+        var userId = await factory.CreateUserAsync(role);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(method, path);

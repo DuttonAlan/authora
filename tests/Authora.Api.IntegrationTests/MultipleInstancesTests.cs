@@ -12,7 +12,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Audit.Verify;
 using Authora.Core.Application.Authorization;
-using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.Persistence;
@@ -44,9 +44,6 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
     {
         await using var scope = instances.First.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-
-        Assert.Equal(PermissionNames.All.Count, await context.Permissions.CountAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(1, await context.Roles.CountAsync(role => role.Name == Role.AdministratorName, TestContext.Current.CancellationToken));
 
         string[] once = [AuditEventTypes.System.ClientBootstrapped, AuditEventTypes.System.AdministratorBootstrapped, AuditEventTypes.SigningKeys.Created];
 
@@ -222,7 +219,7 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
             Assert.Equal(links.Max(link => link.Sequence) - links.Min(link => link.Sequence) + 1, links.Count);
         }
 
-        var verifierId = await instances.First.CreateUserAsync(PermissionNames.Audit.Verify);
+        var verifierId = await instances.First.CreateUserAsync(AdminRole.Viewer);
         var token = await instances.First.IssueAccessTokenAsync(verifierId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/audit-events/verification");

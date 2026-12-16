@@ -89,11 +89,11 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 
 `prompt=consent` always shows the consent screen. A Consent lasts until it is revoked: by the User at `/account/consents` (*Connected applications*) or by an administrator (`DELETE /api/users/{id}/consents/{clientId}`). Revoking it also revokes the Grants of the User for the Client, so its Access and Refresh Tokens for the User stop working, and an Authorization Code issued before is rejected at the token endpoint (`invalid_grant`), even if the User approves the Client again in the meantime: each code is bound to the Consent it was issued under. Deleting a Scope removes it from every Consent; deleting the User or the Client deletes the Consents.
 
-Marking a Client as first-party needs the Permission `clients.manage-first-party`. While a Client is first-party, no Redirect URI, Post-logout Redirect URI or Scope can be added to it, PKCE cannot be made optional and `client_credentials` cannot be newly allowed (`409 Conflict`). See [Security model](../explanation/security-model.md#first-party-clients).
+Only an administrator can mark a Client as first-party. While a Client is first-party, no Redirect URI, Post-logout Redirect URI or Scope can be added to it, PKCE cannot be made optional and `client_credentials` cannot be newly allowed (`409 Conflict`). See [Security model](../explanation/security-model.md#first-party-clients).
 
 ### PKCE
 
-Every Client must send PKCE by default. An administrator can make it optional for a Confidential Client (`PUT /api/clients/{id}/pkce-optional`, Permission `clients.update`), for OpenID Connect libraries that do not send it. Such a Client must protect its codes with the `nonce` instead (OAuth 2.1, Section 7.5.1), which Authora does not enforce. Public Clients always need PKCE, and it cannot be made optional while a Client is first-party (`409 Conflict`).
+Every Client must send PKCE by default. An administrator can make it optional for a Confidential Client (`PUT /api/clients/{id}/pkce-optional`), for OpenID Connect libraries that do not send it. Such a Client must protect its codes with the `nonce` instead (OAuth 2.1, Section 7.5.1), which Authora does not enforce. Public Clients always need PKCE, and it cannot be made optional while a Client is first-party (`409 Conflict`).
 
 | Authorization request of a Client with optional PKCE | Token request |
 |---|---|
@@ -257,7 +257,7 @@ Active response members: `active`, `scope`, `client_id`, `sub` (the User Id, or 
 
 Active Access Tokens of a User can also carry two claims for the authorization of applications, read **when the token is introspected**, so a change to an assignment takes effect at the next call; both are arrays and omitted when empty:
 
-- `roles`: the User's [API Roles](admin-api.md#api-roles) of the calling Client, only if it is an API (has a Resource Identifier) in the token's audience. Another API in the audience never sees them, and Authora's admin Roles and Permissions are never included.
+- `roles`: the User's [API Roles](admin-api.md#api-roles) of the calling Client, only if it is an API (has a Resource Identifier) in the token's audience. Another API in the audience never sees them, and Authora's own admin role is never included.
 - `groups`: the Names of the User's Groups that are released to applications, if the token's Grant has the Scope `groups` and the Client is still allowed it. A token meant only for an API does not list `groups` in its `scope`, because APIs never serve System Scopes, but carries the claim all the same.
 
 Tokens without a User (`client_credentials`) and Refresh Tokens carry neither.
@@ -305,7 +305,7 @@ The second factor is an authenticator app with time-based one-time passwords (TO
 - **Recovery codes**: confirming the setup shows 10 single-use codes once, of 16 characters in groups of four (`7KQM-2WXF-HN4P-9TRB`; case, spaces and dashes do not matter). Only their SHA-256 hashes are stored. `/account/security/recovery-codes` shows how many are left and generates a new set, which replaces the previous one. Generating needs a Session in which the User completed a second factor; a Session signed in with the password alone, e.g. one from before the setup, is sent to `/account/step-up` first, so it cannot get codes and use one to remove the app. Users who have only passkeys get recovery codes too, see [Passkeys](#passkeys).
 - **Sign-in**: `/account/second-factor` accepts a code of the app for the current time step and one step before and after, or a recovery code instead. Either way the Session records `otp`. A code is used up when it is accepted: the same code, or any code of an earlier time step, is rejected afterwards (replay). Wrong and replayed codes count towards the lockout like a wrong password and share the sign-in rate limit.
 - **Removal** at `/account/security/authenticator/remove` needs a current code or a recovery code; a wrong one counts towards the lockout. It deletes the app, and the recovery codes unless the User has a passkey, and ends every other Session and every Grant of the User; the Session it was removed in stays valid.
-- Administrators see the state and reset it through the [admin API](admin-api.md#users) (`users.reset-mfa`).
+- Administrators see the state and reset it through the [admin API](admin-api.md#users).
 - The secret is stored encrypted with ASP.NET Core Data Protection, so the key ring must be kept and backed up, see [Persist Data Protection keys](../how-to/persist-data-protection-keys.md).
 
 ### Passkeys
@@ -317,7 +317,7 @@ Passkeys ([WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)) are a second fa
 - **Sign-in**: `/account/second-factor` offers *Use a passkey* when the User has one; the script fetches the options for the pending sign-in (`POST ?handler=PasskeyOptions`, only the User's passkeys allowed) and posts the response as the second factor (`Method=hwk`). The Session records `hwk` for a device-bound passkey and `swk` for one that may be synced (the backup-eligible flag), both reaching `acr` `phr`. A rejected response counts towards the lockout like a wrong code.
 - **Signature counter**: a response whose counter did not increase is rejected, since it may come from a cloned authenticator (log event 17007); authenticators that do not count report 0, which is accepted.
 - **Changes**: renaming, and removing (which ends every other Session and every Grant of the User) happen on the same page. If the User has a second factor, the Session must have completed one, otherwise the User steps up first; a Session signed in with the password alone, e.g. from before the first passkey, therefore cannot add or remove passkeys.
-- Administrators see the passkeys and remove one or all through the [admin API](admin-api.md#users) (`users.reset-mfa`). 
+- Administrators see the passkeys and remove one or all through the [admin API](admin-api.md#users).
 - **Recovery codes**: a User without any unused recovery code gets 10 when they register a passkey, shown once. The second step then also accepts a recovery code, which records `otp` and does not reach `phr`. Users who registered their passkeys before this existed generate codes at `/account/security/recovery-codes`. Removing the last second factor deletes the codes.
 
 `/account/logout` revokes the Session on the server and deletes the cookie. Applications sign Users out through the end-session endpoint `/oauth/logout` instead, see [Logout](openid-connect.md#logout).
@@ -352,7 +352,7 @@ A User created without a password gets an email with a link to `/account/invitat
 
 - Needs email delivery. The email is sent before the admin API answers, so the administrator sees if it failed.
 - Choosing the password also verifies the Email, because the link only goes to that address. No separate verification link is sent.
-- The link works for 7 days and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Assigning Roles or Groups does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
+- The link works for 7 days and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Giving the User a role or adding them to a Group does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
 - If an administrator changes the Email of an invited User, a new invitation goes to the new address.
 - An invited User can also choose a password with **Forgot password?**. The Email then stays unverified until they confirm it.
 - An account at an identity provider can be linked only after the first sign-in with the password.
@@ -404,9 +404,9 @@ A signed-in User downloads the data Authora keeps about them and deletes their o
 
 - Both need a fresh authentication: a sign-in within the last 10 minutes, otherwise the User signs in again first; and a User with a second factor must have completed it in the Session, otherwise the page offers a step-up at `/account/step-up`.
 - **Download** at `/account/data`: the button sends a `POST` that returns `account-data-<date>.json` (`application/json`, `Cache-Control: no-store`) with `exportedAt`, `issuer` and:
-  - `profile`: Id (the `sub`), Email and when it was verified, First and Last Name, language, state, whether the User has a password (`hasPassword`), whether they registered themselves, and when the account was created, last changed and last signed in to.
+  - `profile`: Id (the `sub`), Email and when it was verified, First and Last Name, language, state, the [admin role](admin-api.md#admin-roles) (`adminRole`, `null` for none), whether the User has a password (`hasPassword`), whether they registered themselves, and when the account was created, last changed and last signed in to.
   - `emailHistory`: the addresses Authora sent links to (password reset, email verification, invitation), with purpose, sending, expiry and use. Links are kept until the cleanup deletes them (`Authora:Cleanup:Retention` after they expired), so older ones are not listed. The address changes themselves are not recorded, see `account.email-changed`.
-  - `roles`, `groups` and `apiRoles` as `GET /api/users/{id}/roles`, `/groups` and `/api-roles` return them; `consents` as `GET /api/users/{id}/consents`.
+  - `groups` and `apiRoles` as `GET /api/users/{id}/groups` and `/api-roles` return them; `consents` as `GET /api/users/{id}/consents`.
   - `externalAccounts`: provider name, subject (`sub` at the provider), the Email it reported, when it was linked and last used.
   - `passkeys` (name, whether synced, added, last used), `authenticator` (setup started, completed, last used, or `null`) and `recoveryCodes` (`total`, `unused`, issued, or `null`).
   - `sessions`: the active Sessions as on `/account/security`, with IP address, device and applications.

@@ -2,7 +2,7 @@
 
 This guide shows how to choose the ways Users sign in to every application: with a password, with a code by email, with a passkey, or with several of them, and when they need a second step.
 
-You need the Permission `sign-in-policy.update` (to look only: `sign-in-policy.read`). Only an administrator can give the first one to a Role, because it decides how everyone signs in.
+You need the admin role **Administrator**.
 
 ## Pick the settings
 
@@ -37,8 +37,8 @@ Authora refuses settings with which you could not sign in yourself.
 
 ## Let a User back in who lost their passkey
 
-1. Open the User → **Two-step verification** → **Reset two-step verification**, or remove only the lost passkey (`users.reset-mfa`).
-2. If **Way to sign in** now shows *None*, select **Send setup link** (`users.create`). The link signs them in once, and they add a new passkey.
+1. Open the User → **Two-step verification** → **Reset two-step verification**, or remove only the lost passkey.
+2. If **Way to sign in** now shows *None*, select **Send setup link**. The link signs them in once, and they add a new passkey.
 
 New Users get the same kind of link as their invitation.
 

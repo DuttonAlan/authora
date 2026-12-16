@@ -88,7 +88,7 @@ public sealed class ServeScopeTests(AuthoraApiFactory factory) : IClassFixture<A
 
     private async Task<HttpResponseMessage> ServeAsync(Guid clientId, Guid scopeId)
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/clients/{clientId}/served-scopes/{scopeId}");

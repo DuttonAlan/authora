@@ -5,7 +5,6 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 
 using Microsoft.Extensions.Logging;
@@ -18,7 +17,6 @@ namespace Authora.Core.Application.Users.RevokeSession;
 /// <param name="userRepository">An Instance of a IUserRepository to find the User.</param>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to find the Session.</param>
 /// <param name="sessionRevoker">Revokes the Session and its Grants and notifies its Clients.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
 /// <param name="auditLog">The audit log to record the revocation.</param>
 /// <param name="logger">The Logger to record the revocation.</param>
@@ -26,7 +24,6 @@ public sealed class RevokeUserSessionService(
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
     SessionRevoker sessionRevoker,
-    PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
     IAuditLog auditLog,
     ILogger<RevokeUserSessionService> logger)
@@ -40,13 +37,12 @@ public sealed class RevokeUserSessionService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the Session is revoked.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist, or the Session does not belong to the User.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid userId,
         Guid sessionId,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(userId, cancellationToken)
             ?? throw new NotFoundException($"User '{userId}' was not found.");
@@ -60,8 +56,6 @@ public sealed class RevokeUserSessionService(
         }
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Sessions.Revoked, user.Id, $"Session {session.Id}");
-
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         // Of concurrent revocations, only one revokes the Session and records the event.
         if (!await sessionRevoker.RevokeSessionAsync(user.Id, session.Id, timeProvider.GetUtcNow().UtcDateTime, cancellationToken))

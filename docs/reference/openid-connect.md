@@ -50,7 +50,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 
 - ID Tokens and UserInfo return the same claims for the same Scopes.
 - Claims Authora has no value for (e.g. `picture`, `birthdate`) are never returned, not even as `null`.
-- Authora's admin Roles and Permissions are never released. APIs get their own [API Roles](admin-api.md#api-roles) as `roles` in Access Tokens meant for them, never in ID Tokens or UserInfo, see [Introspection](oauth-endpoints.md#introspection) and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens).
+- Authora's own admin role is never released. APIs get their own [API Roles](admin-api.md#api-roles) as `roles` in Access Tokens meant for them, never in ID Tokens or UserInfo, see [Introspection](oauth-endpoints.md#introspection) and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens).
 - The names `openid`, `profile`, `email` and `groups` are reserved. Authora refuses to start if a regular (non-system) Scope with one of these names exists.
 
 ### Groups
@@ -121,7 +121,7 @@ Before a code is issued, the Session of a signed-in User is checked:
 |---|---|---|---|
 | `acr_values` (voluntary) | Asked for the factor that gets closest to a requested level (step-up) | Gets the strongest level they reach; the Client sees it in `acr` | `interaction_required` if a step-up would be needed |
 | Client with *Require MFA* (see [Admin API](admin-api.md#clients)) | Step-up | Sets up an authenticator app first | `interaction_required` |
-| `Authora:Mfa:RequireForAdministrators` and the request contains `authora.admin`, for a User who holds a Permission | Step-up | Sets up an authenticator app first | `interaction_required` |
+| `Authora:Mfa:RequireForAdministrators` and the request contains `authora.admin`, for a User with an admin role | Step-up | Sets up an authenticator app first | `interaction_required` |
 
 `acr_values` is satisfied by its weakest known value: `urn:authora:acr:mfa urn:authora:acr:pwd` accepts a password-only Session. A step-up adds the factor to the existing Session (`auth_time` becomes the time of the step-up) and returns to the same authorization request. After setting up an authenticator app, the User completes it once more as a step-up. Codes issued without a second factor cannot be exchanged after the Client was set to *Require MFA*: `invalid_grant`. Grants issued without one are revoked at their next refresh, also with `invalid_grant`, so their Access Tokens stop working too and the Client sends the User to `/oauth/authorize` again.
 

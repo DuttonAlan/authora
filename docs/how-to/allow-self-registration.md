@@ -2,7 +2,7 @@
 
 This guide shows how to let people create their own account on the sign-in page.
 
-You need the Permission `registration.update` (to look only: `registration.read`). Only an administrator can give the first one to a Role, because it decides who can get an account.
+You need the admin role **Administrator**.
 
 Registration needs [email delivery](deploy-to-production.md#email): the account is only created once the person opens the link sent to their address.
 
@@ -23,7 +23,7 @@ Good to know:
 
 - No User exists until the link is used, so unconfirmed registrations do not fill the list of Users and cannot block an address for its owner. They expire after 24 hours and are deleted by the cleanup.
 - With passwords off, the person confirms without one and signs in later with a code by email or a passkey. Choose **Code by email** under **Sign-in** (or turn on **Email and code** under **Custom**), otherwise someone who has not set up a passkey yet cannot sign in again.
-- New accounts get no Roles or Groups. Applications that let in every signed-in User let them in too; check Roles or Groups in the application.
+- New accounts get no admin role, API Roles or Groups. Applications that let in every signed-in User let them in too; check API Roles or Groups in the application.
 - Turning registration off hides the link at once, and links already sent stop working.
 
 ## Let Users delete their account

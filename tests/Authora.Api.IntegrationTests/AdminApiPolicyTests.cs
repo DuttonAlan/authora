@@ -5,7 +5,6 @@
 using System.Reflection;
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,17 +13,13 @@ using Microsoft.AspNetCore.Mvc.Routing;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that every admin endpoint requires the admin API policy and a Permission, so a new or changed endpoint
+///     Checks that every admin endpoint requires the admin API policy, and with it an admin role, so a new or changed endpoint
 ///     cannot be left open by accident.
 /// </summary>
 public sealed class AdminApiPolicyTests
 {
-    // Actions that only need an admin Access Token, each with the reason.
-    private static readonly HashSet<string> ActionsWithoutPermission =
-    [
-        // Returns only the caller's own User and Permissions, so a User without Permissions can see that they have none.
-        "MeController.Get"
-    ];
+    // Returns only the caller's own User, so a User without an admin role can see that they have none.
+    private const string ActionWithoutRole = "MeController.Get";
 
     public static TheoryData<string> AdminActions()
     {
@@ -46,27 +41,13 @@ public sealed class AdminApiPolicyTests
 
     [Theory]
     [MemberData(nameof(AdminActions))]
-    public void AdminAction_RequiresAdminApiPolicyAndPermission(string actionName)
+    public void AdminAction_RequiresAdminApiPolicy(string actionName)
     {
         var (controller, action) = GetAdminActions().Single(x => $"{x.Controller.Name}.{x.Action.Name}" == actionName);
 
-        Assert.Contains(
-            controller.GetCustomAttributes<AuthorizeAttribute>(),
-            attribute => attribute.Policy == AuthorizationPolicies.AdminApi);
+        var expected = actionName == ActionWithoutRole ? AuthorizationPolicies.AdminToken : AuthorizationPolicies.AdminApi;
 
-        if (ActionsWithoutPermission.Contains(actionName))
-        {
-            Assert.DoesNotContain(
-                action.GetCustomAttributes<AuthorizeAttribute>(),
-                attribute => PermissionNames.All.Contains(attribute.Policy));
-        }
-        else
-        {
-            Assert.Contains(
-                action.GetCustomAttributes<AuthorizeAttribute>(),
-                attribute => PermissionNames.All.Contains(attribute.Policy));
-        }
-
+        Assert.Equal(expected, Assert.Single(controller.GetCustomAttributes<AuthorizeAttribute>()).Policy);
         Assert.False(controller.IsDefined(typeof(AllowAnonymousAttribute)));
         Assert.False(action.IsDefined(typeof(AllowAnonymousAttribute)));
     }

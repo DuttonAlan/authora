@@ -11,13 +11,12 @@ import { button, h, replace, toast } from '../dom.js';
 import { run } from './common.js';
 
 /**
- * Loads the APIs whose Roles can be assigned, if the User may read Clients.
+ * Loads the APIs whose Roles can be assigned, if the User may assign them.
  * @param {object} context The context of the view.
- * @param {boolean} canAssign Whether the User may assign API Roles on the page.
  * @returns {Promise<Array<object>>} The Clients with a Resource Identifier, ordered by Name, or an empty list.
  */
-export async function loadApis(context, canAssign) {
-    if (!canAssign || !context.can('clients.read')) {
+export async function loadApis(context) {
+    if (!context.canChange) {
         return [];
     }
 
@@ -26,16 +25,13 @@ export async function loadApis(context, canAssign) {
 }
 
 /**
- * The column with the API of an API Role, linked to its page if the User may read Clients.
- * @param {object} context The context of the view.
+ * The column with the API of an API Role, linked to its page.
  * @returns {object} The column for table().
  */
-export function apiColumn(context) {
+export function apiColumn() {
     return {
         label: 'API',
-        render: apiRole => context.can('clients.read')
-            ? h('a', { href: `#/clients/${apiRole.clientId}`, text: apiRole.clientName })
-            : apiRole.clientName
+        render: apiRole => h('a', { href: `#/clients/${apiRole.clientId}`, text: apiRole.clientName })
     };
 }
 

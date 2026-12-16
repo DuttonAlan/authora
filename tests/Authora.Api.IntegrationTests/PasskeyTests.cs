@@ -584,7 +584,7 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
     [Fact]
     public async Task AdminApi_ListsAndRemovesPasskeys()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.Read, PermissionNames.Users.ResetMfa);
+        var token = await CreateCallerTokenAsync(AdminRole.Administrator);
         var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
         using var first = await CreateUserPasskeyAsync(userId, name: "Phone");
         var sessionToken = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.HardwareKey]);
@@ -681,9 +681,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
-    public async Task AdminApi_RemovePasskey_WithoutPermission_IsForbidden()
+    public async Task AdminApi_RemovePasskey_AsViewer_IsForbidden()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.Read);
+        var token = await CreateCallerTokenAsync(AdminRole.Viewer);
         var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
         using var authenticator = await CreateUserPasskeyAsync(userId);
         var passkey = Assert.Single(await GetPasskeysAsync(userId));
@@ -697,7 +697,7 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
     [Fact]
     public async Task AdminApi_ResetMfa_RemovesThePasskeys()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.ResetMfa);
+        var token = await CreateCallerTokenAsync(AdminRole.Administrator);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         await factory.EnrollTotpAsync(userId);
         var sessionToken = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode]);
@@ -717,7 +717,7 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
     [Fact]
     public async Task DeleteUser_DeletesThePasskeys()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.Delete);
+        var token = await CreateCallerTokenAsync(AdminRole.Administrator);
         var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
         using var authenticator = await CreateUserPasskeyAsync(userId);
 
@@ -913,9 +913,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         return string.IsNullOrEmpty(value) ? null : value;
     }
 
-    private async Task<string> CreateCallerTokenAsync(params string[] permissions)
+    private async Task<string> CreateCallerTokenAsync(AdminRole role)
     {
-        var callerId = await factory.CreateUserAsync(permissions);
+        var callerId = await factory.CreateUserAsync(role);
 
         return await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
     }

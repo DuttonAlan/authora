@@ -4,7 +4,7 @@ Everything the admin interface does goes through the admin API under `/api/*`, s
 
 ## How access works
 
-The admin API accepts Authora's own Access Tokens that contain the Scope `authora.admin`. Such a token always belongs to a User, and every call is checked against that User's Permissions, exactly like in the admin interface. There is no service account: a script acts as the User who signed in.
+The admin API accepts Authora's own Access Tokens that contain the Scope `authora.admin`. Such a token always belongs to a User, and every call is checked against that User's admin role, exactly like in the admin interface. There is no service account: a script acts as the User who signed in.
 
 ## 1. Register a Client for your scripts
 
@@ -58,10 +58,10 @@ Errors use [problem details](https://www.rfc-editor.org/rfc/rfc9457):
 |---|---|
 | `400` | Invalid input; `errors` lists the fields. |
 | `401` | No token, or the token is expired or revoked. |
-| `403` | The token has no `authora.admin`, or the User lacks the Permission. |
+| `403` | The token has no `authora.admin`, or the admin role of the User does not allow the request. |
 | `404` | The object does not exist. |
 | `409` | The change conflicts with the current state, e.g. a name that already exists. |
 
 ## Browse the API
 
-The full API, with every request and response, is described by OpenAPI. Swagger UI is only served in `Development`: run Authora from source ([Run Authora from source](run-from-source.md)) and open `https://localhost:7178/swagger`. The [admin API reference](../reference/admin-api.md) lists every endpoint and its Permission.
+The full API, with every request and response, is described by OpenAPI. Swagger UI is only served in `Development`: run Authora from source ([Run Authora from source](run-from-source.md)) and open `https://localhost:7178/swagger`. The [admin API reference](../reference/admin-api.md) lists every endpoint.

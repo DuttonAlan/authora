@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Scopes.Create;
 using Authora.Core.Application.Scopes.Delete;
 using Authora.Core.Application.Scopes.Get;
@@ -54,7 +53,6 @@ public sealed class ScopesController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Scopes.Create)]
     public async Task<IActionResult> Create(
         CreateScopeRequest request,
         CancellationToken cancellationToken)
@@ -87,7 +85,6 @@ public sealed class ScopesController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Scopes.Delete)]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken,
@@ -108,7 +105,6 @@ public sealed class ScopesController(
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<GetAllScopesResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Scopes.Read)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var scopes = await getAllScopesService.ExecuteAsync(cancellationToken);
@@ -129,7 +125,6 @@ public sealed class ScopesController(
     [ProducesResponseType<GetScopeResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Scopes.Read)]
     public async Task<IActionResult> Get(
         Guid id,
         CancellationToken cancellationToken)
@@ -167,7 +162,6 @@ public sealed class ScopesController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Scopes.Update)]
     public async Task<IActionResult> Update(
         Guid id,
         UpdateScopeRequest request,

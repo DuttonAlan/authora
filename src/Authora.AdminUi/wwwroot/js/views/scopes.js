@@ -16,7 +16,7 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Scopes', 'Clients may only request the Scopes an administrator allowed them.',
-            context.can('scopes.create') ? button('New Scope', () => openCreate(context), 'primary') : null),
+            context.canChange ? button('New Scope', () => openCreate(context), 'primary') : null),
         filteredTable(context, {
             rows: scopes,
             columns: [
@@ -75,7 +75,7 @@ export async function detail(context, id) {
             subtitle: scope.description,
             monogram: initials(scope.displayName),
             id: scope.id,
-            actions: [auditLink(context, 'scope', scope.id)]
+            actions: [auditLink('scope', scope.id)]
         }),
         h('div', { class: 'grid' },
             panel('Scope', details([
@@ -84,8 +84,8 @@ export async function detail(context, id) {
                 ['Created', formatDate(scope.createdAt)],
                 ['Modified', formatDate(scope.modifiedAt)]
             ]),
-            context.can('scopes.delete') && !scope.isSystem ? deleteActions(context, scope) : null),
-            context.can('scopes.update') ? panel('Edit', form([
+            context.canChange && !scope.isSystem ? deleteActions(context, scope) : null),
+            context.canChange ? panel('Edit', form([
                 { name: 'displayName', label: 'Display name', required: true, value: scope.displayName, maxLength: 100 },
                 { name: 'description', label: 'Description', type: 'textarea', value: scope.description ?? '', maxLength: 500 }
             ], 'Save', values => run(() => api('PUT', `/scopes/${id}`, {

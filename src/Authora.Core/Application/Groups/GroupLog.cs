@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Authora.Core.Application.Groups;
 
 /// <summary>
-///     Log messages for changes to Groups, their Roles and their members.
+///     Log messages for changes to Groups and their members.
 /// </summary>
 internal static partial class GroupLog
 {
@@ -19,12 +19,6 @@ internal static partial class GroupLog
 
     [LoggerMessage(EventId = 10003, Level = LogLevel.Warning, Message = "Group {GroupId} ({GroupName}) was deleted and {MemberCount} memberships ended.")]
     public static partial void GroupDeleted(this ILogger logger, Guid groupId, string groupName, int memberCount);
-
-    [LoggerMessage(EventId = 10004, Level = LogLevel.Information, Message = "Role {RoleId} ({RoleName}) was assigned to Group {GroupId} ({GroupName}).")]
-    public static partial void GroupRoleAssigned(this ILogger logger, Guid groupId, string groupName, Guid roleId, string roleName);
-
-    [LoggerMessage(EventId = 10005, Level = LogLevel.Information, Message = "Role {RoleId} ({RoleName}) was removed from Group {GroupId} ({GroupName}).")]
-    public static partial void GroupRoleRemoved(this ILogger logger, Guid groupId, string groupName, Guid roleId, string roleName);
 
     [LoggerMessage(EventId = 10006, Level = LogLevel.Information, Message = "User {UserId} was added to Group {GroupId} ({GroupName}).")]
     public static partial void MemberAdded(this ILogger logger, Guid groupId, string groupName, Guid userId);

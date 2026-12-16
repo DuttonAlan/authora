@@ -23,8 +23,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that first-party Clients get the Authorization Code without the consent screen, and that only Users with
-///     the dedicated Permission can mark a Client as first-party.
+///     Checks that first-party Clients get the Authorization Code without the consent screen, and that only
+///     an administrator can mark a Client as first-party.
 /// </summary>
 public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
@@ -126,9 +126,9 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task MarkFirstParty_WithOnlyUpdatePermission_IsForbidden()
+    public async Task MarkFirstParty_AsViewer_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
         var (clientId, _) = await factory.CreatePublicClientAsync("openid");
 
@@ -137,9 +137,9 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task FirstPartyClient_WithOnlyUpdatePermission_GetsNoRedirectUriOrScope()
+    public async Task FirstPartyClient_GetsNoRedirectUriOrScope()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         Guid adminUiClientId;
@@ -175,9 +175,9 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task FirstPartyClient_WithOnlyUpdatePermission_GetsNoPostLogoutRedirectUri()
+    public async Task FirstPartyClient_GetsNoPostLogoutRedirectUri()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
         var adminUiClientId = await GetAdminUiClientIdAsync();
         const string evil = "https://evil.example.com/signed-out";
@@ -205,9 +205,9 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task FirstPartyClient_WithOnlyUpdatePermission_CannotMakePkceOptional_ButCanRequireIt()
+    public async Task FirstPartyClient_CannotMakePkceOptional_ButCanRequireIt()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
         var clientId = await CreateFirstPartyConfidentialClientAsync(client => client.SetPkceOptional(true));
 
@@ -219,9 +219,9 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
-    public async Task FirstPartyClient_WithOnlyUpdatePermission_CannotAllowClientCredentials_ButCanKeepOrRemoveIt()
+    public async Task FirstPartyClient_CannotAllowClientCredentials_ButCanKeepOrRemoveIt()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
         var clientId = await CreateFirstPartyConfidentialClientAsync(
             client => client.SetAllowedGrantTypes(GrantTypes.AuthorizationCode | GrantTypes.ClientCredentials));

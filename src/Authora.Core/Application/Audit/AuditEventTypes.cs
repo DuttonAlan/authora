@@ -354,10 +354,10 @@ public static class AuditEventTypes
         /// </summary>
         public const string PasskeyRemoved = "user.passkey-removed";
 
-        /// <summary>A Role was assigned to a User.</summary>
+        /// <summary>A User got an admin role or another one. The Details name it, and the previous one.</summary>
         public const string RoleAssigned = "user.role-assigned";
 
-        /// <summary>A Role was removed from a User.</summary>
+        /// <summary>The admin role of a User was removed. The Details name it.</summary>
         public const string RoleRemoved = "user.role-removed";
 
         /// <summary>An API Role was assigned to a User. The Details name the API Role and its API.</summary>
@@ -365,27 +365,6 @@ public static class AuditEventTypes
 
         /// <summary>An API Role was removed from a User. The Details name the API Role and its API.</summary>
         public const string ApiRoleRemoved = "user.api-role-removed";
-    }
-
-    /// <summary>
-    ///     Changes to Roles.
-    /// </summary>
-    public static class Roles
-    {
-        /// <summary>A Role was created.</summary>
-        public const string Created = "role.created";
-
-        /// <summary>A Role was changed.</summary>
-        public const string Updated = "role.updated";
-
-        /// <summary>A Role was deleted.</summary>
-        public const string Deleted = "role.deleted";
-
-        /// <summary>A Permission was granted to a Role.</summary>
-        public const string PermissionGranted = "role.permission-granted";
-
-        /// <summary>A Permission was revoked from a Role.</summary>
-        public const string PermissionRevoked = "role.permission-revoked";
     }
 
     /// <summary>
@@ -407,12 +386,6 @@ public static class AuditEventTypes
 
         /// <summary>A User was removed from a Group.</summary>
         public const string MemberRemoved = "group.member-removed";
-
-        /// <summary>A Role was assigned to a Group.</summary>
-        public const string RoleAssigned = "group.role-assigned";
-
-        /// <summary>A Role was removed from a Group.</summary>
-        public const string RoleRemoved = "group.role-removed";
 
         /// <summary>An API Role was assigned to a Group. The Details name the API Role and its API.</summary>
         public const string ApiRoleAssigned = "group.api-role-assigned";

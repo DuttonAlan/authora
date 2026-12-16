@@ -441,7 +441,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
     [Fact]
     public async Task AdminApi_GetMfa_ReturnsTheStateWithoutSecrets()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.Read);
+        var token = await CreateCallerTokenAsync(AdminRole.Viewer);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         var (_, recoveryCodes) = await factory.EnrollTotpAsync(userId);
 
@@ -482,7 +482,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
     [Fact]
     public async Task AdminApi_ResetMfa_RemovesTheFactor_AndRevokesSessionsAndGrants()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.ResetMfa);
+        var token = await CreateCallerTokenAsync(AdminRole.Administrator);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         await factory.EnrollTotpAsync(userId);
         var sessionToken = await factory.CreateSessionAsync(userId);
@@ -517,36 +517,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
     }
 
     [Fact]
-    public async Task AdminApi_ResetMfa_OfAnAdministrator_IsForbiddenForNonAdministrators()
-    {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.ResetMfa);
-        var administratorId = await factory.CreateAdministratorAsync();
-        await factory.EnrollTotpAsync(administratorId);
-
-        using var response = await SendAsync(HttpMethod.Delete, $"/api/users/{administratorId}/mfa", token);
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.True((await GetAuthenticatorAsync(administratorId))!.IsConfirmed);
-
-        var denied = Assert.Single(await GetEventsAsync(AuditEventTypes.Users.MfaReset, administratorId));
-        Assert.Equal(AuditOutcome.Failed, denied.Outcome);
-    }
-
-    [Fact]
-    public async Task AdminApi_ResetMfa_OfAUserWithMorePermissions_IsForbidden()
-    {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.ResetMfa);
-        var targetId = await factory.CreateUserAsync(PermissionNames.Users.Delete);
-        await factory.EnrollTotpAsync(targetId);
-
-        using var response = await SendAsync(HttpMethod.Delete, $"/api/users/{targetId}/mfa", token);
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.NotNull(await GetAuthenticatorAsync(targetId));
-    }
-
-    [Fact]
-    public async Task AdminApi_ResetMfa_OfAnAdministrator_SucceedsForAdministrators()
+    public async Task AdminApi_ResetMfa_OfAnAdministrator_Succeeds()
     {
         var callerId = await factory.CreateAdministratorAsync();
         var token = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
@@ -560,9 +531,9 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
     }
 
     [Fact]
-    public async Task AdminApi_ResetMfa_WithoutPermission_IsForbidden()
+    public async Task AdminApi_ResetMfa_AsViewer_IsForbidden()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.ManageAccess);
+        var token = await CreateCallerTokenAsync(AdminRole.Viewer);
         var targetId = await factory.CreateUserAsync();
         await factory.EnrollTotpAsync(targetId);
 
@@ -575,7 +546,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
     [Fact]
     public async Task DeleteUser_DeletesTheFactor()
     {
-        var token = await CreateCallerTokenAsync(PermissionNames.Users.Delete);
+        var token = await CreateCallerTokenAsync(AdminRole.Administrator);
         var targetId = await factory.CreateUserAsync();
         await factory.EnrollTotpAsync(targetId);
 
@@ -640,9 +611,9 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         return Enumerable.Range(0, 10).Select(digit => new string((char)('0' + digit), Totp.Digits)).First(code => !accepted.Contains(code));
     }
 
-    private async Task<string> CreateCallerTokenAsync(params string[] permissions)
+    private async Task<string> CreateCallerTokenAsync(AdminRole role)
     {
-        var callerId = await factory.CreateUserAsync(permissions);
+        var callerId = await factory.CreateUserAsync(role);
 
         return await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
     }

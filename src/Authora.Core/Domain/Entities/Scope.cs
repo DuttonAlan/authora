@@ -11,7 +11,7 @@ namespace Authora.Core.Domain.Entities;
 /// </summary>
 /// <remarks>
 ///     Scopes are requested via the <c>scope</c> parameter and shown to the User on the consent screen.
-///     They are not the same as <see cref="Permission"/>s, which define what a User may do.
+///     They do not define what a User may do, see <see cref="Enums.AdminRole"/> and <see cref="ApiRole"/>.
 ///     A Scope can only be created via <see cref="Create(string, string, string?)"/>,
 ///     so a Scope with an invalid Name can never exist.
 /// </remarks>

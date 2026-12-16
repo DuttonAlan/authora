@@ -2,7 +2,7 @@
 
 This guide shows how to let Users sign in to Authora through another OpenID Connect provider, e.g. your company's identity provider, in addition to their password. Authora is a Relying Party of the provider and signs the User in to an ordinary Authora Session, so applications connected to Authora need no change. For Google, follow [Sign in with Google](sign-in-with-google.md) instead.
 
-You need the Permission `identity-providers.manage` (the `admin` Role has it), and an administrator account at the provider to register an application there.
+You need the admin role **Administrator**, and an administrator account at the provider to register an application there.
 
 ## How it works for Users
 
@@ -75,7 +75,7 @@ By default only existing Users sign in through a provider. With sign-up turned o
 - the Email reported by the provider, marked as verified;
 - the First and Last Name from `given_name` and `family_name`, or the part of the Email before `@` if the provider sends none;
 - **no password**: they sign in through the provider, and can set a password later at **Security → Set a password** (after a recent sign-in) or with **Forgot password?**;
-- membership in the provider's **default Groups**, and through them their Roles;
+- membership in the provider's **default Groups**, and through them their API Roles;
 - the account at the provider linked, and a Session, so the sign-in continues right away.
 
 Only an Email the provider marks as verified (`email_verified=true`) counts. **Allowed email domains** limit sign-up to Emails of these domains, e.g. `example.com`; a domain matches exactly, so list subdomains separately. Without domains, anyone with an account at the provider can sign up: only leave the list empty for a provider whose accounts are all yours, e.g. your company's own identity provider, never for a public one.
@@ -92,13 +92,13 @@ curl -X PUT https://auth.example.com/api/identity-providers/$PROVIDER_ID \
   }'
 ```
 
-A deleted Group is removed from the default Groups. Default Groups that grant Permissions make every new User an administrator of that kind, and if multi-factor authentication is required for administrators, they set up a second factor right after signing up. Choosing a default Group is checked like adding a member to it: you must hold all Permissions of its Roles, and only an administrator can choose a Group with API Roles (`403` otherwise). New Users are recorded as `user.provisioned`, refused sign-ups as `account.external-sign-in-failed` with the reason (sign-up turned off, no verified Email, domain not allowed), see [Audit events](../reference/audit-events.md).
+A deleted Group is removed from the default Groups. Every new User gets the API Roles of the default Groups. New Users are recorded as `user.provisioned`, refused sign-ups as `account.external-sign-in-failed` with the reason (sign-up turned off, no verified Email, domain not allowed), see [Audit events](../reference/audit-events.md).
 
 ## Change or remove a provider
 
 - **Order of the buttons**: `sortOrder` (lower first), then the Name.
 - **Disable** a provider to hide it and reject sign-ins through it at once, also those already running. Linked accounts are kept for when you enable it again.
 - **Delete** only works while no accounts are linked through it (`409` otherwise): disable it instead, or ask the Users to unlink first.
-- **Issuer**: a new Issuer is checked like on creation. Linked accounts stay linked by their `sub`, so only change the Issuer for the same provider (e.g. a new host name), never to another provider. While accounts are linked, only an administrator can change it (`403` otherwise), because whoever controls the new Issuer could sign in as those Users. For another provider, create a new one and let the Users link their accounts there.
+- **Issuer**: a new Issuer is checked like on creation. Linked accounts stay linked by their `sub`, so only change the Issuer for the same provider (e.g. a new host name), never to another provider. Whoever controls the new Issuer could otherwise sign in as those Users. For another provider, create a new one and let the Users link their accounts there.
 
-Whoever can manage providers decides who can sign up through them. Give `identity-providers.manage` with care, and keep the allowed email domains narrow.
+While sign-up is on, anyone with an account at the provider can sign up, so keep the allowed email domains narrow.

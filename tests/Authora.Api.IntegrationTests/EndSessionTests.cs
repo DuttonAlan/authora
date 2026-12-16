@@ -19,6 +19,7 @@ using Authora.Core.Application.Clients.Get;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -374,9 +375,9 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task PostLogoutRedirectUris_WithoutUpdatePermission_IsForbidden()
+    public async Task PostLogoutRedirectUris_AsViewer_IsForbidden()
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Clients.Read), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
         var (clientId, _) = await factory.CreatePublicClientAsync("openid");
 
         Assert.Equal(

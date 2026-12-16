@@ -14,7 +14,7 @@ namespace Authora.Core.Application.OAuth.Claims;
 /// <remarks>
 ///     <para>
 ///         Opaque tokens get them live at introspection, JWT Access Tokens when they are issued, see
-///         <see cref="ApplicationClaimsReader"/>. Authora's admin Roles and Permissions are never among them.
+///         <see cref="ApplicationClaimsReader"/>. The admin role of the User is never among them.
 ///     </para>
 ///     <para>
 ///         A claim without values is omitted, like the identity claims, see <see cref="IdentityClaims"/>.

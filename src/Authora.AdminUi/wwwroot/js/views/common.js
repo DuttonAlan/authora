@@ -45,16 +45,11 @@ export function confirmed(action, message) {
 
 /**
  * A link to the audit log, filtered by the object of a page.
- * @param {object} context The context of the view.
  * @param {string} targetType The kind of object, e.g. "user".
  * @param {string} targetId The Id of the object.
- * @returns {HTMLElement|null} The link, or null without the Permission to read the audit log.
+ * @returns {HTMLElement} The link.
  */
-export function auditLink(context, targetType, targetId) {
-    if (!context.can('audit.read')) {
-        return null;
-    }
-
+export function auditLink(targetType, targetId) {
     const parameters = new URLSearchParams({ targetType, targetId });
     return h('a', { class: 'button', href: `#/audit?${parameters}` }, icon('audit'), 'Show audit log');
 }

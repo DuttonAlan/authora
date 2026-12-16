@@ -9,7 +9,6 @@ using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.Users.GetApiRoles;
 using Authora.Core.Application.Users.GetGroups;
-using Authora.Core.Application.Users.GetRoles;
 using Authora.Core.Application.Users.GetSessions;
 using Authora.Core.Domain.Entities;
 
@@ -35,7 +34,6 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="passkeyRepository">The passkeys.</param>
 /// <param name="mfaRepository">The authenticator app and the recovery codes.</param>
 /// <param name="auditEventRepository">The events of the audit log about the User or by them.</param>
-/// <param name="getRolesService">The Roles of the User.</param>
 /// <param name="getGroupsService">The Groups of the User.</param>
 /// <param name="getApiRolesService">The API Roles of the User.</param>
 /// <param name="getConsentsService">The Consents of the User.</param>
@@ -52,7 +50,6 @@ public sealed class ExportAccountDataService(
     IPasskeyRepository passkeyRepository,
     IMfaRepository mfaRepository,
     IAuditEventRepository auditEventRepository,
-    GetUserRolesService getRolesService,
     GetUserGroupsService getGroupsService,
     GetUserApiRolesService getApiRolesService,
     GetUserConsentsService getConsentsService,
@@ -131,13 +128,13 @@ public sealed class ExportAccountDataService(
                 user.LastName,
                 user.Locale,
                 user.State,
+                user.Role,
                 user.PasswordHash is not null,
                 user.IsSelfRegistered,
                 user.CreatedAt,
                 user.ModifiedAt,
                 user.LastLoginAt),
             [.. emailTokens.Select(token => new AccountDataEmail(token.NormalizedEmail, token.Purpose, token.CreatedAt, token.ExpiresAt, token.ConsumedAt))],
-            await getRolesService.ExecuteAsync(user.Id, cancellationToken),
             await getGroupsService.ExecuteAsync(user.Id, cancellationToken),
             await getApiRolesService.ExecuteAsync(user.Id, cancellationToken),
             await getConsentsService.ExecuteAsync(user.Id, cancellationToken),

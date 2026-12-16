@@ -21,7 +21,7 @@ The keys and their schedule are shown in the admin interface under **Advanced** 
 
 ## Rotate now
 
-**Rotate now** in the admin interface, or `POST /api/signing-keys/rotate` (Permission `signing-keys.rotate`), creates a next key at once. It signs after 2 days, like a scheduled one; until then nothing changes for Clients. Only one next key can wait at a time.
+**Rotate now** in the admin interface, or `POST /api/signing-keys/rotate`, creates a next key at once. It signs after 2 days, like a scheduled one; until then nothing changes for Clients. Only one next key can wait at a time.
 
 ## Revoke a compromised key
 

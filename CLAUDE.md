@@ -11,7 +11,7 @@ Never run `git commit`, `git pull` or `git push`. Leave all changes uncommitted 
 ```sh
 dotnet build Authora.slnx             # also the lint step: analyzer and style warnings are errors
 dotnet test --project tests/Authora.Api.IntegrationTests --filter-class "*IdTokenTests"     # needs Docker
-dotnet test --project tests/Authora.Api.IntegrationTests --filter-method "*Details_WithPermission_ReturnsChecks"
+dotnet test --project tests/Authora.Api.IntegrationTests --filter-method "*Details_AsViewer_ReturnsChecks"
 dotnet test --solution Authora.slnx   # all tests
 dotnet run --project src/Authora.Api --launch-profile https   # sign-in needs HTTPS; admin UI at https://localhost:7178/admin/
 ```

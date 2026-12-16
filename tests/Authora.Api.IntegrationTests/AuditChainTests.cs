@@ -320,15 +320,15 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
     }
 
     [Theory]
-    [InlineData(PermissionNames.Audit.Read)]
-    [InlineData(PermissionNames.Users.Read)]
-    public async Task Verify_WithoutVerifyPermission_IsForbidden(string permission)
+    [InlineData(AdminRole.Viewer, HttpStatusCode.OK)]
+    [InlineData(null, HttpStatusCode.Forbidden)]
+    public async Task Verify_NeedsAnAdminRole(AdminRole? role, HttpStatusCode expected)
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(permission), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(role), [AdminApiScope.Name]);
 
         using var response = await SendAsync(HttpMethod.Get, "/api/audit-events/verification", token);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Theory]
@@ -346,7 +346,7 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
 
     private async Task<string> CreateVerifierTokenAsync()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Audit.Verify, PermissionNames.Groups.Create);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
 
         return await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
     }

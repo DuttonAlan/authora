@@ -2,7 +2,7 @@
 
 Users see Authora's pages when they sign in, confirm a second factor, allow an application access, sign out and manage their account. This guide shows how to give these pages your product name, logo and colors, and how each application appears on them. There is one appearance for the whole server.
 
-You need the Permission `branding.update` (to look only: `branding.read`), and `clients.update` for the applications. The `admin` Role has all of them.
+You need the admin role **Administrator**.
 
 ## 1. Open the settings
 

@@ -10,7 +10,6 @@ using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Paging;
 using Authora.Core.Domain.Enums;
 
@@ -63,7 +62,6 @@ public sealed class AuditEventsController(
     [ProducesResponseType<PagedResponse<AuditEventResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Audit.Read)]
     public async Task<IActionResult> Search(
         CancellationToken cancellationToken,
         [FromQuery, StringLength(100), RegularExpression("^[a-z0-9.-]+$")] string? type = null,
@@ -104,7 +102,6 @@ public sealed class AuditEventsController(
     [ProducesResponseType<AuditActivityResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Audit.Read)]
     public async Task<IActionResult> Activity(
         [FromQuery, Required] DateTimeOffset? from,
         [FromQuery, Required] DateTimeOffset? to,
@@ -147,7 +144,6 @@ public sealed class AuditEventsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Audit.Export)]
     [EnableRateLimiting(RateLimitPolicies.AuditExport)]
     public async Task<IActionResult> Export(
         CancellationToken cancellationToken,
@@ -191,7 +187,6 @@ public sealed class AuditEventsController(
     [ProducesResponseType<AuditChainVerificationResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Audit.Verify)]
     public async Task<IActionResult> Verify(
         CancellationToken cancellationToken,
         [FromQuery, Range(1, long.MaxValue)] long? checkpointSequence = null,

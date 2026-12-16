@@ -16,7 +16,6 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
@@ -81,7 +80,7 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
         var (id, email, _) = await InviteAsync(token);
         var link = ReadToken(Assert.Single(factory.EmailSender.SentTo(email)));
 
-        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Put, $"/api/users/{id}/roles/{await GetAdministratorRoleIdAsync()}"));
+        Assert.Equal(HttpStatusCode.NoContent, await MakeAdministratorAsync(token, id));
         Assert.Contains("Choose a password for", await GetPageAsync(link), StringComparison.Ordinal);
 
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Post, $"/api/users/{id}/deactivate"));
@@ -105,7 +104,7 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
     }
 
     [Fact]
-    public async Task SendingAgain_NeedsAnOpenInvitation_AndThePermissions()
+    public async Task SendingAgain_NeedsAnOpenInvitation_AndAnAdministrator()
     {
         var token = await CreateAdministratorTokenAsync();
         var (withPassword, _) = await factory.CreateUserWithPasswordAsync(Password);
@@ -114,15 +113,10 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
         Assert.Equal(HttpStatusCode.NotFound, await SendAsync(token, HttpMethod.Post, $"/api/users/{Guid.NewGuid()}/invitation"));
 
         var (id, _, _) = await InviteAsync(token);
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
-        var creator = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Create), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(reader, HttpMethod.Post, $"/api/users/{id}/invitation"));
-        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(creator, HttpMethod.Post, $"/api/users/{id}/invitation"));
-
-        // Once the invited User is an administrator, only administrators can send it.
-        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Put, $"/api/users/{id}/roles/{await GetAdministratorRoleIdAsync()}"));
-        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(creator, HttpMethod.Post, $"/api/users/{id}/invitation"));
+        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Post, $"/api/users/{id}/invitation"));
     }
 
     [Fact]
@@ -224,15 +218,14 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
     {
         var token = await CreateAdministratorTokenAsync();
         var (id, email, _) = await InviteAsync(token);
-        var roleId = await GetAdministratorRoleIdAsync();
 
-        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Put, $"/api/users/{id}/roles/{roleId}"));
+        Assert.Equal(HttpStatusCode.NoContent, await MakeAdministratorAsync(token, id));
 
-        var before = await CountAdministratorsAsync(roleId);
+        var before = await CountAdministratorsAsync();
 
         await AcceptAsync(ReadToken(Assert.Single(factory.EmailSender.SentTo(email))), Password);
 
-        Assert.Equal(before + 1, await CountAdministratorsAsync(roleId));
+        Assert.Equal(before + 1, await CountAdministratorsAsync());
     }
 
     [Fact]
@@ -367,22 +360,17 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
             .AnyAsync(user => user.Id == id && user.PasswordHash != null, TestContext.Current.CancellationToken);
     }
 
-    private async Task<Guid> GetAdministratorRoleIdAsync()
+    private Task<HttpStatusCode> MakeAdministratorAsync(string accessToken, Guid id)
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-
-        return await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Roles
-            .Where(role => role.Name == Role.AdministratorName)
-            .Select(role => role.Id)
-            .SingleAsync(TestContext.Current.CancellationToken);
+        return SendAsync(accessToken, HttpMethod.Put, $"/api/users/{id}/role", new { role = "Administrator" });
     }
 
-    private async Task<int> CountAdministratorsAsync(Guid roleId)
+    private async Task<int> CountAdministratorsAsync()
     {
         await using var scope = factory.Services.CreateAsyncScope();
 
         return await scope.ServiceProvider.GetRequiredService<IUserRepository>()
-            .CountUsersWithRoleWhoCanSignIn(roleId, Guid.Empty, TestContext.Current.CancellationToken);
+            .CountAdministratorsWhoCanSignIn(Guid.Empty, TestContext.Current.CancellationToken);
     }
 
     private async Task<int> CountEventsAsync(string type, Guid userId)

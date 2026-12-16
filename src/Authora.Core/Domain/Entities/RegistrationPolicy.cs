@@ -9,8 +9,7 @@ namespace Authora.Core.Domain.Entities;
 ///     Users can delete it again. There is at most one; without it, the defaults apply (registration off, deletion on).
 /// </summary>
 /// <remarks>
-///     Kept apart from the <see cref="SignInPolicy"/>: that policy is replaced as a whole, and registration has
-///     Permissions of its own. Whether email delivery is configured, which registration needs, is checked by the
+///     Kept apart from the <see cref="SignInPolicy"/>: that policy is replaced as a whole. Whether email delivery is configured, which registration needs, is checked by the
 ///     services, not here.
 /// </remarks>
 public sealed class RegistrationPolicy

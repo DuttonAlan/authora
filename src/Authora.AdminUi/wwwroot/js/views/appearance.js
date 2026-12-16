@@ -30,13 +30,13 @@ const suggestedAccents = [
  */
 export async function show(context) {
     const branding = await api('GET', '/branding');
-    const canUpdate = context.can('branding.update');
+    const canUpdate = context.canChange;
     const preview = previewCard(branding);
 
     return h('div', { class: 'stack' },
         pageHeader('Appearance', 'How the sign-in, consent and account pages look to every User.',
             h('a', { class: 'button', href: `${basePath()}/account/login`, target: '_blank', rel: 'noopener' }, 'Open sign-in page'),
-            auditLink(context, 'branding', '00000000-0000-0000-0000-000000000001')),
+            auditLink('branding', '00000000-0000-0000-0000-000000000001')),
         h('div', { class: 'appearance' },
             h('div', { class: 'stack' },
                 stylePanel(context, branding, canUpdate, preview),

@@ -18,6 +18,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -63,11 +64,11 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task Update_NeedsThePermission_IsAudited_AndIsReturned()
+    public async Task Update_NeedsAnAdministrator_IsAudited_AndIsReturned()
     {
         await SetPolicyAsync();
         var administrator = await CreateAdministratorTokenAsync();
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.SignInPolicy.Read), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
         using var defaults = await SendAsync(reader, HttpMethod.Get, "/api/sign-in-policy");
         var policy = await ReadJsonAsync(defaults);

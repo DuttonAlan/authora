@@ -45,8 +45,8 @@ public sealed class AllowScopeService(
             return;
         }
 
-        // A first-party Client obtains its Scopes without asking the User. Marking it as third-party first needs the
-        // Permission to manage first-party Clients.
+        // A first-party Client obtains its Scopes without asking the User. It must be marked as third-party first, see
+        // AddRedirectUriService.
         if (client.IsFirstParty)
         {
             throw new ConflictException(

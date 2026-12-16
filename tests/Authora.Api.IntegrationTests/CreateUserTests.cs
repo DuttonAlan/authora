@@ -10,6 +10,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Users.Create;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -96,7 +97,7 @@ public sealed class CreateUserTests(AuthoraApiFactory factory) : IClassFixture<A
 
     private async Task<HttpResponseMessage> PostAsync(object body)
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Create);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = JsonContent.Create(body) };

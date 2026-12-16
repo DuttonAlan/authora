@@ -24,11 +24,6 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<Client> Clients => Set<Client>();
 
     /// <summary>
-    ///     The Roles Table.
-    /// </summary>
-    public DbSet<Role> Roles => Set<Role>();
-
-    /// <summary>
     ///     The Groups Table.
     /// </summary>
     public DbSet<Group> Groups => Set<Group>();
@@ -37,11 +32,6 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     ///     The API Roles Table.
     /// </summary>
     public DbSet<ApiRole> ApiRoles => Set<ApiRole>();
-
-    /// <summary>
-    ///     The Permissions Table.
-    /// </summary>
-    public DbSet<Permission> Permissions => Set<Permission>();
 
     /// <summary>
     ///     The Scopes Table.

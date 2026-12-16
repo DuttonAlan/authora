@@ -276,7 +276,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     public async Task RequiresDpop_CanBeSetThroughTheAdminApi()
     {
         var (clientId, _) = await CreateServiceAsync();
-        var adminId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var adminId = await factory.CreateUserAsync(AdminRole.Administrator);
         var adminToken = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
 
         using (var update = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{clientId}", adminToken, new { requiresDpop = true }))
@@ -297,7 +297,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     {
         // The admin interface sends no proofs, so requiring them would lock every administrator out of it.
         var adminUiClientId = await GetAdminUiClientIdAsync();
-        var adminId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var adminId = await factory.CreateUserAsync(AdminRole.Administrator);
         var adminToken = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
 
         using (var update = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{adminUiClientId}", adminToken, new { requiresDpop = true }))
@@ -331,7 +331,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        var adminId = await factory.CreateUserAsync(PermissionNames.Clients.Update);
+        var adminId = await factory.CreateUserAsync(AdminRole.Administrator);
         var adminToken = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
 
         using var add = await SendAdminAsync(
@@ -640,7 +640,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     public async Task AdminApi_BoundTokenWithProof_Succeeds()
     {
         using var key = DpopKey.Create();
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var accessToken = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name], jwkThumbprint: key.Thumbprint);
 
         using var response = await SendWithProofAsync(_client, HttpMethod.Get, "/api/users", accessToken, key.CreateProof("GET", "/api/users", accessToken));
@@ -652,7 +652,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     public async Task AdminApi_BoundTokenAsBearer_IsRejected()
     {
         using var key = DpopKey.Create();
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var accessToken = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name], jwkThumbprint: key.Thumbprint);
 
         using var response = await SendAdminAsync(HttpMethod.Get, "/api/users", accessToken);
@@ -665,7 +665,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     public async Task AdminApi_ProofForAnotherPath_IsRejected()
     {
         using var key = DpopKey.Create();
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var accessToken = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name], jwkThumbprint: key.Thumbprint);
 
         using var response = await SendWithProofAsync(_client, HttpMethod.Get, "/api/users", accessToken, key.CreateProof("GET", "/api/roles", accessToken));
@@ -678,7 +678,7 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
     public async Task AdminApi_ReplayedProof_IsRejected()
     {
         using var key = DpopKey.Create();
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var accessToken = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name], jwkThumbprint: key.Thumbprint);
         var proof = key.CreateProof("GET", "/api/users", accessToken);
 

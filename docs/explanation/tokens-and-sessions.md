@@ -195,7 +195,7 @@ Users set up an authenticator app themselves at `/account/security/authenticator
 - **A code works once.** Each accepted code records its time step in a single atomic update; the same code, or one of an earlier step, is rejected afterwards. A code that was read over someone's shoulder or phished is worth nothing once the User has used it.
 - **Recovery codes are the fallback.** Ten random 80-bit codes are shown once, stored only as SHA-256 hashes, and each works once. They stand in for the app or a lost passkey, so a sign-in with one also records `otp`, and its use is audited separately (`mfa.recovery-code-used`). New codes can only be generated in a Session that completed a second factor, so a Session signed in with the password alone, e.g. from before the setup, cannot obtain codes and use one to remove the app.
 - **Removing the app is a sensitive change.** It needs a recent authentication *and* a current code or recovery code, and it ends every other Session and Grant of the User, like a password change. A taken-over Session alone therefore cannot turn the second factor off, and wrong codes count towards the lockout.
-- **Administrators can reset it** (`users.reset-mfa`), which ends all Sessions and Grants of the User. Like every action on a User, it follows the rule that nobody acts on a User with more rights than their own, so only an administrator can reset an administrator.
+- **Administrators can reset it**, which ends all Sessions and Grants of the User.
 
 ### Passkeys
 

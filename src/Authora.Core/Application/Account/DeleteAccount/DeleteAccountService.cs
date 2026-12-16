@@ -105,7 +105,7 @@ public sealed class DeleteAccountService(
         string? confirmation,
         CancellationToken cancellationToken = default)
     {
-        // The lock of every privilege change: no other administrator can lose their Role while this one is checked.
+        // The lock of every change of an admin role: no other administrator can lose theirs while this one is checked.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         // Taken before the second factors are checked and held until the commit: setting up an authenticator app or a

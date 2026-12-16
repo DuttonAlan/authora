@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Enums;
+
 namespace Authora.Core.Application.Users.GetCurrent;
 
 /// <summary>
@@ -11,9 +13,7 @@ namespace Authora.Core.Application.Users.GetCurrent;
 /// <param name="Email" example="admin@example.com">Email of the User.</param>
 /// <param name="FirstName" example="Ada">First Name of the User.</param>
 /// <param name="LastName" example="Lovelace">Last Name of the User.</param>
-/// <param name="Permissions" example="[&quot;users.read&quot;, &quot;roles.read&quot;]">
-///     Names of the Permissions of the User, ordered by Name. The administrator Role has all Permissions.
-/// </param>
+/// <param name="Role" example="Administrator">The admin role of the User, <c>Viewer</c> or <c>Administrator</c>, or null if the User has no access.</param>
 /// <param name="EmailEnabled" example="true">Whether email delivery is configured, so Users can be invited by email.</param>
 /// <param name="PasswordEnabled" example="true">Whether Users sign in with a password, so the admin interface can offer to set one.</param>
 public sealed record GetCurrentUserResponse(
@@ -21,6 +21,6 @@ public sealed record GetCurrentUserResponse(
     string Email,
     string FirstName,
     string LastName,
-    IReadOnlyList<string> Permissions,
+    AdminRole? Role,
     bool EmailEnabled,
     bool PasswordEnabled);

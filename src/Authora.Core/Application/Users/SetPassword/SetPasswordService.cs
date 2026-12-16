@@ -5,7 +5,6 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Exceptions;
 
@@ -20,7 +19,6 @@ namespace Authora.Core.Application.Users.SetPassword;
 /// <param name="passwordHasher">The hasher for the new password.</param>
 /// <param name="breachedPasswordGuard">Refuses passwords known from a data breach.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
@@ -29,7 +27,6 @@ public sealed class SetPasswordService(
     IPasswordHasher passwordHasher,
     BreachedPasswordGuard breachedPasswordGuard,
     SessionRevoker sessionRevoker,
-    PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
     IAuditLog auditLog,
     ILogger<SetPasswordService> logger)
@@ -38,10 +35,6 @@ public sealed class SetPasswordService(
     ///     Sets a new password. This rotates the Security Stamp, which ends all Sessions and invalidates all tokens
     ///     of the User. The Sessions are revoked explicitly, so their Clients are notified (back-channel logout).
     /// </summary>
-    /// <remarks>
-    ///     A caller who is not an administrator can only set the password of a User whose Permissions they all hold,
-    ///     and never that of an administrator.
-    /// </remarks>
     /// <param name="id">Id of the User.</param>
     /// <param name="request">The request with the new password.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -49,7 +42,6 @@ public sealed class SetPasswordService(
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
     /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/> or is known from a data breach.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid id,
         SetPasswordRequest request,
@@ -61,26 +53,21 @@ public sealed class SetPasswordService(
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.PasswordSet, id);
 
-        // Checked twice: here, so that a caller who may not act on the User causes no request and the attempt is
-        // recorded, and again under the lock, because the rights may change meanwhile. Loaded without tracking, so
-        // the second check does not see the values of the first.
-        var target = await userRepository.GetUserWithPermissionsById(id, cancellationToken)
+        // Checked twice: here, so that an unknown User causes no request to the breach check, and again under the lock.
+        // Loaded without tracking, so the second check does not see the values of the first.
+        var target = await userRepository.GetUntrackedUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");
 
         DeletedUserGuard.EnsureNotDeleted(target);
-        await privilegeGuard.EnsureCanActOnUserAsync(id, entry, cancellationToken);
-
         // Before the transaction, whose lock would make other changes wait for the check.
         await breachedPasswordGuard.ThrowIfBreachedAsync(request.Password, nameof(request), cancellationToken);
 
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");
 
         DeletedUserGuard.EnsureNotDeleted(user);
-
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         user.SetPasswordHash(passwordHasher.Hash(request.Password));
 
