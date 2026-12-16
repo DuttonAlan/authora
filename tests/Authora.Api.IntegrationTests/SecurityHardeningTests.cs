@@ -97,6 +97,21 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
         Assert.Contains("\"invalid_request\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Active", HttpStatusCode.OK)]
+    [InlineData("Inactive", HttpStatusCode.BadRequest)]
+    public async Task ListUsers_ByState_AcceptsOnlyKnownStates(string state, HttpStatusCode expected)
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/users?state={state}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, response.StatusCode);
+    }
+
     [Fact]
     public async Task AdminApi_WithNulCharacter_ReturnsBadRequest()
     {

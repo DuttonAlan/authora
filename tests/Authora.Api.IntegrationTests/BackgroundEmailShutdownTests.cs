@@ -6,8 +6,12 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
+using Authora.Core.Application.Registration.Request;
+using Authora.Core.Domain.Entities;
 using Authora.Infrastructure.Email;
+using Authora.Infrastructure.Persistence;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,6 +26,8 @@ namespace Authora.Api.IntegrationTests;
 public sealed class BackgroundEmailShutdownTests
 {
     private const string Password = "correct horse battery staple";
+
+    private const int DisposeAttempts = 10;
 
     [Fact]
     public async Task HostStop_SendsTheLinksOfQueuedPasswordResetsFirst()
@@ -183,6 +189,94 @@ public sealed class BackgroundEmailShutdownTests
 
         // The email in progress is cancelled, the queued one is not sent.
         await sender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Empty(sender.Sent);
+    }
+
+    [Fact]
+    public async Task DisposeRightAfterStop_StillCancelsTheEmailInProgress()
+    {
+        var sender = new FakeEmailSender();
+
+        await AssertDisposeAfterStopCancelsAsync(sender, _ =>
+        {
+            var queue = new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance);
+            Assert.True(queue.TryEnqueue(Message("first")));
+
+            return new BackgroundEmailDeliveryService(queue, sender, NullLogger<BackgroundEmailDeliveryService>.Instance);
+        });
+    }
+
+    [Fact]
+    public async Task DisposeRightAfterStop_StillCancelsThePasswordResetAndTheRegistrationInProgress()
+    {
+        await using var factory = new AuthoraApiFactory();
+        await factory.InitializeAsync();
+
+        var scopeFactory = factory.Services.GetRequiredService<IServiceScopeFactory>();
+        var emails = new List<string>();
+
+        // A new User per attempt, because the number of links per address is limited.
+        for (var attempt = 0; attempt < DisposeAttempts; attempt++)
+        {
+            var (_, email) = await factory.CreateUserWithPasswordAsync(Password);
+            emails.Add(email);
+        }
+
+        await using (var scope = scopeFactory.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            var policy = await context.RegistrationPolicies.SingleOrDefaultAsync(TestContext.Current.CancellationToken)
+                ?? context.Add(RegistrationPolicy.CreateDefault()).Entity;
+            policy.Update(enabled: true, policy.AllowAccountDeletion);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await AssertDisposeAfterStopCancelsAsync(factory.EmailSender, attempt =>
+        {
+            var queue = new BackgroundPasswordResetQueue(NullLogger<BackgroundPasswordResetQueue>.Instance);
+            Assert.True(queue.TryEnqueue(new QueuedPasswordResetRequest(emails[attempt], AuditActor.System)));
+
+            return new BackgroundPasswordResetService(queue, scopeFactory, NullLogger<BackgroundPasswordResetService>.Instance);
+        });
+
+        await AssertDisposeAfterStopCancelsAsync(factory.EmailSender, attempt =>
+        {
+            var queue = new BackgroundRegistrationQueue(NullLogger<BackgroundRegistrationQueue>.Instance);
+            Assert.True(queue.TryEnqueue(new QueuedRegistrationRequest($"new-{attempt}@example.com", "New", "User", null)));
+
+            return new BackgroundRegistrationService(queue, scopeFactory, NullLogger<BackgroundRegistrationService>.Instance);
+        });
+    }
+
+    // At the shutdown timeout the host stops waiting for StopAsync and disposes the service, while the cancellation
+    // started by StopAsync may not have reached the email yet. Which one is first varies, hence several attempts.
+    private static async Task AssertDisposeAfterStopCancelsAsync(FakeEmailSender sender, Func<int, BackgroundService> createService)
+    {
+        for (var attempt = 0; attempt < DisposeAttempts; attempt++)
+        {
+            sender.Hold();
+
+            using var service = createService(attempt);
+
+            try
+            {
+                await service.StartAsync(TestContext.Current.CancellationToken);
+                await sender.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+                // The shutdown timeout has already passed.
+                var stop = service.StopAsync(new CancellationToken(canceled: true));
+                service.Dispose();
+
+                await stop.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                await sender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                sender.Release();
+            }
+        }
+
         Assert.Empty(sender.Sent);
     }
 

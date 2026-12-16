@@ -18,11 +18,10 @@ export ConnectionStrings__Database="Host=localhost;Database=authora;Username=…
 
 ## 2. Create the database schema
 
-Authora never migrates the database at startup:
+Repeat this whenever the code brings new migrations:
 
 ```sh
-dotnet tool install --global dotnet-ef
-dotnet ef database update --project src/Authora.Infrastructure --startup-project src/Authora.Api
+dotnet run --project src/Authora.Api -- migrate
 ```
 
 ## 3. Run

@@ -108,7 +108,7 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     {
         var names = await context.Users
             .Where(user => user.Id == userId)
-            .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
+            .Where(user => user.State == UserState.Active)
             .SelectMany(user => user.Groups)
             .Where(group => group.IsReleased)
             .Select(group => group.Name)

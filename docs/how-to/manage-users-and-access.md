@@ -22,7 +22,7 @@ Applications read `email_verified` to decide whether to trust a User's Email, e.
 
 When [email delivery](../reference/configuration.md#email) is configured, accepting an [invitation](#add-a-user) verifies the address. A User created with a password gets a link to confirm it instead, valid for 24 hours. Changing a User's Email to a different address makes it unverified again and sends a link to the new address.
 
-Users change their own name at `/account` and their own Email at `/account/email` (e.g. `https://auth.example.com/account`). An Email change needs their current password; the new address is unverified until they open the link, and the old address gets a notice of the change. See [Profile and email change](../reference/oauth-endpoints.md#profile-and-email-change). See [Email verification](../reference/configuration.md#email-verification) for the settings.
+Users change their own name at `/account` and their own Email at `/account/email` (e.g. `https://auth.example.com/account`). An Email change needs their current password; the new address is unverified until they open the link, and the old address gets a notice of the change. See [Profile and email change](../reference/oauth-endpoints.md#profile-and-email-change).
 
 If the User missed the link, open the User and use the **Profile** panel:
 

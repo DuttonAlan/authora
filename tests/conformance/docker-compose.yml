@@ -32,25 +32,14 @@ services:
       timeout: 5s
       retries: 30
 
-  migrate:
-    build:
-      context: ../..
-      target: migrator
-    image: authora-migrator:conformance
-    environment:
-      ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=conformance
-    depends_on:
-      db:
-        condition: service_healthy
-
   authora:
     build:
       context: ../..
       target: runtime
     image: authora:conformance
     depends_on:
-      migrate:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
     ports:
       - "9443:9443"
     environment:
@@ -60,6 +49,7 @@ services:
       Kestrel__Certificates__Default__KeyPath: /run/authora/tls.key
       AllowedHosts: authora
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=conformance
+      Authora__Database__MigrateAtStartup: "true"
       Authora__OAuth__Issuer: https://authora:9443
       Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-}
       Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}

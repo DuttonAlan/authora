@@ -16,7 +16,7 @@ const questions = [
   },
   {
     q: 'What do I need to run it?',
-    a: 'One container and one PostgreSQL database. Migrations ship as their own image, and an RSA key signs the ID Tokens.',
+    a: 'One container and one PostgreSQL database. The container also creates and updates the tables, and Authora generates its signing keys itself.',
     link: { text: 'Deploy to production', href: '/how-to/deploy-to-production' },
   },
   {

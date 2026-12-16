@@ -15,6 +15,14 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 | `Authora:DataProtection:KeysPath` | Directory for the keys that encrypt the signing keys and other secrets, see [Data Protection](#data-protection). Not required in `Development`. The container image sets it; mount a volume there. |
 | `AllowedHosts` | Host names Authora answers to, separated by `;`, e.g. `auth.example.com`. Outside `Development`, it must be set and must not contain `*`. |
 
+## Database
+
+The connection string is under [Required settings](#required-settings).
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Database:MigrateAtStartup` | `false` | | Whether Authora applies pending migrations when it starts. The database user must then own the schema. With `false`, apply them before you start a new version, see [Apply database migrations and upgrade](../how-to/upgrade-authora.md). |
+
 ## OAuth
 
 | Setting | Default | Limits | Description |
@@ -69,7 +77,7 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
+| `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, codes by email at `/account/email-code`, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove`, `/account/security/recovery-codes`, `/account/security/passkeys` and `/account/security/external-accounts` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
 | `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
 | `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
 

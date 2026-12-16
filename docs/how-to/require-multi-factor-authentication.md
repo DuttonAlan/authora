@@ -43,7 +43,7 @@ A passkey is the stronger second factor: it only works on Authora's own site, so
 
 From then on, the second step of the sign-in offers **Use a passkey**, next to the code of the app if they have both. Users can add up to 20 passkeys and should add at least two (e.g. the phone and a security key, or one synced by their password manager). With their first passkey, they get 10 recovery codes unless they already have some, and save them like those of the app. They rename and remove passkeys on the same page; removing one signs them out everywhere else.
 
-A Session signed in with a passkey records `hwk` (a device-bound passkey, e.g. on a security key) or `swk` (a passkey that may be synced to other devices), and reaches the level `phr`. The page needs JavaScript; Authora loads it only from its own origin, see [HTTP security](../reference/http-security.md#headers).
+The page needs JavaScript. How a passkey appears in `amr` and `acr` is described under [Passkeys](../reference/oauth-endpoints.md#passkeys).
 
 ## Require it for administrators
 

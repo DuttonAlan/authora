@@ -18,7 +18,8 @@ In the admin interface, open **Appearance**. The preview on the right shows the 
 
 The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
 
-Under **Application on the sign-in page**, choose whether the sign-in and two-step verification pages name the application a User comes from, see [step 4](#_4-present-your-applications). It is off by default. Turn it on if your Users should see which application they sign in to. The consent screen always names the application, because the User decides there whom to give access.
+Under **Application on the sign-in page**, choose whether the sign-in and two-step verification pages name the application a User comes from, see [step 4](#_4-present-your-applications). It is off by default.
+
 Under **Links at the bottom of every page**, add your privacy policy, terms of use and where Users get help. They must be HTTPS links; help may also be a `mailto:` address. Empty fields are not shown.
 
 Select **Save**. The pages of this instance show the change at once. With several instances, the others load it within 30 seconds.

@@ -61,13 +61,7 @@ Authora__ForwardedHeaders__KnownProxies__0=10.0.0.5
 Authora__ForwardedHeaders__KnownNetworks__0=10.0.0.0/24
 ```
 
-| Setting | Default | Description |
-|---|---|---|
-| `Authora:ForwardedHeaders:KnownProxies` | `[]` | IP addresses of the proxies. |
-| `Authora:ForwardedHeaders:KnownNetworks` | `[]` | Networks of the proxies in CIDR notation. At most `/8` (IPv4) or `/7` (IPv6) broad, so `0.0.0.0/0` cannot make every client a trusted proxy. A network that contains all IPv4-mapped addresses (`::ffff:0:0/96`) is rejected too. |
-| `Authora:ForwardedHeaders:ForwardLimit` | `1` | Number of proxies in front of Authora, 1 to 10. |
-
-The headers are only read when one of the two lists is set.
+If several proxies are in front of Authora, also set `Authora__ForwardedHeaders__ForwardLimit` to their number (1 by default). The limits of these settings are in the [configuration reference](../reference/configuration.md#reverse-proxy).
 
 ## 3. Set the public URL
 

@@ -11,6 +11,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `POST /oauth/revoke` | Client | Revocation ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)). |
 | `POST /oauth/introspect` | Resource server | Introspection ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). |
 | `GET/POST /account/login` | Browser | Sign-in page. |
+| `GET/POST /account/email-code` | Browser | Signs in with a code sent by email, if the sign-in policy allows it. See [Sign-in](#sign-in). |
 | `GET/POST /account/second-factor` | Browser | Second step of the sign-in for Users with a second factor (a code of the authenticator app, a recovery code or a passkey), and of a step-up. See [Sign-in](#sign-in). |
 | `GET /account/step-up` | Browser | A signed-in User completes an additional factor for the current Session. See [Sign-in](#sign-in). |
 | `GET/POST /account` | Browser | *Account*: a signed-in User sees their name and Email, changes their First and Last Name and their language, and gets a notice while the Email is not verified. See [Profile and email change](#profile-and-email-change). |
@@ -34,6 +35,8 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET/POST /account/invitation` | Browser | The page of an invitation, where a new User chooses their password. See [Invitations](#invitations). |
 | `GET/POST /account/forgot-password` | Browser | A User who forgot their password asks for a reset link by email. See [Password reset](#password-reset). |
 | `GET/POST /account/reset-password` | Browser | The page of a reset link, where the User chooses a new password. See [Password reset](#password-reset). |
+| `GET/POST /account/verify-email` | Browser | The page of a verification link, where the User confirms their Email. See [Email verification](#email-verification). |
+| `GET/POST /account/email-verification` | Browser | A signed-in User asks for a new verification link. See [Email verification](#email-verification). |
 | `GET/POST /account/register` | Browser | A person asks for a link to create their own account. `404` while registration is off. See [Registration](#registration). |
 | `GET/POST /account/register/confirm` | Browser | The page of a registration link, where the person creates the account. See [Registration](#registration). |
 | `GET/POST /account/consents` | Browser | *Connected applications*: a signed-in User sees and withdraws their Consents. See [Consent](#consent). |
@@ -108,7 +111,7 @@ Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsuppo
 
 ### Resources
 
-`resource` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) names the APIs an Access Token is meant for, its **audience**. An API is a Confidential Client with a Resource Identifier (`resourceIdentifier` in the [admin API](admin-api.md#clients)); Authora itself is the resource `{Issuer}/api` and serves the System Scopes (`openid`, `profile`, `email`, `authora.admin`) for the admin API and UserInfo.
+`resource` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) names the APIs an Access Token is meant for, its **audience**. An API is a Confidential Client with a Resource Identifier (`resourceIdentifier` in the [admin API](admin-api.md#clients)); Authora itself is the resource `{Issuer}/api` and serves the System Scopes (`openid`, `profile`, `email`, `groups`, `authora.admin`) for the admin API and UserInfo.
 
 - Each value must be the Resource Identifier of an enabled API or `{Issuer}/api`, an absolute URI without fragment, compared character by character. Otherwise: `invalid_target`.
 - Every requested Scope that is not a System Scope must be served by one of the resources, and every resource must serve one of the Scopes. Otherwise: `invalid_target`. System Scopes need not be covered: they are approved for the ID Token, but left out of Access Tokens whose audience does not include `{Issuer}/api`.
@@ -175,7 +178,7 @@ A **Confidential** Client obtains an Access Token for itself, without a User ([R
 
 | Parameter | Rule |
 |---|---|
-| `scope` | Optional. Every Scope must be allowed for the Client and must not be a System Scope (`openid`, `profile`, `email`, `authora.admin`), because they all need a User. Without `scope`, the token gets all Scopes the Client is allowed, except System Scopes; if their names are longer than 4000 characters together, the request fails with `invalid_scope`. |
+| `scope` | Optional. Every Scope must be allowed for the Client and must not be a System Scope (`openid`, `profile`, `email`, `groups`, `authora.admin`), because they all need a User. Without `scope`, the token gets all Scopes the Client is allowed, except System Scopes; if their names are longer than 4000 characters together, the request fails with `invalid_scope`. |
 | Client authentication | Required, with a Secret (`client_secret_basic` or `client_secret_post`). |
 
 - The Client must be allowed the Grant Type `client_credentials`. It is never allowed by default, only Confidential Clients can be allowed it, and not while they are first-party.
@@ -269,11 +272,11 @@ A token is active only if:
 1. it exists, is not expired and not revoked;
 2. its Grant is neither revoked nor expired;
 3. its Client exists and is enabled;
-4. its User, if it has one, can sign in (active, has a password) and still has the security stamp the Grant was created with.
+4. its User, if it has one, can sign in (is not deactivated or deleted) and still has the security stamp the Grant was created with.
 
 ## Sign-in
 
-`/account/login` accepts an Email and a password.
+By default, `/account/login` accepts an Email and a password. The [sign-in policy](#sign-in-policy) can offer other ways.
 
 - Every failure shows the same message. Unknown Emails still verify a password, so the response time does not reveal whether an account exists.
 - After `Authora:SignIn:MaxFailedAttempts` (5) failures in a row, the User is locked out for `Authora:SignIn:LockoutDuration` (15 minutes).
@@ -292,14 +295,16 @@ A User who has enrolled a second factor gets no Session for the password alone. 
 
 Account changes that need a recent authentication (setting up or removing the authenticator app, generating recovery codes, registering, renaming or removing passkeys) send a User who authenticated longer than 10 minutes ago to the sign-in page and back.
 
-The [sign-in policy](../how-to/configure-sign-in.md) decides what `/account/login` offers:
+### Sign-in policy
+
+The sign-in policy decides what `/account/login` offers, see [Choose how Users sign in](../how-to/configure-sign-in.md). Besides the password:
 
 - **Code by email** (`/account/email-code`): 6 digits, 5 attempts, valid for 10 minutes, only in the browser that asked for it. The pages look the same whether or not an account exists. Wrong codes count towards the lockout. The Session records `email`.
 - **Passkey alone**: user verification is required, and the Session records `hwk` or `swk` and `mfa`. A lockout does not apply, because a passkey cannot be guessed.
 
 ### Authenticator app and recovery codes
 
-The second factor is an authenticator app with time-based one-time passwords (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238): HMAC-SHA-1, 6 digits, 30-second steps). Users without one sign in with the password alone.
+The second factor is an authenticator app with time-based one-time passwords (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238): HMAC-SHA-1, 6 digits, 30-second steps).
 
 - **Setup** at `/account/security/authenticator`: the page shows the secret as a QR code of an `otpauth://totp/{IssuerName}:{Email}?secret=…&issuer=…` URI, drawn on the server as inline SVG, and as Base32 text to type in. The setup counts only once the User enters a first valid code, within 15 minutes; reloading the page keeps the same secret meanwhile. A wrong first code does not count towards the lockout. A User who already has another second factor, e.g. a passkey, must have completed one in the Session, and is sent to the step-up otherwise. `{IssuerName}` is `Authora:Mfa:IssuerName`.
 - **Recovery codes**: confirming the setup shows 10 single-use codes once, of 16 characters in groups of four (`7KQM-2WXF-HN4P-9TRB`; case, spaces and dashes do not matter). Only their SHA-256 hashes are stored. `/account/security/recovery-codes` shows how many are left and generates a new set, which replaces the previous one. Generating needs a Session in which the User completed a second factor; a Session signed in with the password alone, e.g. one from before the setup, is sent to `/account/step-up` first, so it cannot get codes and use one to remove the app. Users who have only passkeys get recovery codes too, see [Passkeys](#passkeys).
@@ -310,7 +315,7 @@ The second factor is an authenticator app with time-based one-time passwords (TO
 
 ### Passkeys
 
-Passkeys ([WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)) are a second factor next to the authenticator app, not a replacement for the password. The relying party Id is the host of `Authora:OAuth:Issuer`, and responses are only accepted from the Issuer's origin, so a passkey works only on Authora's own pages over HTTPS and stops working if the Issuer moves to another host. The browser calls run in `/js/passkeys.js`; the pages that load it allow scripts of their own origin, see [HTTP security](http-security.md#headers).
+Passkeys ([WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)) are a second factor next to the authenticator app and, if the [sign-in policy](#sign-in-policy) allows it, a way to sign in alone. The relying party Id is the host of `Authora:OAuth:Issuer`, and responses are only accepted from the Issuer's origin, so a passkey works only on Authora's own pages over HTTPS and stops working if the Issuer moves to another host. The browser calls run in `/js/passkeys.js`; the pages that load it allow scripts of their own origin, see [HTTP security](http-security.md#headers).
 
 - **Registration** at `/account/security/passkeys`: the User names the passkey (1 to 64 characters), the script fetches the options (`POST ?handler=RegistrationOptions`), the browser creates the passkey, and the page verifies the response (`POST ?handler=Register`). User verification and discoverable credentials are *preferred*, no attestation is requested, and the User's existing passkeys are excluded. Stored: credential Id, COSE public key, signature counter, AAGUID, transports, backup flags, name, and when it was created and last used. A User has at most 20 passkeys.
 - **Challenges** are 32 random bytes, stored only as SHA-256 hashes, bound to the User and the ceremony (registration or sign-in), valid for 5 minutes and consumed before the response is verified, so a response is accepted at most once. Expired challenges are deleted by the cleanup.
@@ -318,7 +323,7 @@ Passkeys ([WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)) are a second fa
 - **Signature counter**: a response whose counter did not increase is rejected, since it may come from a cloned authenticator (log event 17007); authenticators that do not count report 0, which is accepted.
 - **Changes**: renaming, and removing (which ends every other Session and every Grant of the User) happen on the same page. If the User has a second factor, the Session must have completed one, otherwise the User steps up first; a Session signed in with the password alone, e.g. from before the first passkey, therefore cannot add or remove passkeys.
 - Administrators see the passkeys and remove one or all through the [admin API](admin-api.md#users).
-- **Recovery codes**: a User without any unused recovery code gets 10 when they register a passkey, shown once. The second step then also accepts a recovery code, which records `otp` and does not reach `phr`. Users who registered their passkeys before this existed generate codes at `/account/security/recovery-codes`. Removing the last second factor deletes the codes.
+- **Recovery codes**: a User without any unused recovery code gets 10 when they register a passkey, shown once. The second step then also accepts a recovery code, which records `otp` and does not reach `phr`. Removing the last second factor deletes the codes.
 
 `/account/logout` revokes the Session on the server and deletes the cookie. Applications sign Users out through the end-session endpoint `/oauth/logout` instead, see [Logout](openid-connect.md#logout).
 
@@ -374,7 +379,7 @@ A User who forgot their password follows **Forgot password?** on the sign-in pag
 
 ## Registration
 
-While self-registration is on (see [Allow self-registration](../how-to/allow-self-registration.md)), the sign-in page links to `/account/register` with its `returnUrl`. The person enters their Email and name; the link in the email opens `/account/register/confirm?token=…`, where they create the account. Settings: [Registration](configuration.md#registration).
+While self-registration is on (see [Allow self-registration](../how-to/allow-self-registration.md)), the sign-in page links to `/account/register` with its `returnUrl`. The person enters their Email and name; the link in the email opens `/account/register/confirm?token=…`, where they create the account.
 
 - Offered only while the registration policy is on and email delivery is configured; otherwise the link is hidden and both pages return `404`. Links sent earlier stop working while it is off.
 - Every address gets the same answer. The page only queues the request; the address is looked up and the email sent in the background. A new address gets the link; an address that already has an account gets an email that says so, with links to sign in and to **Forgot password?**, and nothing is stored. While the queue is full (1,000 requests), requests are dropped (log event 14031).
@@ -442,4 +447,5 @@ A User confirms that they receive email at their address with a link to `/accoun
 | A Client is disabled | All Grants of the Client. Enabling it again does not restore them. |
 | The User or an administrator revokes the User's Consent for a Client | All Grants of the User for that Client, and codes issued for it before |
 | A Client is deleted | All codes and Grants of the Client |
+| A Session is ended on purpose, e.g. by signing out | All Grants approved in that Session, see [Back-channel logout](openid-connect.md#when-clients-are-notified) |
 | A User is deactivated or deleted (also by themselves at `/account/delete`), gets a new password, or is signed out everywhere | All Sessions and tokens of the User |

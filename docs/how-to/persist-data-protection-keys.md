@@ -35,11 +35,8 @@ Authora does not start if the certificate cannot be loaded with its private key,
 
 ## Things to know
 
-- **Existing keys stay unencrypted.** The certificate only encrypts keys created after it was set; older keys stay in the directory in plain text, because Data Protection keeps every key to decrypt what it once encrypted. Do not delete them to start over: that also makes the authenticator apps of Users who set them up with those keys unusable. Set the certificate before Users set up authenticator apps.
-- **Replacing the certificate** makes the keys encrypted with the old one unreadable: Authora creates new keys, administrators sign in again, and every authenticator app set up before stops working (Users sign in with a recovery code and set it up again, or an administrator resets them). Authora cannot read keys with a previous certificate, so keep the certificate for as long as you keep the keys; a long validity, as in step 1, avoids a forced replacement.
-- **Without a certificate**, the keys are stored in plain text, and whoever can read them can decrypt a stolen admin cookie.
-- **Backups:** back up the keys and the certificate, but not together with the database backup: together they decrypt the secrets of the authenticator apps and the Client Secrets of identity providers. Losing them signs administrators out and makes every authenticator app unusable.
-
-## Keep the keys
-
-Data Protection keeps retired keys to decrypt what they encrypted, and the secrets of authenticator apps are kept for as long as the User keeps the app. Never delete files from the key directory, and back the directory up together with the certificate and its password, see [Back up and restore](back-up-and-restore.md). If the keys are lost anyway, Authora logs event 16009 for every User who tries a code of their app; they sign in with a recovery code and set the app up again, or an administrator resets their multi-factor authentication.
+- **Never delete files from the key directory.** Data Protection keeps retired keys to decrypt what they once encrypted, and the secret of an authenticator app is kept for as long as the User keeps the app.
+- **Set the certificate before Users set up authenticator apps.** It only encrypts keys created after it was set; older keys stay in the directory in plain text. Without a certificate, all keys are in plain text, and whoever can read them can decrypt what they protect.
+- **Keep the certificate for as long as you keep the keys.** Authora cannot read keys with a previous certificate, so replacing it has the same effect as losing the keys. A long validity, as in step 1, avoids a forced replacement.
+- **Back up** the directory and the certificate with its password, but not together with the database backup: together they decrypt every secret in the database. See [Back up and restore](back-up-and-restore.md).
+- **If the keys are lost anyway**, Authora logs event 16009 for every User who tries a code of their app. They sign in with a recovery code and set the app up again, or an administrator resets their multi-factor authentication.

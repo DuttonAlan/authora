@@ -46,7 +46,7 @@ The instance stops listening right after `SIGTERM`, so a load balancer that only
 ## 5. Upgrade one instance at a time
 
 1. Read the [changelog](../../CHANGELOG.md) of the new version. Its *Upgrading* section says whether the migrations can be applied while the previous version runs.
-2. Apply the migrations with the migrator image, see [Apply database migrations and upgrade](upgrade-authora.md). It takes a lock, so several deployment jobs may run it at once.
+2. Apply the migrations with the [command `migrate`](upgrade-authora.md#option-2-the-command-migrate). It takes a lock, so several deployment jobs may run it at once. Leave `Authora:Database:MigrateAtStartup` off, or the first new instance changes the schema while the old ones still run.
 3. Replace the instances one at a time, waiting until each new one reports `Healthy` at `/health` before stopping the next old one.
 
 If the changelog does not say that the migrations are compatible with the running version, stop all instances before step 2 and start the new ones after it. While old and new instances run side by side, both versions serve requests against the same database, so do not skip this check.
@@ -57,6 +57,7 @@ Every instance runs the same background services. Work that must happen once tak
 
 | Work | Runs | How it is coordinated |
 |---|---|---|
+| Migrations, if `Authora:Database:MigrateAtStartup` is on | Every instance, at startup | Lock on the migration history: one instance applies them, the others wait. |
 | Seeding at startup | Every instance | Advisory lock: instances that start at the same time seed one after another; the later ones find everything in place. |
 | Sealing the audit log into the hash chain | Every instance, every 5 seconds | Advisory lock: one chain without gaps or forks. |
 | Cleanup of expired data | Every instance, every hour | Advisory lock for the whole run: an instance that finds a run in progress skips its own (log event 8009). |

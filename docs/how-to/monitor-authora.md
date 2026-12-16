@@ -73,7 +73,7 @@ AUTHORA_TELEMETRY=true docker compose --profile telemetry up --build
 
 Prometheus is at <http://localhost:9090> (with the example alerts under *Alerts*), Jaeger at <http://localhost:16686> (service `authora`).
 
-## 4. Watch these
+## 3. Watch these
 
 | Question | PromQL |
 |---|---|
@@ -87,7 +87,7 @@ Prometheus is at <http://localhost:9090> (with the example alerts under *Alerts*
 
 The gauges `authora.sessions.active` and `authora.audit.unsealed_events` are read from the database, so every instance reports the same value: aggregate them with `max`, not `sum`.
 
-## 5. Alert on these
+## 4. Alert on these
 
 [`examples/telemetry/alerts.yml`](../../examples/telemetry/alerts.yml) contains these rules for Prometheus; adjust the thresholds to your traffic:
 

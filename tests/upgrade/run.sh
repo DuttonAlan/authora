@@ -70,11 +70,11 @@ sql() {
 }
 
 use_previous_release() {
-    export AUTHORA_IMAGE="$REGISTRY/authora:$PREVIOUS_VERSION" MIGRATOR_IMAGE="$REGISTRY/authora-migrator:$PREVIOUS_VERSION"
+    export AUTHORA_IMAGE="$REGISTRY/authora:$PREVIOUS_VERSION"
 }
 
 use_this_version() {
-    export AUTHORA_IMAGE=authora:upgrade MIGRATOR_IMAGE=authora-migrator:upgrade
+    export AUTHORA_IMAGE=authora:upgrade
 }
 
 migrate() {
@@ -123,7 +123,6 @@ trap cleanup EXIT
 
 echo "==> Building Authora from this repository"
 docker build --quiet --target runtime --tag authora:upgrade ../..
-docker build --quiet --target migrator --tag authora-migrator:upgrade ../..
 
 echo "==> Starting Authora ${PREVIOUS_VERSION:-from this repository}"
 if [ -n "$PREVIOUS_VERSION" ]; then

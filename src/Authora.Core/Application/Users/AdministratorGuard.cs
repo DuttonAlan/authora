@@ -32,7 +32,7 @@ internal static class AdministratorGuard
         CancellationToken cancellationToken)
     {
         // A User who cannot sign in does not count as an administrator anyway.
-        if (user.State is not (UserState.Active or UserState.Inactive))
+        if (user.State != UserState.Active)
         {
             return;
         }

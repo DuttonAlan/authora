@@ -37,7 +37,7 @@ On the page of the `Orders API` Client, in the **API** panel at the end, set the
 
 With **Advanced** → **Require the resource parameter**, the API no longer sees tokens requested without `resource`, only those that name it. Turn it on once all applications send `resource`; for a new API whose applications send it from the start, turn it on right away.
 
-It is off by default, so that setups from before resource indicators keep working, but that default is the weaker one: a token requested without `resource` is accepted by every API that serves one of its Scopes. An API that receives such a token, or someone who steals it there, can use it at every other API with an overlapping Scope. A token that names its API is useless anywhere else.
+It is off by default, so that applications that do not send `resource` work too, but that default is the weaker one: a token requested without `resource` is accepted by every API that serves one of its Scopes. An API that receives such a token, or someone who steals it there, can use it at every other API with an overlapping Scope. A token that names its API is useless anywhere else.
 
 This step is optional: without a Resource Identifier, the API sees every token requested without `resource` that has one of its Scopes.
 
@@ -59,7 +59,7 @@ https://auth.example.com/oauth/authorize?client_id=…&response_type=code&scope=
   &resource=https%3A%2F%2Forders.example.com&resource=https%3A%2F%2Fauth.example.com%2Fapi&…
 ```
 
-`resource` may repeat. Every requested Scope other than `openid`, `profile`, `email` and `authora.admin` must be served by one of the named APIs, and every named API must serve one of the Scopes, otherwise Authora answers `invalid_target`. `https://auth.example.com/api` (the Issuer followed by `/api`) is Authora itself: name it too if the application calls UserInfo with the token. Without it, `openid` is left out of the Access Token (the ID Token is still issued) and UserInfo rejects it.
+`resource` may repeat. Every requested Scope other than the System Scopes (`openid`, `profile`, `email`, `groups` and `authora.admin`) must be served by one of the named APIs, and every named API must serve one of the Scopes, otherwise Authora answers `invalid_target`. `https://auth.example.com/api` (the Issuer followed by `/api`) is Authora itself: name it too if the application calls UserInfo with the token. Without it, `openid` is left out of the Access Token (the ID Token is still issued) and UserInfo rejects it.
 
 At the token endpoint, `resource` can narrow the audience to some of the approved APIs, e.g. one token per API:
 

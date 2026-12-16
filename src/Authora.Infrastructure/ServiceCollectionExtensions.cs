@@ -59,6 +59,8 @@ public static class ServiceCollectionExtensions
             options.AddInterceptors(serviceProvider.GetRequiredService<ModifiedAtInterceptor>());
         });
 
+        serviceCollection.AddTransient<DatabaseMigrator>();
+
         serviceCollection.AddHealthChecks()
             .AddDbContextCheck<AuthoraContext>("database", tags: [HealthCheckTags.Ready])
             .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready])

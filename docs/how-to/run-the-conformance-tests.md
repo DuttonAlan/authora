@@ -22,7 +22,7 @@ You need bash, Docker with Compose, curl and OpenSSL. Ports 8443 and 9443 must b
 bash tests/conformance/run.sh
 ```
 
-The first run takes several minutes to build Authora's images and download the suite's; the tests themselves take about two minutes, as the suite runs them one after another. The exit code is `0` if the results match the expected ones.
+The first run takes several minutes to build Authora's image and download the suite's; the tests themselves take about two minutes, as the suite runs them one after another. The exit code is `0` if the results match the expected ones.
 
 To look at the results in the suite's web interface, keep the containers running:
 

@@ -11,7 +11,7 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] `AllowedHosts` lists the public host names, e.g. `auth.example.com`.
 - [ ] TLS is terminated by Kestrel, or by a reverse proxy that Authora trusts ([Configure a reverse proxy](configure-a-reverse-proxy.md)).
 - [ ] The connection string comes from a secret store, and its database user has only the permissions below.
-- [ ] Migrations ran before the server started.
+- [ ] Migrations ran before the server started, or `Authora__Database__MigrateAtStartup=true` is set.
 - [ ] After the first sign-in of the bootstrap administrator: a new password is set and `Authora__Bootstrap__Administrator__Password` is removed.
 - [ ] Health checks are wired to the orchestrator, and the logs are shipped to a separate log system.
 - [ ] Multi-factor authentication is still required for administrators (the default, see [Require multi-factor authentication](require-multi-factor-authentication.md#require-it-for-administrators)), and a second person is an administrator. If the only administrator is locked out, [recover them on the server](require-multi-factor-authentication.md#recover-the-only-administrator).
@@ -19,25 +19,23 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] Database backups run and a restore was tested ([Back up and restore](back-up-and-restore.md)).
 - [ ] If Authora sends email: the SMTP server is reached over TLS (`StartTls` or `Implicit`), its password comes from a secret store, and the sender domain has SPF and DKIM records, so the emails are not marked as spam. With email, the sign-in page offers a password reset by email and Users get links to verify their address; set `Authora__PasswordReset__SelfServiceEnabled=false` if Users' mailboxes are less protected than their passwords.
 
-## 1. Get the images
+## 1. Get the image
 
-Authora ships as two images, both built from the [`Dockerfile`](../../Dockerfile):
+Authora ships as one image, `ghcr.io/duttonalan/authora`. It runs the server, which listens on plain HTTP port 8080 by default. With the command `migrate`, it applies the database migrations instead and exits.
 
-| Image | Target | Purpose |
-|---|---|---|
-| `ghcr.io/duttonalan/authora` | `runtime` | The server. Listens on plain HTTP port 8080 by default. |
-| `ghcr.io/duttonalan/authora-migrator` | `migrator` | Applies the database migrations, then exits. |
-
-Use a version tag, e.g. `:0.7.0`, never `latest`, so the server and the migrator always have the same version. To build the images yourself:
+Use a version tag, e.g. `:0.7.0`, so you decide when to upgrade. To build the image yourself from the [`Dockerfile`](../../Dockerfile):
 
 ```sh
-docker build --target runtime  -t authora .
-docker build --target migrator -t authora-migrator .
+docker build -t authora .
 ```
 
 ## 2. Prepare the database
 
-Authora needs PostgreSQL (it is tested with 18). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server. As a superuser:
+Authora needs PostgreSQL (it is tested with 18). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server, which then cannot change the audit log.
+
+> **Simpler, for a small installation:** use one user that owns the database, set `Authora__Database__MigrateAtStartup=true` and skip the rest of this step. Authora then creates and updates the tables when it starts, but whoever takes over the server can also change the audit log.
+
+As a superuser:
 
 ```sql
 CREATE ROLE authora_migrator LOGIN PASSWORD '…';
@@ -45,12 +43,12 @@ CREATE ROLE authora_app      LOGIN PASSWORD '…';
 CREATE DATABASE authora OWNER authora_migrator;
 ```
 
-Run the migrator once with the owner's connection string:
+Apply the migrations with the owner's connection string. Repeat this for [every new version](upgrade-authora.md):
 
 ```sh
 docker run --rm \
   -e ConnectionStrings__Database="Host=db.internal;Database=authora;Username=authora_migrator;Password=…;SSL Mode=VerifyFull" \
-  ghcr.io/duttonalan/authora-migrator:0.7.0
+  ghcr.io/duttonalan/authora:0.7.0 migrate
 ```
 
 It ends with `Done.` and has created the schemas `identity`, `auth` and `audit`. Then, connected to the database `authora` as `authora_migrator`, give the server user what it needs:

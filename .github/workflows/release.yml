@@ -1,9 +1,8 @@
 name: Release
 
-# Publishes the container images to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0, once the
+# Publishes the container image to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0, once the
 # build, the tests, the OpenID conformance suite and the upgrade test passed for the tagged commit:
-#   ghcr.io/<owner>/authora:0.1.0           the server
-#   ghcr.io/<owner>/authora-migrator:0.1.0  the database migrations
+#   ghcr.io/<owner>/authora:0.1.0
 # Then it publishes the website from docs/ of the same commit (docs.yml), so the documentation matches the release.
 
 on:
@@ -23,22 +22,14 @@ jobs:
   upgrade:
     uses: ./.github/workflows/upgrade.yml
 
-  images:
+  image:
     needs: [build, conformance, upgrade]
-    name: Publish ${{ matrix.image }}
+    name: Publish the image
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
       packages: write
-
-    strategy:
-      matrix:
-        include:
-          - image: authora
-            target: runtime
-          - image: authora-migrator
-            target: migrator
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,25 +47,23 @@ jobs:
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          images: ghcr.io/${{ github.repository_owner }}/authora
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
           labels: |
-            org.opencontainers.image.title=${{ matrix.image }}
+            org.opencontainers.image.title=authora
             org.opencontainers.image.licenses=MIT
 
       # Registry cache, not type=gha: that one is scoped per Git ref, so a tag cannot use the cache of an earlier tag.
       # Image references must be lowercase, and the owner's name may not be.
       - id: cache
-        env:
-          IMAGE: ${{ matrix.image }}
-        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE}:buildcache" >> "$GITHUB_OUTPUT"
+        run: echo "ref=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/authora:buildcache" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          target: ${{ matrix.target }}
+          target: runtime
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -85,7 +74,7 @@ jobs:
           cache-to: type=registry,ref=${{ steps.cache.outputs.ref }},mode=max,image-manifest=true,oci-mediatypes=true
 
   docs:
-    needs: images
+    needs: image
     uses: ./.github/workflows/docs.yml
     permissions:
       contents: read

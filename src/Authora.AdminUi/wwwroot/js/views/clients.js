@@ -22,7 +22,7 @@ const kinds = [
     },
     {
         value: 'browser', label: 'Single-page app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
-        help: 'Runs in the browser of the User, so it gets no secret. Also choose this for mobile and desktop apps.'
+        help: 'Runs in the browser of the User, so it gets no secret.'
     },
     {
         value: 'api', label: 'API', type: 'Confidential', signsIn: false,

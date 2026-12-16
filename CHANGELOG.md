@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrading
 
-- **The database must be created again. Databases of version 0.7.0 and earlier cannot be upgraded.** All migrations were replaced with a single one; on an old database it stops with an error and changes nothing. Users, Groups, applications, signing keys and the audit log are not taken over: save what you need through the admin API first, then follow [From version 0.7.0 or earlier](docs/how-to/upgrade-authora.md#from-version-0-7-0-or-earlier). Applications get a new Client Id and Client Secret, and Users a new password and a new `sub`.
+- **The database must be created again. Databases of version 0.7.0 and earlier cannot be upgraded.** All migrations were replaced with a single one; on an old database it stops with an error and changes nothing. Users, Groups, applications, signing keys and the audit log are not taken over: save what you need through the admin API first, then follow [From version 0.7.0 or earlier](docs/how-to/upgrade-authora.md#from-version-070-or-earlier). Applications get a new Client Id and Client Secret, and Users a new password and a new `sub`.
+- **The image `authora-migrator` is gone.** Apply the migrations with the server's image and the command `migrate`, e.g. `docker run --rm -e ConnectionStrings__Database=… ghcr.io/duttonalan/authora:<version> migrate`, or set `Authora__Database__MigrateAtStartup=true`. See [Apply database migrations and upgrade](docs/how-to/upgrade-authora.md).
 - Remove `requireApproval` from scripts that call `PUT /api/registration-policy`. It is ignored, so a script that turns registration on now opens it without approval.
 - Remove `emailCodeAfterPassword` from scripts that call `PUT /api/sign-in-policy`; it is ignored.
 - Change scripts that use the admin API: `/api/roles`, `/api/permissions` and the endpoints `roles` and `permissions` of Users and Groups are gone. Set the admin role with `PUT /api/users/{id}/role`.
@@ -22,10 +23,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `Authora:Database:MigrateAtStartup`: Authora applies pending migrations when it starts, so an upgrade of a single instance is a backup, a new image and a restart. Off by default; the quick start turns it on.
+- The command `migrate` of the server's image, which applies the migrations and exits. It needs only the connection string.
+- Log events 7010 (the schema was migrated) and 7011 (migrations are pending at startup, with what to do).
 - A small ASP.NET Core app that signs in with Authora, ready to run: [`examples/aspnet-core`](examples/aspnet-core/README.md).
 
 ### Changed
 
+- The quick start no longer needs OpenSSL: `docker compose up` creates the self-signed certificates in `secrets/` if they are missing, and keeps existing ones. The same applies to [`examples/several-instances`](examples/several-instances/compose.yaml).
 - **Access to the administration has two fixed roles: Viewer sees everything, Administrator can also change everything.** An administrator sets the role on the page of the User. Viewers can also read, export and verify the audit log, and need a second factor like administrators. See [Admin roles](docs/reference/admin-api.md#admin-roles).
 - The menu of the admin interface is shorter: nine entries in three groups, with **Scopes** and **Signing keys** under **Advanced**. **Clients** is now called **Applications**; the addresses of all pages stay the same.
 - **New application** (before: *Register Client*) asks only for a name, the type and the redirect address. Its page then shows the settings to copy and example code. New applications that sign Users in may ask for `openid`, `profile` and `email` without further steps. Token lifetimes and Grant Types are changed on the page of the application, under **Edit** → **Advanced**. The API is unchanged. See [Connect an application](docs/how-to/connect-an-application.md).
@@ -34,11 +39,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The quick start on the website and in the README did not create the certificate of the mail catcher, so Authora stopped at startup. Both, and the tutorial, now also say what Git Bash on Windows needs for the `openssl` commands.
+- The quick start on the website and in the README did not create the certificate of the mail catcher, so Authora stopped at startup.
 - The page of an application in the admin interface, and the tutorial, said that Users are asked for consent on every sign-in. They are asked the first time, and again only for Scopes they have not approved yet.
+- When the shutdown timeout passed while Authora was stopping, an email in progress was sometimes not cancelled, and the log showed an `ObjectDisposedException`.
 
 ### Removed
 
+- The User state `Inactive`, which no User ever had. `GET /api/users?state=Inactive` now answers `400`.
+- The container image `authora-migrator`, replaced by the command `migrate`.
 - Custom Roles and the Permissions of the admin API, with the page **Roles** in the admin interface and Roles of Groups. The API no longer has `/api/roles`, `/api/permissions`, `/api/users/{id}/roles`, `/api/users/{id}/permissions` and `/api/groups/{id}/roles`. `GET /api/me` has `role` instead of `roles` and `permissions`, `GET /api/groups/{id}` no longer has `roles`, and the data export has `adminRole` in `profile` instead of `roles`. The log events 2001 – 2005, 7001, 7002, 10004, 10005 and 13001 are gone, and refused requests are no longer audited.
 - Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`.
 - The editor for email texts, with its page **Emails** in the admin interface, the endpoints under `/api/email-templates`, the test email (also as the `purpose` `test` of the metric `authora.email.sent`) and the log events 30001 – 30003. Emails still show your logo or product name and accent color.

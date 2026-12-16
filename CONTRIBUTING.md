@@ -47,7 +47,8 @@ CI also runs the OpenID Foundation conformance suite against the container (`tes
 ```
 src/Authora.Core            domain entities and use cases; no ASP.NET Core or EF Core
 src/Authora.Infrastructure  EF Core, PostgreSQL, keys, background services
-src/Authora.Api             controllers, Razor Pages, admin interface, Program.cs
+src/Authora.Api             controllers, Razor Pages, Program.cs
+src/Authora.AdminUi         static files of the admin interface
 tests/Authora.Api.IntegrationTests
 docs/                       documentation (Diátaxis)
 ```
@@ -85,7 +86,7 @@ Dependencies point inward only: `Api → Core ← Infrastructure`. [Architecture
   ```sh
   dotnet ef migrations add <Name> --project src/Authora.Infrastructure --startup-project src/Authora.Api
   ```
-- Authora never migrates at startup. Note in the changelog if a migration is not compatible with the previous version running.
+- Migrations can run while the server starts (`Authora:Database:MigrateAtStartup`) or before it (`migrate`). Note in the changelog if a migration is not compatible with the previous version running.
 
 **Admin interface**
 

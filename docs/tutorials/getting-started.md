@@ -9,7 +9,6 @@ When you are done, you will have Authora running at `https://localhost:8443`, wi
 ## What you need
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 (`docker compose version` prints a version)
-- [OpenSSL](https://www.openssl.org/) (preinstalled on macOS and most Linux distributions)
 - Git
 
 ## 1. Get the code
@@ -19,32 +18,7 @@ git clone https://github.com/DuttonAlan/Authora.git
 cd Authora
 ```
 
-## 2. Create the certificates
-
-Authora needs two certificates that you create yourself:
-
-- a **TLS certificate**, because Authora only works over HTTPS: the sign-in page refuses to work without it, and
-- a **TLS certificate for the mail catcher**, a local mail server that keeps the emails Authora sends. Authora sends email only over an encrypted connection.
-
-Create them in a folder called `secrets` (Git ignores it). On Windows, run the commands in Git Bash and enter `export MSYS_NO_PATHCONV=1` first. Otherwise Git Bash turns `/CN=localhost` into a file path, and `openssl` fails.
-
-```sh
-mkdir -p secrets
-
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
-  -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
-  -keyout secrets/tls.key -out secrets/tls.crt
-
-openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
-  -subj "/CN=mailpit" -addext "subjectAltName=DNS:mailpit" \
-  -keyout secrets/mail-tls.key -out secrets/mail-tls.crt
-
-chmod 644 secrets/*
-```
-
-The `chmod` lets the container, which runs as a different user, read the files. That is fine on your own computer. In production, private keys are readable only by Authora; see [Deploy to production](../how-to/deploy-to-production.md).
-
-## 3. Choose the passwords
+## 2. Choose the passwords
 
 Copy the example settings:
 
@@ -62,7 +36,7 @@ AUTHORA_ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
 
 `AUTHORA_ADMIN_EMAIL` and `AUTHORA_ADMIN_PASSWORD` are the credentials of the first administrator, whom Authora creates on its first start. The password must be 12 to 128 characters long.
 
-## 4. Start Authora
+## 3. Start Authora
 
 ```sh
 docker compose up --build
@@ -70,16 +44,20 @@ docker compose up --build
 
 The first start takes a few minutes, because Docker builds Authora from the source. You see four services start:
 
-1. `db`, the PostgreSQL database.
-2. `migrate`, which creates the database tables and then exits with `Done.`
+1. `certificates`, which creates two self-signed certificates in the folder `secrets` and then exits. Authora needs them because it works only over HTTPS and sends email only over an encrypted connection.
+2. `db`, the PostgreSQL database.
 3. `mailpit`, the mail catcher. Every email Authora sends ends up there instead of in a real mailbox; you read them at <http://localhost:8025>.
-4. `authora`, the server.
+4. `authora`, the server. On its first start, it creates the database tables.
+
+The private keys in `secrets` are readable by every user of your computer. That is fine for trying Authora out, but not in production. Git ignores the folder. The certificates are valid for one year; to renew them, delete the folder and start Authora again.
 
 Authora is ready when the log shows:
 
 ```
 authora-1  | Now listening on: https://[::]:8443
 ```
+
+On the first start, the log also shows two `fail` messages about `__EFMigrationsHistory`. They are expected: Authora looks for that table before it creates it.
 
 Leave this terminal open. In a second terminal, check that Authora answers:
 
@@ -93,7 +71,7 @@ curl -k https://localhost:8443/health
 
 The `-k` tells curl to accept the self-signed certificate.
 
-## 5. Sign in to the admin interface
+## 4. Sign in to the admin interface
 
 Open <https://localhost:8443/admin/> in your browser.
 
@@ -103,16 +81,16 @@ Authora shows its sign-in page. Sign in with the Email and password from your `.
 
 You are now in the admin interface. Outside of this local setup, Authora would first ask you to set up a second factor, because administrators need one; the Docker Compose file turns that off. Notice that you were not asked whether the admin interface may access your account: it is a *first-party* application of Authora itself, so Authora skips that question. You will see the question in the next tutorial, for an application of your own.
 
-## 6. Look around
+## 5. Look around
 
 Click through the pages in the navigation:
 
 - **Users** shows one User: you. Open it to see your account, your Sessions and your admin role, **Administrator**.
-- **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile` and `email` for OpenID Connect, and `authora.admin` for the admin API.
+- **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile`, `email` and `groups` for OpenID Connect, and `authora.admin` for the admin API.
 - **Applications** lists `Authora Admin UI`. It is the admin interface you are using right now: it signs in at Authora like any other application.
 - **Audit log** shows what has happened so far, including your sign-in (`account.sign-in`) and the creation of the first administrator (`system.administrator-bootstrapped`).
 
-## 7. Remove the bootstrap password
+## 6. Remove the bootstrap password
 
 The administrator exists now, so Authora no longer needs the password in `.env`. As long as it is there, Authora logs a warning on every start (event 7007).
 
@@ -124,7 +102,7 @@ Sign in with your new password.
 
 ## What you have learned
 
-- Authora runs as a server next to a PostgreSQL database. Migrations are a separate step that runs before the server starts.
+- Authora runs as a server next to a PostgreSQL database. Here it creates and updates the tables when it starts. That is a setting, which is off by default; see [Apply database migrations and upgrade](../how-to/upgrade-authora.md).
 - Authora needs HTTPS, and sends email only over an encrypted connection.
 - The first administrator comes from the configuration, and only on the first start.
 - The admin interface is itself an application that signs in at Authora.

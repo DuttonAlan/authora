@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# Builds two images from the same sources:
-#   docker build --target runtime  -t authora .            # the server (default target)
-#   docker build --target migrator -t authora-migrator .   # applies the database migrations, then exits
+# Builds the image of Authora:
+#   docker build -t authora .
 #
-# Authora never migrates the database at startup, so run the migrator before every new version.
+# It runs the server. With the command "migrate", it applies the database migrations instead and exits:
+#   docker run --rm -e ConnectionStrings__Database=… authora migrate
 
 ARG DOTNET_VERSION=10.0
 
@@ -25,39 +25,6 @@ RUN dotnet restore src/Authora.Api/Authora.Api.csproj
 FROM restore AS build
 COPY src/ src/
 RUN dotnet publish src/Authora.Api/Authora.Api.csproj --configuration Release --no-restore --output /app/publish /p:UseAppHost=false
-
-FROM restore AS bundle
-ARG DOTNET_EF_VERSION=10.0.16
-RUN dotnet tool install --global dotnet-ef --version ${DOTNET_EF_VERSION}
-ENV PATH="${PATH}:/root/.dotnet/tools"
-COPY src/ src/
-# The bundle is a native executable, so it is built for the target platform.
-ARG TARGETARCH
-# Creating the bundle builds the DbContext, which needs a connection string; it never connects. The real one is
-# passed to the bundle when it runs.
-RUN case "$TARGETARCH" in \
-        amd64) runtime=linux-x64 ;; \
-        arm64) runtime=linux-arm64 ;; \
-        *) echo "Unsupported target architecture '$TARGETARCH': expected amd64 or arm64." >&2; exit 1 ;; \
-    esac \
-    && ConnectionStrings__Database="Host=localhost;Database=bundle" \
-    dotnet ef migrations bundle \
-        --project src/Authora.Infrastructure \
-        --startup-project src/Authora.Api \
-        --configuration Release \
-        --target-runtime "$runtime" \
-        --output /app/efbundle
-
-FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS migrator
-WORKDIR /app
-COPY --from=bundle /app/efbundle ./efbundle
-# The bundle starts the host of Authora.Api to find the DbContext. Outside Development, Authora refuses to start
-# with AllowedHosts=*, so a placeholder is set here; the migrator serves no requests.
-ENV AllowedHosts=migrator
-USER $APP_UID
-# Pass the connection string of the database owner like for the server, e.g. as the environment variable
-# ConnectionStrings__Database=Host=…;Database=authora;Username=…;Password=…
-ENTRYPOINT ["./efbundle"]
 
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_VERSION} AS runtime
 WORKDIR /app

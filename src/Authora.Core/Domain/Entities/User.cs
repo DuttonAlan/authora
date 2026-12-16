@@ -119,7 +119,7 @@ public sealed class User
     public DateTime? LockoutEndAt { get; private set; }
 
     /// <summary>
-    ///     State of the User. Only <see cref="UserState.Active"/> and <see cref="UserState.Inactive"/> Users can sign in.
+    ///     State of the User. Only <see cref="UserState.Active"/> Users can sign in.
     ///     Changed via <see cref="Activate"/>, <see cref="Deactivate"/> and <see cref="MarkDeleted"/>.
     /// </summary>
     public UserState State { get; private set; } = UserState.Active;
@@ -168,10 +168,10 @@ public sealed class User
     public IReadOnlyCollection<ApiRole> ApiRoles => _apiRoles;
 
     /// <summary>
-    ///     Whether the User may sign in and use tokens: the User is <see cref="UserState.Active"/> or
-    ///     <see cref="UserState.Inactive"/>. Does not check the lockout, see <see cref="IsLockedOut(DateTime)"/>.
+    ///     Whether the User may sign in and use tokens: the User is <see cref="UserState.Active"/>.
+    ///     Does not check the lockout, see <see cref="IsLockedOut(DateTime)"/>.
     /// </summary>
-    public bool CanSignIn => State is UserState.Active or UserState.Inactive;
+    public bool CanSignIn => State == UserState.Active;
 
     /// <summary>
     ///     Whether the User was invited and has not chosen a password yet: they have none and never signed in. Users who
@@ -351,8 +351,7 @@ public sealed class User
     }
 
     /// <summary>
-    ///     Records a successful sign-in: resets the failed attempts, sets <see cref="LastLoginAt"/> and makes an
-    ///     <see cref="UserState.Inactive"/> User <see cref="UserState.Active"/> again.
+    ///     Records a successful sign-in: resets the failed attempts and sets <see cref="LastLoginAt"/>.
     /// </summary>
     /// <param name="now">The current point in time (UTC).</param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="now"/> is not in UTC.</exception>
@@ -363,11 +362,6 @@ public sealed class User
         FailedLoginCount = 0;
         LockoutEndAt = null;
         LastLoginAt = now;
-
-        if (State == UserState.Inactive)
-        {
-            State = UserState.Active;
-        }
     }
 
     /// <summary>

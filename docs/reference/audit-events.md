@@ -4,27 +4,167 @@ Authora records security-relevant events in the table `audit.events`. Events are
 
 ## Event types
 
-| Area | Types |
+The outcome is `Succeeded` unless a row says otherwise. A failed event has the reason in its Details. Codes, secrets, tokens and keys are never recorded, see [Rules](#rules).
+
+### Sign-in and account
+
+The target is the User, if known.
+
+| Type | Recorded when |
 |---|---|
-| Sign-in and account | `account.invitation-accepted` (an invited User chose their password, which also verified their Email, or failed: the link does not work), `account.sign-in` (succeeded, with the Session and its authentication methods in the Details, e.g. `Session … (pwd otp)`, or failed with the reason: unknown Email, wrong password, locked out, cannot sign in, wrong second factor), `account.sign-in-pending` (the password was correct and the sign-in waits for the User's second factor, or a signed-in User started a step-up at `/account/step-up`; the Details name the pending sign-in), `account.step-up` (a signed-in User completed an additional factor for their Session, which got a new token; the Details name the Session and its methods. Failed with the reason: wrong second factor, locked out), `account.locked-out` (after failed sign-ins, wrong second factors or wrong current passwords), `account.signed-out` (at `/account/logout`; the Grants approved in the Session were revoked), `account.signed-out-by-client` (RP-initiated logout; the Details name the Client and whether the User confirmed or an `id_token_hint` of the Session was sent; the Grants approved in the Session were revoked), `account.password-changed` (a User changed their own password at `/account/password`; the Details name the Session that stays valid, all others and all tokens of the User were revoked. Failed with the reason: wrong current password, locked out), `account.password-reset-requested` (someone asked for a reset link at `/account/forgot-password`; succeeded when a link was sent, with its expiry in the Details. Failed with the reason: unknown Email (without a target), the User cannot sign in, too many reset links for the address in the last hour, the email could not be sent. Recorded by the background handling of the request, with the IP address of the request that queued it), `account.password-reset` (a User set a new password with a reset link; all Sessions and tokens of the User were revoked and a lockout ended. Failed with the reason: unknown, expired, used or replaced link (without a target), the User cannot sign in), `account.email-verified` (a User confirmed their Email with a verification link at `/account/verify-email`. Failed with the reason: unknown, expired, used or replaced link (without a target), the User cannot sign in), `account.email-verification-requested` (a signed-in User asked for a new verification link at `/account/email-verification` and it was sent, with its expiry in the Details. Failed with the reason: too many links in the last hour, also when the link for a changed Email at `/account/email` was held back, the email could not be sent), `account.profile-updated` (a User changed their First or Last Name or their language at `/account`; the Details name the changed fields, e.g. `Fields: First Name` or `Fields: Language (de)`, `browser` when the pages follow the browser again), `account.email-changed` (a User changed their Email at `/account/email`; the Details name the Session and whether the new address is not verified. Failed with the reason: wrong current password, locked out, the Email is used by another User. The addresses are not recorded), `account.sign-in-code-requested` (a code to sign in was sent by email; failed with the reason if none was sent. An unknown Email is not recorded) |
-| Multi-factor authentication | `mfa.enrolled` (a User set up an authenticator app and got 10 recovery codes), `mfa.removed` (a User removed it at `/account/security/authenticator/remove`; all other Sessions and tokens ended. Failed with the reason: wrong code, locked out), `mfa.verified` (a code of the authenticator app was accepted, or failed with the reason: wrong code, code already used, wrong or already used recovery code, no app set up, secret cannot be decrypted. Recorded for the second step of a sign-in or step-up and for the removal, in addition to their own events), `mfa.recovery-code-used` (a recovery code stood in for the app or a passkey; the Details say how many are left), `mfa.recovery-codes-regenerated` (a User generated a new set; the previous codes stopped working). All have the User as their target. A reset by an administrator is `user.mfa-reset`. Codes and secrets are never recorded. |
-| Passkeys | `passkey.registered` (a User registered a passkey at `/account/security/passkeys`; the Details name it with its method `hwk` or `swk` and the AAGUID of the authenticator, and how many new recovery codes the User got. Failed with the reason: malformed response, unknown, used or expired challenge, wrong origin, already registered), `passkey.renamed`, `passkey.removed` (a User removed a passkey; all other Sessions and tokens ended), `passkey.used` (a passkey was accepted for the second step of a sign-in or step-up, in addition to their own events), `passkey.failed` (a passkey response was rejected, with the reason: malformed response, unknown, used or expired challenge, not a passkey of the User, wrong signature or origin, or a signature counter that did not increase, a sign of a cloned authenticator). All have the User as their target and name the passkey by its Id. Removals by administrators are `user.passkey-removed` and `user.mfa-reset`. Public keys, challenges and responses are never recorded. |
-| External sign-in | `account.sign-in` with method `fed` (a linked User signed in through an external identity provider; the Details name the Session, e.g. `Session … (fed)`, and the provider by Slug and Id. With a second factor, `account.sign-in-pending` comes first, naming the provider, and the completed sign-in has `fed otp` or similar), `account.external-sign-in-failed` (outcome `Failed`: no flow cookie or it expired, wrong `state`, an `iss` parameter of another Issuer, an error returned by the provider (its code only), no code, a Client Secret that cannot be decrypted, the token request failed, an invalid ID Token (wrong signature or unknown key, `iss`, `aud`, `azp`, expired, `iat` outside the sign-in, missing `nonce`), the provider was disabled, the account is not linked and sign-up is turned off, sign-up refused because the provider reported no verified Email or the domain (for Google: the Workspace domain `hd`) is not allowed, the account is not linked but has the Email of a User who must sign in to link it (target: that User), the pending link was completed by another User, the User cannot sign in or is locked out, a link conflicts with an existing one or arrived in another Session. The target is the User if known, otherwise the provider. Tokens, codes and the Subject at the provider are never recorded), `external-identity.linked` (an account at a provider was linked; the Details name the link, the provider and how: `via account page` when the signed-in User linked it at `/account/security/external-accounts`, `via sign-in prompt` when the account had the User's verified Email and the User then signed in with their existing methods to link it), `external-identity.unlinked` (the link was removed, `by the User` or `by an administrator`; existing Sessions stay). The last two have the User as their target. |
-| Identity providers | `identity-provider.created`, `identity-provider.updated` (also when the Client Secret was set or removed, which the Details say; the secret itself is never recorded), `identity-provider.deleted`, `identity-provider.enabled`, `identity-provider.disabled`. All have the provider as their target and name its Slug. |
-| Branding | `branding.updated` (product name, accent color, color scheme, whether the application is shown, or footer links; the Details list them all, links longer than 200 characters shortened), `branding.logo-changed` (the Details name the type and size), `branding.logo-removed`. All have the target `branding` with the fixed Id `00000000-0000-0000-0000-000000000001`. |
-| Sign-in policy | `sign-in-policy.updated` (the Details list every setting; changes by `recover-admin` say so). The target is `sign-in-policy`. |
-| Registration | `registration-policy.updated` (the Details list both settings, e.g. `Registration on, account deletion by Users on`). The target is `registration-policy`. Registrations themselves are not audited until the account is created (`user.registered`): anyone can send them without signing in, so they are only [logged](log-events.md#registration). |
-| Consents | `consent.granted` (a User approved Scopes for a third-party Client on the consent screen that their Consent did not contain yet; the Details name the Client and the added Scopes), `consent.revoked` (by the User at `/account/consents` or by an administrator; the Details name the Client, the number of revoked Grants and the Scopes). Both have the User as their target. `actorClientId` of `consent.granted` is the approved Client; of `consent.revoked` it is the Client the revocation came through, e.g. the admin interface, and empty for the account page. |
-| Sessions | `session.revoked` (a single Session ended from elsewhere, and the Grants approved in it were revoked: by the User at `/account/security` with *Sign out* of another device or *Sign out all other devices*, one event per Session, or by an administrator with `DELETE /api/users/{id}/sessions/{sessionId}`; the actor tells which). The target is the User, the Details name the Session. Signing out of the current Session is `account.signed-out`, signing a User out everywhere `user.sessions-revoked`. |
-| Attacks on tokens | `oauth.authorization-code-reused`, `oauth.refresh-token-reused`, `oauth.dpop-proof-replayed` (a DPoP proof that was already accepted was sent again, at the token or pushed authorization request endpoint or with an Access Token at UserInfo or the admin API; the request was rejected. Outcome `Failed`, the Client as target; the Details name the thumbprint of the proof's key and the request, never the proof) |
-| Users | `user.created` (the Details say if the User was invited by email), `user.invitation-sent` (succeeded once the mail server accepted the invitation, failed if it could not be sent), `user.registered` (a person created their own account by opening the link of a [self-registration](../how-to/allow-self-registration.md); the actor is the new User, the Details say whether a password was set), `user.provisioned` (a User was created on their first sign-in through an identity provider that allows sign-up, without a password and with the account linked; the Details name the provider, the link and the default Groups the User joined), `user.updated`, `user.deleted`, `user.self-deleted` (a User deleted their own account at `/account/delete`; the actor is the User, the Details name the Session), `user.data-exported` (a User downloaded their data at `/account/data`; the actor is the User, the Details name the Session), `user.activated`, `user.deactivated`, `user.unlocked`, `user.sessions-revoked`, `user.password-set`, `user.mfa-reset` (an administrator removed the authenticator app, the recovery codes and the passkeys; all Sessions and tokens ended. The Details say what was removed), `user.passkey-removed` (an administrator removed one passkey; all Sessions and tokens ended. The Details name the passkey), `user.password-reset-sent` (an administrator sent a reset link; recorded once the mail server accepted the email, or failed if it could not be sent), `user.email-verification-sent` (a verification link was sent. By an administrator: recorded once the mail server accepted the email, or failed if it could not be sent. By itself after `user.created` or a `user.updated` that changed the Email to a different address: recorded once queued, with `Sent automatically, because …` in the Details, or failed if the queue was full), `user.email-marked-verified` (an administrator marked the Email as verified), `user.role-assigned` (the User got an [admin role](admin-api.md#admin-roles); the Details name it and the previous one), `user.role-removed`, `user.api-role-assigned`, `user.api-role-removed` (the Details name the API Role and its API) |
-| Groups | `group.created`, `group.updated` (the Details name the Group and `IsReleased`, whether its Name is released to applications in the `groups` claim), `group.deleted`, `group.member-added`, `group.member-removed`, `group.api-role-assigned`, `group.api-role-removed` (the Details name the API Role and its API). |
-| API Roles | `api-role.created`, `api-role.updated`, `api-role.deleted` (also deletes its assignments). The target is the API Role; the Details name it and its API. |
-| Scopes | `scope.created`, `scope.updated`, `scope.deleted` |
-| Clients | `client.registered`, `client.updated` (the Details name the Client, whether pushed authorization requests and DPoP are required, for an API whether the resource parameter is required, the Access Token format, the maximum JWT Access Token lifetime and its Resource Identifier, and its Back-Channel Logout URI; URIs longer than 300 characters are shortened visibly), `client.deleted`, `client.enabled`, `client.disabled`, `client.redirect-uri-added`, `client.redirect-uri-removed`, `client.post-logout-redirect-uri-added`, `client.post-logout-redirect-uri-removed`, `client.scope-allowed`, `client.scope-disallowed`, `client.scope-served`, `client.scope-no-longer-served`, `client.secret-created`, `client.secret-revoked`, `client.marked-first-party`, `client.marked-third-party`, `client.token-issued` (an Access Token for the Client itself, `client_credentials`; the Details name the Grant, the expiry, whether the token is `Bearer` or `DPoP-bound to key …` with the thumbprint of the key, the audience as Client Ids, with Authora as the nil UUID `00000000-0000-0000-0000-000000000000`, or only their number beyond 10, and the Scopes), `client.pkce-made-optional`, `client.pkce-required`, `client.mfa-required`, `client.mfa-no-longer-required`, `client.backchannel-logout-failed` (Authora gave up sending a Logout Token to the Client's Back-Channel Logout URI after the last attempt, or without sending once older than `Authora:BackchannelLogout:MaxAge` or for an HTTP URI while HTTP is not allowed; outcome `Failed`, without an actor; the Details name the User, the number of attempts and the last error. The Client may still consider the User signed in) `client.updated` is also recorded when the links or the logo shown on the sign-in and consent pages change, with the Details `Homepage …, privacy policy …, terms of service …`, `Logo set: <type>, <size> bytes` or `Logo removed`. |
-| Signing keys | `signing-key.created` (the Details name when the key starts to sign), `signing-key.activated`, `signing-key.retired` (the Details name until when it stays published), `signing-key.removed`, `signing-key.revoked` (the Details name its state before). The target is `signing-key` with the `kid`; the Details start with the reason: `Scheduled`, `Manual` (an administrator started a rotation), `Revoked` or `Recovery` (the active key could not be decrypted). Scheduled changes have no actor. |
-| Audit log | `audit.exported` (the Details name the range, the Area filter and the number of events written; outcome `Failed` if the export was cut off before its trailer). See [Export](#export). |
-| Authora | `system.administrator-bootstrapped`, `system.administrator-recovered` (the command `recover-admin` was run on the server; the target is the administrator, the Details list the removed second factors), `system.client-bootstrapped`, `system.audit-chain-truncated` |
+| `account.sign-in` | A sign-in succeeded or failed. The Details name the Session and its authentication methods, e.g. `Session … (pwd otp)`. With an external identity provider, the methods contain `fed` and the Details also name the provider. Failed: unknown Email, wrong password, locked out, cannot sign in, wrong second factor. |
+| `account.sign-in-pending` | The first step was correct and the sign-in waits for the second factor, or a signed-in User started a step-up. The Details name the pending sign-in, and the provider if there is one. |
+| `account.sign-in-code-requested` | A code to sign in was sent by email. Failed: none was sent. An unknown Email is not recorded. |
+| `account.step-up` | A signed-in User completed an additional factor for their Session, which got a new token. The Details name the Session and its methods. Failed: wrong second factor, locked out. |
+| `account.locked-out` | The User was locked out after failed sign-ins, wrong second factors or wrong current passwords. |
+| `account.signed-out` | The User signed out at `/account/logout`. The Grants approved in the Session were revoked. |
+| `account.signed-out-by-client` | An application signed the User out (RP-initiated logout). The Details name the Client, and whether the User confirmed or an `id_token_hint` of the Session was sent. The Grants approved in the Session were revoked. |
+| `account.invitation-accepted` | An invited User chose their password, which also verified their Email. Failed: the link does not work. |
+| `account.password-changed` | A User changed their own password. The Details name the Session that stays valid; all others and all tokens were revoked. Failed: wrong current password, locked out. |
+| `account.password-reset-requested` | A reset link was sent after a request at `/account/forgot-password`, with its expiry in the Details. Recorded by the background handling, with the IP address of the request. Failed: unknown Email (without a target), the User cannot sign in, too many links for the address in the last hour, the email could not be sent. |
+| `account.password-reset` | A User set a new password with a reset link. All Sessions and tokens were revoked and a lockout ended. Failed: unknown, expired, used or replaced link (without a target), the User cannot sign in. |
+| `account.email-verification-requested` | A signed-in User asked for a new verification link and it was sent, with its expiry in the Details. Failed: too many links in the last hour (also when the link for a changed Email was held back), the email could not be sent. |
+| `account.email-verified` | A User confirmed their Email with a verification link. Failed: unknown, expired, used or replaced link (without a target), the User cannot sign in. |
+| `account.profile-updated` | A User changed their name or language. The Details name the changed fields, e.g. `Fields: First Name` or `Fields: Language (de)`; `browser` when the pages follow the browser again. |
+| `account.email-changed` | A User changed their Email. The Details name the Session and whether the new address is not verified, but not the addresses. Failed: wrong current password, locked out, the Email is used by another User. |
+
+### Multi-factor authentication
+
+The target is the User. A reset by an administrator is `user.mfa-reset`.
+
+| Type | Recorded when |
+|---|---|
+| `mfa.enrolled` | A User set up an authenticator app and got 10 recovery codes. |
+| `mfa.verified` | A code of the authenticator app was accepted, for the second step of a sign-in or step-up or for the removal, in addition to their own events. Failed: wrong code, code already used, wrong or already used recovery code, no app set up, secret cannot be decrypted. |
+| `mfa.recovery-code-used` | A recovery code stood in for the app or a passkey. The Details say how many are left. |
+| `mfa.recovery-codes-regenerated` | A User generated a new set; the previous codes stopped working. |
+| `mfa.removed` | A User removed the app; all other Sessions and tokens ended. Failed: wrong code, locked out. |
+
+### Passkeys
+
+The target is the User; the Details name the passkey by its Id, never its public key, challenge or response. Removals by administrators are `user.passkey-removed` and `user.mfa-reset`.
+
+| Type | Recorded when |
+|---|---|
+| `passkey.registered` | A User registered a passkey. The Details name its method (`hwk` or `swk`), the AAGUID of the authenticator and how many new recovery codes the User got. Failed: malformed response, unknown, used or expired challenge, wrong origin, already registered. |
+| `passkey.renamed` | A User renamed a passkey. |
+| `passkey.removed` | A User removed a passkey; all other Sessions and tokens ended. |
+| `passkey.used` | A passkey was accepted for a sign-in or step-up, in addition to their own events. The Details name its method. |
+| `passkey.failed` | A passkey response was rejected. Outcome `Failed`: malformed response, unknown, used or expired challenge, not a passkey of the User, wrong signature or origin, or a signature counter that did not increase, a sign of a cloned authenticator. |
+
+### External identity providers
+
+A sign-in through a provider is an `account.sign-in` with the method `fed`.
+
+| Type | Recorded when |
+|---|---|
+| `account.external-sign-in-failed` | A sign-in, sign-up or link through a provider failed (outcome `Failed`), see the reasons below. The target is the User if known, otherwise the provider. The subject at the provider is never recorded. |
+| `external-identity.linked` | An account at a provider was linked. The target is the User. The Details name the link, the provider and how: `via account page`, or `via sign-in prompt` when the account had the User's verified Email and the User then signed in to link it. |
+| `external-identity.unlinked` | The link was removed, `by the User` or `by an administrator`. The target is the User. Existing Sessions stay. |
+| `identity-provider.created`, `identity-provider.updated`, `identity-provider.deleted`, `identity-provider.enabled`, `identity-provider.disabled` | An administrator changed a provider. The target is the provider; the Details name its Slug, and for `updated` whether the Client Secret was set or removed, never the secret. |
+
+Reasons of `account.external-sign-in-failed`:
+
+- **The flow:** no flow cookie or it expired, wrong `state`, an `iss` parameter of another Issuer, no code, the provider was disabled.
+- **The provider:** it returned an error (only the code is recorded), the token request failed, its Client Secret cannot be decrypted, or the ID Token is invalid (wrong signature or unknown key, `iss`, `aud`, `azp`, expired, `iat` outside the sign-in, missing `nonce`).
+- **The account is not linked:** sign-up is turned off, the provider reported no verified Email, the domain is not allowed (for Google: the Workspace domain `hd`), or the Email belongs to a User who must sign in to link it (target: that User).
+- **The link:** the pending link was completed by another User, or the link conflicts with an existing one or arrived in another Session.
+- **The User:** cannot sign in or is locked out.
+
+### Consents and Sessions
+
+The target is the User.
+
+| Type | Recorded when |
+|---|---|
+| `consent.granted` | A User approved Scopes for a third-party Client that their Consent did not contain yet. The Details name the Client and the added Scopes. `actorClientId` is the approved Client. |
+| `consent.revoked` | The User or an administrator revoked a Consent. The Details name the Client, the number of revoked Grants and the Scopes. `actorClientId` is the Client the revocation came through, e.g. the admin interface, and empty for the account page. |
+| `session.revoked` | A single Session was ended from elsewhere, by the User at `/account/security` (one event per Session) or by an administrator; the actor tells which. The Grants approved in it were revoked. The Details name the Session. Signing out of the current Session is `account.signed-out`, signing a User out everywhere `user.sessions-revoked`. |
+
+### Attacks on tokens
+
+The outcome is always `Failed`.
+
+| Type | Recorded when |
+|---|---|
+| `oauth.authorization-code-reused` | An Authorization Code was used a second time. |
+| `oauth.refresh-token-reused` | A Refresh Token was used a second time. |
+| `oauth.dpop-proof-replayed` | A DPoP proof that was already accepted was sent again, at the token or pushed authorization request endpoint, UserInfo or the admin API, and rejected. The target is the Client. The Details name the thumbprint of the proof's key and the request, never the proof. |
+
+### Users
+
+The target is the User.
+
+| Type | Recorded when |
+|---|---|
+| `user.created` | An administrator created a User. The Details say if the User was invited by email. |
+| `user.registered` | A person created their own account with the link of a [self-registration](../how-to/allow-self-registration.md). The actor is the new User; the Details say whether a password was set. |
+| `user.provisioned` | A User was created on their first sign-in through an identity provider that allows sign-up, without a password and with the account linked. The Details name the provider, the link and the default Groups. |
+| `user.updated` | An administrator changed the Email or name. The Details name the changed fields. |
+| `user.activated`, `user.deactivated`, `user.unlocked`, `user.deleted` | An administrator did this. |
+| `user.self-deleted` | A User deleted their own account. The actor is the User; the Details name the Session. |
+| `user.data-exported` | A User downloaded their data. The actor is the User; the Details name the Session. |
+| `user.sessions-revoked` | An administrator signed the User out everywhere. |
+| `user.invitation-sent` | The mail server accepted the invitation. Failed: it could not be sent. |
+| `user.password-set` | An administrator set a password. |
+| `user.password-reset-sent` | The mail server accepted a reset link sent by an administrator. Failed: it could not be sent. |
+| `user.email-verification-sent` | A verification link was sent. By an administrator: once the mail server accepted it, or failed. Automatically after `user.created` or a changed Email: once queued, with `Sent automatically, because …` in the Details, or failed if the queue was full. |
+| `user.email-marked-verified` | An administrator marked the Email as verified. |
+| `user.mfa-reset` | An administrator removed the authenticator app, the recovery codes and the passkeys; all Sessions and tokens ended. The Details say what was removed. |
+| `user.passkey-removed` | An administrator removed one passkey; all Sessions and tokens ended. The Details name the passkey. |
+| `user.role-assigned`, `user.role-removed` | The [admin role](admin-api.md#admin-roles) changed. For `user.role-assigned`, the Details name the new and the previous role. |
+| `user.api-role-assigned`, `user.api-role-removed` | An API Role was assigned or removed. The Details name the API Role and its API. |
+
+### Groups, API Roles and Scopes
+
+The target is the changed object.
+
+| Type | Recorded when |
+|---|---|
+| `group.created`, `group.updated`, `group.deleted` | A Group changed. The Details of `group.updated` name the Group and `IsReleased`, whether its Name is released in the `groups` claim. |
+| `group.member-added`, `group.member-removed` | A member was added or removed. |
+| `group.api-role-assigned`, `group.api-role-removed` | An API Role was assigned or removed. The Details name the API Role and its API. |
+| `api-role.created`, `api-role.updated`, `api-role.deleted` | An API Role changed. Deleting also deletes its assignments. The Details name it and its API. |
+| `scope.created`, `scope.updated`, `scope.deleted` | A Scope changed. |
+
+### Clients
+
+The target is the Client.
+
+| Type | Recorded when |
+|---|---|
+| `client.registered`, `client.deleted`, `client.enabled`, `client.disabled` | An administrator did this. |
+| `client.updated` | The settings changed. The Details name the Client, whether pushed authorization requests and DPoP are required, its Back-Channel Logout URI, and for an API its Resource Identifier, whether the resource parameter is required, the Access Token format and the maximum JWT Access Token lifetime. URIs longer than 300 characters are shortened. Also recorded when the links or logo on the sign-in and consent pages change, with the Details `Homepage …, privacy policy …, terms of service …`, `Logo set: <type>, <size> bytes` or `Logo removed`. |
+| `client.redirect-uri-added`, `client.redirect-uri-removed`, `client.post-logout-redirect-uri-added`, `client.post-logout-redirect-uri-removed` | A Redirect URI or Post-logout Redirect URI changed. |
+| `client.scope-allowed`, `client.scope-disallowed`, `client.scope-served`, `client.scope-no-longer-served` | The allowed or served Scopes changed. |
+| `client.secret-created`, `client.secret-revoked` | A Secret was created or revoked. |
+| `client.marked-first-party`, `client.marked-third-party` | The consent screen was turned off or on. |
+| `client.pkce-made-optional`, `client.pkce-required` | PKCE was made optional or required again. |
+| `client.mfa-required`, `client.mfa-no-longer-required` | *Require MFA* was turned on or off. |
+| `client.token-issued` | The Client got an Access Token for itself (`client_credentials`). The Details name the Grant, the expiry, `Bearer` or `DPoP-bound to key …`, the Scopes and the audience as Client Ids: Authora is the nil UUID `00000000-0000-0000-0000-000000000000`, and beyond 10 only the number is given. |
+| `client.backchannel-logout-failed` | Authora gave up sending a Logout Token: after the last attempt, or without sending once older than a day or for an HTTP URI while HTTP is not allowed. Outcome `Failed`, without an actor. The Details name the User, the number of attempts and the last error. The Client may still consider the User signed in. |
+
+### Settings, keys and system
+
+| Type | Recorded when |
+|---|---|
+| `branding.updated` | The appearance changed. The Details list the product name, accent color, color scheme, whether the application is shown and the footer links; links longer than 200 characters are shortened. |
+| `branding.logo-changed`, `branding.logo-removed` | The logo changed. The Details of `branding.logo-changed` name its type and size. |
+| `sign-in-policy.updated` | The sign-in policy changed. The Details list every setting; changes by `recover-admin` say so. |
+| `registration-policy.updated` | The registration policy changed. The Details list both settings, e.g. `Registration on, account deletion by Users on`. |
+| `signing-key.created` | A signing key was created. The Details name when it starts to sign. |
+| `signing-key.activated`, `signing-key.removed` | A key started to sign, or left the JWKS. |
+| `signing-key.retired` | A key stopped signing. The Details name until when it stays published. |
+| `signing-key.revoked` | A key was revoked. The Details name its state before. |
+| `audit.exported` | The audit log was exported. The Details name the range, the Area filter and the number of events. Failed: the export was cut off before its trailer. See [Export](#export). |
+| `system.administrator-bootstrapped` | The first administrator was created. |
+| `system.administrator-recovered` | The command `recover-admin` was run on the server. The target is the administrator; the Details list the removed second factors. |
+| `system.client-bootstrapped` | The Client of the admin interface was created. |
+| `system.audit-chain-truncated` | The cleanup deleted old events from the start of the chain, see [Audit log integrity](../explanation/audit-log-integrity.md#retention-without-breaking-the-chain). |
+
+Registrations are not audited until the account is created (`user.registered`): anyone can send them without signing in, so they are only [logged](log-events.md#registration).
+
+The targets of `sign-in-policy.updated` and `registration-policy.updated` are `sign-in-policy` and `registration-policy`. The target of `branding.*` is `branding` with the fixed Id `00000000-0000-0000-0000-000000000001`, that of `signing-key.*` is `signing-key` with the `kid`. The Details of `signing-key.*` start with the reason: `Scheduled`, `Manual` (an administrator started a rotation), `Revoked` or `Recovery` (the active key could not be decrypted). Scheduled changes have no actor.
 
 ## Fields
 
@@ -35,7 +175,7 @@ Authora records security-relevant events in the table `audit.events`. Events are
 | `outcome` | `Succeeded` or `Failed`. |
 | `actorUserId`, `actorClientId` | The User and Client of the Access Token or Session that caused the event. At the token endpoint, the Client that called it. Empty for events of Authora itself. |
 | `ipAddress` | The client's IP address. Behind a reverse proxy, only correct with `Authora:ForwardedHeaders`. |
-| `targetType`, `targetId` | The object: `user`, `group`, `scope`, `client`, `identity-provider`, `branding` or `signing-key`, and its Id (`kid` for keys). |
+| `targetType`, `targetId` | The object: `user`, `group`, `scope`, `client`, `api-role`, `identity-provider`, `branding`, `sign-in-policy`, `registration-policy`, `signing-key` or `audit-chain-link`, and its Id (`kid` for keys). |
 | `details` | A short description, e.g. the name of an assigned Role. |
 
 The Email of the acting User and the name of the acting Client are looked up when reading, so they are current and not copied into the log.

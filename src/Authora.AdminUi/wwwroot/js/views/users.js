@@ -10,7 +10,7 @@ import { auditLink, confirmed, run } from './common.js';
 
 const pageSize = 25;
 
-const states = ['Active', 'Inactive', 'Deactivated', 'Deleted'];
+const states = ['Active', 'Deactivated', 'Deleted'];
 
 /**
  * A badge for the State of a User.
@@ -18,9 +18,7 @@ const states = ['Active', 'Inactive', 'Deactivated', 'Deleted'];
  * @returns {HTMLElement} The badge.
  */
 export function stateBadge(state) {
-    const kind = state === 'Active' ? 'ok' : state === 'Inactive' ? 'neutral' : 'bad';
-
-    return badge(state, kind);
+    return badge(state, state === 'Active' ? 'ok' : 'bad');
 }
 
 function passwordBadge(user, setKind, noneKind) {

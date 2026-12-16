@@ -36,6 +36,7 @@ using Authora.Core.Telemetry;
 using Authora.Infrastructure;
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.HealthChecks;
+using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Seeding;
 
 using Microsoft.AspNetCore.Authentication;
@@ -47,6 +48,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.WebEncoders;
 using Microsoft.OpenApi;
+
+// Commands run on the server instead of starting it: they do their work and exit.
+var isRecovery = args is [RecoverAdministratorCommand.Name, ..];
+var isMigration = args is [MigrateCommand.Name, ..];
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -139,7 +144,8 @@ if (ProductionSettingsCheck.AppliesTo(builder.Environment))
     startupFailures.AddRange(ProductionSettingsCheck.Validate(builder.Configuration));
 }
 
-if (startupFailures.Count > 0)
+// The command 'migrate' only needs the connection string: it serves no requests and sends nothing.
+if (startupFailures.Count > 0 && !isMigration)
 {
     throw new InvalidOperationException(
         $"Authora is not configured securely:{Environment.NewLine}{string.Join(Environment.NewLine, startupFailures)}");
@@ -174,6 +180,9 @@ builder.Services.AddOptions<EmailVerificationOptions>()
     .ValidateOnStart();
 builder.Services.AddOptions<BootstrapOptions>()
     .Bind(builder.Configuration.GetSection(BootstrapOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddOptions<DatabaseOptions>()
+    .Bind(builder.Configuration.GetSection(DatabaseOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<CleanupOptions>()
     .Bind(builder.Configuration.GetSection(CleanupOptions.SectionName))
@@ -220,20 +229,19 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddAuthoraTelemetry(builder.Configuration);
 
-var isRecovery = args is [RecoverAdministratorCommand.Name, ..];
-
-if (isRecovery)
+if (isRecovery || isMigration)
 {
-    // The SQL statements would bury the link the command prints.
+    // The SQL statements would bury what the command prints.
     builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
 }
 
 var app = builder.Build();
 
-// Run on the server with the configuration of Authora, next to a running instance: does its work and exits.
-if (isRecovery)
+if (isRecovery || isMigration)
 {
-    Environment.ExitCode = await RecoverAdministratorCommand.RunAsync(app.Services, args, Console.Out, Console.Error);
+    Environment.ExitCode = isMigration
+        ? await MigrateCommand.RunAsync(app.Services, args, Console.Out, Console.Error)
+        : await RecoverAdministratorCommand.RunAsync(app.Services, args, Console.Out, Console.Error);
     await app.DisposeAsync();
 
     return;
@@ -249,6 +257,17 @@ app.Services.GetRequiredService<AuthoraMetrics>();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
+    var migrator = scope.ServiceProvider.GetRequiredService<DatabaseMigrator>();
+
+    if (app.Services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MigrateAtStartup)
+    {
+        await migrator.MigrateAsync();
+    }
+    else
+    {
+        await migrator.WarnIfPendingAsync();
+    }
+
     await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();
 }
 

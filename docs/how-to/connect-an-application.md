@@ -9,9 +9,10 @@ In the admin interface, open **Applications** → **New application** and enter 
 | Your application | Type | Redirect address |
 |---|---|---|
 | Server-side web app (ASP.NET Core, Spring, Django, Node with sessions, …) | **Web app with a server** (a Confidential Client) | e.g. `https://app.example.com/signin-oidc` |
-| Single-page app, mobile or desktop app | **Single-page app** (a Public Client) | e.g. `https://app.example.com/callback`, or `http://127.0.0.1:{port}/callback` for desktop apps |
+| Single-page app (React, Angular, Vue, …) | **Single-page app** (a Public Client) | e.g. `https://app.example.com/callback` |
 
 - The redirect address (Redirect URI) is where Authora sends users back after they signed in. Your library or framework names its path. Redirect URIs must match exactly, including the path and a trailing slash. They must use HTTPS; plain HTTP is only allowed for `127.0.0.1` and `[::1]`.
+- Mobile and desktop apps are not fully supported yet: Authora refuses addresses with an own scheme, e.g. `myapp://callback`, and the port of a local address must match exactly.
 - To sign users out of Authora from the application, also enter **Advanced** → **Addresses after signing out** (Post-logout Redirect URIs): where Authora sends the user back, e.g. `https://app.example.com/signout-callback-oidc` for ASP.NET Core. Same rules as Redirect URIs.
 - The application may ask for `openid`, `profile` (the name) and `email` (the Email address). Change that under **Advanced** → **Allowed Scopes**.
 - The application also gets Refresh Tokens. If it needs no tokens while the user is away, clear **Refresh Token** under **Edit** → **Advanced** on its page.

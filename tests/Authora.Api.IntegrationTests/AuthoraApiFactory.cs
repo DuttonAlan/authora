@@ -192,7 +192,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         await _database.StartAsync();
 
-        // The Api does not apply migrations itself, and IdentitySeeder needs the tables at startup.
+        // The Api does not apply migrations by default, and IdentitySeeder needs the tables at startup.
         var options = new DbContextOptionsBuilder<AuthoraContext>().UseNpgsql(ConnectionString).Options;
 
         await using var context = new AuthoraContext(options);
