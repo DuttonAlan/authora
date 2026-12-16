@@ -9,7 +9,6 @@ using System.Net.Http.Json;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Verify;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain.Entities;
@@ -21,7 +20,6 @@ using Authora.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -175,8 +173,8 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
         {
             var sealer = ActivatorUtilities.CreateInstance<AuditChainSealer>(
                 scope.ServiceProvider,
-                Options.Create(new AuditChainOptions { BatchSize = 2 }),
                 new FixedTimeProvider(new DateTimeOffset(now.AddMinutes(25))));
+            sealer.BatchSize = 2;
 
             Assert.Equal(backlog.Count, await sealer.SealAsync(TestContext.Current.CancellationToken));
         }
@@ -322,15 +320,15 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
     }
 
     [Theory]
-    [InlineData(PermissionNames.Audit.Read)]
-    [InlineData(PermissionNames.Users.Read)]
-    public async Task Verify_WithoutVerifyPermission_IsForbidden(string permission)
+    [InlineData(AdminRole.Viewer, HttpStatusCode.OK)]
+    [InlineData(null, HttpStatusCode.Forbidden)]
+    public async Task Verify_NeedsAnAdminRole(AdminRole? role, HttpStatusCode expected)
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(permission), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(role), [AdminApiScope.Name]);
 
         using var response = await SendAsync(HttpMethod.Get, "/api/audit-events/verification", token);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Theory]
@@ -348,7 +346,7 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
 
     private async Task<string> CreateVerifierTokenAsync()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Audit.Verify, PermissionNames.Groups.Create);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
 
         return await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
     }

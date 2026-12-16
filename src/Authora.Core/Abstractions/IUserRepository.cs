@@ -33,7 +33,7 @@ public interface IUserRepository
     public void AddUser(User user);
 
     /// <summary>
-    ///     Get a User by Id, including its Roles and Groups (without the Roles of the Groups).
+    ///     Get a User by Id, including its Groups.
     /// </summary>
     /// <param name="id">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -41,7 +41,7 @@ public interface IUserRepository
     public Task<User?> GetUserById(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get a User by its normalized Email, without its Roles.
+    ///     Get a User by its normalized Email, without its Groups.
     /// </summary>
     /// <param name="normalizedEmail">The normalized Email, see <see cref="User.Normalize(string)"/>.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -49,13 +49,12 @@ public interface IUserRepository
     public Task<User?> GetUserByNormalizedEmail(string normalizedEmail, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get a User by Id, including its Roles, its Groups with their Roles, and the Permissions of all these Roles.
-    ///     The User is not tracked.
+    ///     Get a User by Id, without its Groups. The User is not tracked, so it always has the values of the database.
     /// </summary>
     /// <param name="id">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The User, or null if the User does not exist.</returns>
-    public Task<User?> GetUserWithPermissionsById(Guid id, CancellationToken cancellationToken = default);
+    public Task<User?> GetUntrackedUserById(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Get a User by Id, including its API Roles and its Groups with their API Roles, each with its API.
@@ -108,9 +107,8 @@ public interface IUserRepository
 
     /// <summary>
     ///     Starts a transaction that holds the privilege lock until it is committed or disposed. Only one such
-    ///     transaction runs at a time, so a check of the remaining administrators or of the Permissions of the caller
-    ///     (see <see cref="Application.Authorization.PrivilegeGuard"/>) stays valid until the change is saved and
-    ///     committed.
+    ///     transaction runs at a time, so a check of the remaining administrators stays valid until the change is saved
+    ///     and committed.
     /// </summary>
     /// <remarks>
     ///     Load the User after this call, call <see cref="SaveChangesAsync"/> and then
@@ -121,17 +119,13 @@ public interface IUserRepository
     public Task<ITransaction> BeginPrivilegeChangeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Counts the Users that have the given Role and can sign in, excluding one User. Invited Users count only
-    ///     once they chose a password.
+    ///     Counts the administrators who can sign in, excluding one User. Invited Users count only once they chose a
+    ///     password.
     /// </summary>
-    /// <param name="roleId">Id of the Role.</param>
     /// <param name="excludedUserId">Id of the User that is not counted.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The number of matching Users.</returns>
-    public Task<int> CountUsersWithRoleWhoCanSignIn(
-        Guid roleId,
-        Guid excludedUserId,
-        CancellationToken cancellationToken = default);
+    public Task<int> CountAdministratorsWhoCanSignIn(Guid excludedUserId, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Records a failed sign-in attempt in a single atomic update, so concurrent attempts are all counted.

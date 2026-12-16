@@ -3,6 +3,9 @@
     <File Path=".editorconfig" />
     <File Path="global.json" />
   </Folder>
+  <Folder Name="/examples/">
+    <Project Path="examples/aspnet-core/Authora.Examples.AspNetCore.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Authora.AdminUi/Authora.AdminUi.csproj" />
     <Project Path="src/Authora.Api/Authora.Api.csproj" />

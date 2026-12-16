@@ -5,7 +5,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Infrastructure.Cleanup;
 
@@ -14,19 +13,17 @@ namespace Authora.Infrastructure.Cleanup;
 ///     after startup.
 /// </summary>
 /// <param name="scopeFactory">Creates a scope with its own DbContext per run.</param>
-/// <param name="options">The interval.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record failed runs.</param>
 public sealed class ExpiredDataCleanupService(
     IServiceScopeFactory scopeFactory,
-    IOptions<CleanupOptions> options,
     TimeProvider timeProvider,
     ILogger<ExpiredDataCleanupService> logger) : BackgroundService
 {
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(options.Value.Interval, timeProvider);
+        using var timer = new PeriodicTimer(CleanupOptions.Interval, timeProvider);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {

@@ -69,9 +69,8 @@ services:
       # setup.py signs in as the administrator with the password only.
       Authora__Mfa__RequireForAdministrators: "false"
       # Logout Tokens go to backchannel-proxy, whose certificate is the only one Authora trusts here (OpenSSL reads
-      # this instead of the system's CA bundle). Sent every second, so the suite does not wait long.
+      # this instead of the system's CA bundle).
       SSL_CERT_FILE: /run/authora/backchannel-proxy.crt
-      Authora__BackchannelLogout__PollInterval: "00:00:01"
       # backchannel-proxy is reached through the Compose network, whose addresses are private.
       Authora__BackchannelLogout__AllowPrivateNetworks: "true"
     volumes:

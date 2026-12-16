@@ -27,14 +27,9 @@ public sealed class ExternalSignInOptions
     public static readonly TimeSpan PendingLinkLifetime = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    ///     Smallest allowed <see cref="Timeout"/>.
+    ///     How long a request to a provider (discovery, keys, token) may take.
     /// </summary>
-    public static readonly TimeSpan MinTimeout = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    ///     Largest allowed <see cref="Timeout"/>.
-    /// </summary>
-    public static readonly TimeSpan MaxTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
     ///     Whether providers may be reached over plain HTTP. Defaults to <see langword="false"/>: only HTTPS, because
@@ -50,12 +45,6 @@ public sealed class ExternalSignInOptions
     ///     the addresses a host name resolves to when Authora connects; with a proxy, on the proxy's address.
     /// </summary>
     public bool AllowPrivateNetworks { get; set; }
-
-    /// <summary>
-    ///     How long a request to a provider (discovery, keys, token) may take. Defaults to 10 seconds, between
-    ///     <see cref="MinTimeout"/> and <see cref="MaxTimeout"/>.
-    /// </summary>
-    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
     ///     Gets the path that starts the sign-in through a provider.

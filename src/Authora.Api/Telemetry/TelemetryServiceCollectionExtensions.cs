@@ -7,13 +7,11 @@ using System.Diagnostics;
 using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 
 using Npgsql;
 
 using OpenTelemetry;
 using OpenTelemetry.Context.Propagation;
-using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -54,66 +52,45 @@ internal static class TelemetryServiceCollectionExtensions
     ];
 
     /// <summary>
-    ///     Binds and validates <see cref="TelemetryOptions"/>, keeps outside callers from choosing trace Ids unless
-    ///     <see cref="TelemetryOptions.TrustIncomingTraceContext"/> is set, and registers the OpenTelemetry SDK with the
-    ///     OTLP exporter if <see cref="TelemetryOptions.Enabled"/> is set.
+    ///     Keeps outside callers from choosing trace Ids, and registers the OpenTelemetry SDK with the OTLP exporter if
+    ///     <see cref="TelemetryOptions.Enabled"/> is set.
     /// </summary>
     /// <param name="services">The services of the application.</param>
     /// <param name="configuration">The configuration with the section <see cref="TelemetryOptions.SectionName"/>.</param>
     /// <returns>The services.</returns>
     public static IServiceCollection AddAuthoraTelemetry(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<TelemetryOptions>()
-            .Bind(configuration.GetSection(TelemetryOptions.SectionName))
-            .ValidateOnStart();
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<TelemetryOptions>, TelemetryOptionsValidator>());
+        // ASP.NET Core reads traceparent, tracestate and baggage of incoming requests with this propagator, also
+        // without OpenTelemetry, e.g. for the TraceId of log scopes. HttpClient injects with its own, static one.
+        services.RemoveAll<DistributedContextPropagator>();
+        services.AddSingleton<DistributedContextPropagator>(new OutgoingOnlyPropagator(DistributedContextPropagator.CreateDefaultPropagator()));
 
-        // Read now, because it decides what is registered; validated at startup like all options.
         var settings = configuration.GetSection(TelemetryOptions.SectionName).Get<TelemetryOptions>() ?? new TelemetryOptions();
-
-        if (!settings.TrustIncomingTraceContext)
-        {
-            // ASP.NET Core reads traceparent, tracestate and baggage of incoming requests with this propagator, also
-            // without OpenTelemetry, e.g. for the TraceId of log scopes. HttpClient injects with its own, static one.
-            services.RemoveAll<DistributedContextPropagator>();
-            services.AddSingleton<DistributedContextPropagator>(new OutgoingOnlyPropagator(DistributedContextPropagator.CreateDefaultPropagator()));
-        }
 
         if (!settings.Enabled)
         {
             return services;
         }
 
-        if (!settings.TrustIncomingTraceContext)
-        {
-            // The ASP.NET Core instrumentation extracts the context again with this one, unless it is the plain W3C
-            // propagator. Global, so set only when the SDK is used.
-            Sdk.SetDefaultTextMapPropagator(new OutgoingOnlyTextMapPropagator(
-                new CompositeTextMapPropagator([new TraceContextPropagator(), new BaggagePropagator()])));
-        }
+        // The ASP.NET Core instrumentation extracts the context again with this one, unless it is the plain W3C
+        // propagator. Global, so set only when the SDK is used.
+        Sdk.SetDefaultTextMapPropagator(new OutgoingOnlyTextMapPropagator(
+            new CompositeTextMapPropagator([new TraceContextPropagator(), new BaggagePropagator()])));
 
-        var openTelemetry = services.AddOpenTelemetry()
+        services.AddOpenTelemetry()
             .ConfigureResource(resource => resource
                 .Clear()
                 .AddService(TelemetryOptions.DefaultServiceName, serviceVersion: AuthoraTelemetry.Version, autoGenerateServiceInstanceId: true)
                 .AddTelemetrySdk()
 
                 // Last, so OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES override the defaults above.
-                .AddEnvironmentVariableDetector());
-
-        if (settings.Metrics)
-        {
-            openTelemetry.WithMetrics(metrics => metrics
+                .AddEnvironmentVariableDetector())
+            .WithMetrics(metrics => metrics
                 .AddMeter(AuthoraTelemetry.Name)
                 .AddMeter([.. BuiltInMeters])
-                .AddOtlpExporter());
-        }
-
-        if (settings.Traces)
-        {
-            openTelemetry.WithTracing(tracing => tracing
-                .SetSampler(serviceProvider => new ParentBasedSampler(
-                    new RootSpanSampler(serviceProvider.GetRequiredService<IOptions<TelemetryOptions>>().Value.TraceSampleRatio)))
+                .AddOtlpExporter())
+            .WithTracing(tracing => tracing
+                .SetSampler(new ParentBasedSampler(new RootSpanSampler()))
                 .AddSource(AuthoraTelemetry.Name)
                 .AddAspNetCoreInstrumentation(options =>
                 {
@@ -126,14 +103,6 @@ internal static class TelemetryServiceCollectionExtensions
                 // Before the exporter, so every span is scrubbed when it ends, also one of a failed or cancelled request.
                 .AddProcessor(new PersonalAttributeRemover())
                 .AddOtlpExporter());
-        }
-
-        if (settings.Logs)
-        {
-            openTelemetry.WithLogging(
-                logging => logging.AddOtlpExporter(),
-                options => options.IncludeFormattedMessage = true);
-        }
 
         return services;
     }
@@ -155,18 +124,15 @@ internal static class TelemetryServiceCollectionExtensions
 
     /// <summary>
     ///     Decides about spans without a parent: database queries and HTTP requests outside a request or an operation of
-    ///     Authora, e.g. the polls of the background services, are not recorded; all others with the configured ratio.
+    ///     Authora, e.g. the polls of the background services, are not recorded; all others are.
     /// </summary>
-    /// <param name="ratio">The share of traces to record.</param>
-    private sealed class RootSpanSampler(double ratio) : Sampler
+    private sealed class RootSpanSampler : Sampler
     {
-        private readonly TraceIdRatioBasedSampler _ratio = new(ratio);
-
         public override SamplingResult ShouldSample(in SamplingParameters samplingParameters)
         {
-            return samplingParameters.Kind == ActivityKind.Client
-                ? new SamplingResult(SamplingDecision.Drop)
-                : _ratio.ShouldSample(samplingParameters);
+            return new SamplingResult(samplingParameters.Kind == ActivityKind.Client
+                ? SamplingDecision.Drop
+                : SamplingDecision.RecordAndSample);
         }
     }
 

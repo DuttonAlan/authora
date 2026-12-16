@@ -11,14 +11,6 @@ import { auditLink, confirmed, emptyToNull, imageField, run } from './common.js'
 // The same rule as the server (Branding.MinimumAccentContrast): white text on the accent must stay readable.
 const minimumContrast = 4.5;
 
-// The light greys of each tone, as the server derives them (BrandingPalette), for the preview.
-const tones = {
-    Warm: { background: '#f7f7f4', surface: '#ffffff', surface2: '#f2f2ed', text: '#1c1d18', muted: '#5e5f56', border: '#e2e2da', borderStrong: '#cfcfc5' },
-    Neutral: { background: '#f7f7f7', surface: '#ffffff', surface2: '#f1f1f1', text: '#1b1b1b', muted: '#5f5f5f', border: '#e3e3e3', borderStrong: '#cfcfcf' },
-    Cool: { background: '#f5f7fa', surface: '#ffffff', surface2: '#eef1f5', text: '#171b22', muted: '#5a6270', border: '#dfe3ea', borderStrong: '#c9cfd9' }
-};
-const radii = { Sharp: '2px', Rounded: '8px', Round: '14px' };
-
 // Accent colors offered with one click; white text on each reaches at least 4.5:1.
 const suggestedAccents = [
     ['#3451b2', 'Indigo'],
@@ -38,13 +30,13 @@ const suggestedAccents = [
  */
 export async function show(context) {
     const branding = await api('GET', '/branding');
-    const canUpdate = context.can('branding.update');
+    const canUpdate = context.canChange;
     const preview = previewCard(branding);
 
     return h('div', { class: 'stack' },
         pageHeader('Appearance', 'How the sign-in, consent and account pages look to every User.',
             h('a', { class: 'button', href: `${basePath()}/account/login`, target: '_blank', rel: 'noopener' }, 'Open sign-in page'),
-            auditLink(context, 'branding', '00000000-0000-0000-0000-000000000001')),
+            auditLink('branding', '00000000-0000-0000-0000-000000000001')),
         h('div', { class: 'appearance' },
             h('div', { class: 'stack' },
                 stylePanel(context, branding, canUpdate, preview),
@@ -63,16 +55,6 @@ function stylePanel(context, branding, canUpdate, preview) {
         help: 'For the sign-in, consent and account pages. The admin interface always follows the system.',
         options: [['System', 'System'], ['Light', 'Light'], ['Dark', 'Dark']].map(([value, label]) =>
             ({ value, label, visual: () => h('span', { class: `scheme-thumb scheme-${value.toLowerCase()}` }, h('span'), h('span'), h('span')) }))
-    });
-    const tone = tiles({
-        name: 'neutralTone', legend: 'Greys', value: branding.neutralTone, canUpdate,
-        help: 'The tone of backgrounds, lines and secondary text.',
-        options: [['Warm', 'Warm'], ['Neutral', 'Neutral'], ['Cool', 'Cool']].map(([value, label]) => ({ value, label, visual: () => toneSwatch(tones[value]) }))
-    });
-    const corners = tiles({
-        name: 'cornerStyle', legend: 'Corners', value: branding.cornerStyle, canUpdate,
-        options: [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']].map(([value, label]) =>
-            ({ value, label, visual: () => h('span', { class: `corner-thumb corner-${value.toLowerCase()}` }) }))
     });
     const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
     const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
@@ -93,8 +75,6 @@ function stylePanel(context, branding, canUpdate, preview) {
     const values = () => ({
         productName: productName.value,
         accentColor: colorText.value.trim(),
-        neutralTone: tone.value,
-        cornerStyle: corners.value,
         colorScheme: scheme.value,
         privacyUrl: emptyToNull(privacy.value),
         termsUrl: emptyToNull(terms.value),
@@ -123,8 +103,6 @@ function stylePanel(context, branding, canUpdate, preview) {
         preview.update({
             productName: productName.value.trim() || branding.productName,
             accent: valid ? accent : null,
-            tone: tone.value,
-            corners: corners.value,
             links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label),
             showTarget: showTarget.checked
         });
@@ -147,21 +125,19 @@ function stylePanel(context, branding, canUpdate, preview) {
         update();
     });
 
-    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, privacy, terms, support, showTarget]) {
+    for (const input of [productName, colorText, scheme.element, privacy, terms, support, showTarget]) {
         input.addEventListener('input', update);
     }
 
     const element = h('form', { class: 'form appearance-form' },
-        section('Brand', 'The name and the color Users recognize you by.',
+        section('Brand', 'The name and the color Users recognize you by. The color applies to the admin interface too.',
             field('branding-name', 'Organization or product name', productName, 'Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company. "Powered by Authora" stays at the bottom of every page.'),
             h('div', { class: 'field' },
                 h('label', { for: 'branding-accent', text: 'Accent color' }),
                 h('div', { class: 'inline color-field' }, colorPicker, colorText),
                 swatches,
                 contrast)),
-        section('Look', 'The accent color and the greys apply to the admin interface too; the rest only to the sign-in, consent and account pages.',
-            scheme.element,
-            h('div', { class: 'tile-row' }, tone.element, corners.element)),
+        section('Look', null, scheme.element),
         section('Application on the sign-in page', null,
             checkField(showTarget, 'Name the application on the sign-in page',
                 'When a User comes from an application, the sign-in and two-step verification pages show its logo, name and address. The consent screen always names it, because the User decides there.')),
@@ -254,19 +230,11 @@ function previewCard(branding) {
 
     return {
         element,
-        update({ productName, accent, tone, corners, links, showTarget }) {
+        update({ productName, accent, links, showTarget }) {
             name.textContent = productName;
             replace(footerLinks, links.join(' · '));
             footerLinks.hidden = links.length === 0;
             target.hidden = !showTarget;
-
-            const greys = tones[tone] ?? tones.Cool;
-
-            for (const [key, value] of Object.entries(greys)) {
-                element.style.setProperty(`--p-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
-            }
-
-            element.style.setProperty('--p-radius', radii[corners] ?? radii.Rounded);
 
             if (accent) {
                 element.style.setProperty('--p-accent', accent);
@@ -330,17 +298,6 @@ function tiles({ name, legend, help, value, canUpdate, options }) {
             return inputs.find(input => input.checked)?.value ?? value;
         }
     };
-}
-
-// The greys of a tone: the background, a card on it with a line, and the secondary text.
-function toneSwatch(greys) {
-    const swatch = h('span', { class: 'tone-thumb' }, h('span', { class: 'tone-thumb-card' }, h('span'), h('span')));
-
-    for (const [key, value] of Object.entries(greys)) {
-        swatch.style.setProperty(`--t-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
-    }
-
-    return swatch;
 }
 
 function field(id, label, input, help) {

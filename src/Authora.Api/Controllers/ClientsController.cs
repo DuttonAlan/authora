@@ -10,7 +10,6 @@ using Authora.Core.Application.ApiRoles.Create;
 using Authora.Core.Application.ApiRoles.Delete;
 using Authora.Core.Application.ApiRoles.GetAll;
 using Authora.Core.Application.ApiRoles.Update;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Clients;
 using Authora.Core.Application.Clients.AddRedirectUri;
 using Authora.Core.Application.Clients.AddPostLogoutRedirectUri;
@@ -124,7 +123,6 @@ public sealed class ClientsController(
     [ProducesResponseType<RegisterClientResponse>(StatusCodes.Status201Created, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Create)]
     public async Task<IActionResult> Register(
         RegisterClientRequest request,
         CancellationToken cancellationToken)
@@ -151,7 +149,6 @@ public sealed class ClientsController(
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Delete)]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken)
@@ -171,7 +168,6 @@ public sealed class ClientsController(
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<GetAllClientsResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Read)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var clients = await getAllClientsService.ExecuteAsync(cancellationToken);
@@ -195,7 +191,6 @@ public sealed class ClientsController(
     [ProducesResponseType<GetClientResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Read)]
     public async Task<IActionResult> Get(
         Guid id,
         CancellationToken cancellationToken)
@@ -233,7 +228,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> Update(
         Guid id,
         UpdateClientRequest request,
@@ -263,7 +257,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> Enable(
         Guid id,
         CancellationToken cancellationToken)
@@ -289,7 +282,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> Disable(
         Guid id,
         CancellationToken cancellationToken)
@@ -317,7 +309,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.ManageFirstParty)]
     public async Task<IActionResult> MarkFirstParty(
         Guid id,
         CancellationToken cancellationToken)
@@ -343,7 +334,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.ManageFirstParty)]
     public async Task<IActionResult> MarkThirdParty(
         Guid id,
         CancellationToken cancellationToken)
@@ -376,7 +366,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> MakePkceOptional(
         Guid id,
         CancellationToken cancellationToken)
@@ -403,7 +392,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> RequirePkce(
         Guid id,
         CancellationToken cancellationToken)
@@ -433,7 +421,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> RequireMfa(
         Guid id,
         CancellationToken cancellationToken)
@@ -460,7 +447,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> AllowWithoutMfa(
         Guid id,
         CancellationToken cancellationToken)
@@ -494,7 +480,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> AddRedirectUri(
         Guid id,
         AddRedirectUriRequest request,
@@ -525,7 +510,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> RemoveRedirectUri(
         Guid id,
         [FromQuery, Required, StringLength(2048, MinimumLength = 1)] string uri,
@@ -561,7 +545,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> AddPostLogoutRedirectUri(
         Guid id,
         AddPostLogoutRedirectUriRequest request,
@@ -592,7 +575,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> RemovePostLogoutRedirectUri(
         Guid id,
         [FromQuery, Required, StringLength(2048, MinimumLength = 1)] string uri,
@@ -624,7 +606,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> AllowScope(
         Guid id,
         Guid scopeId,
@@ -652,7 +633,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> DisallowScope(
         Guid id,
         Guid scopeId,
@@ -685,7 +665,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> ServeScope(
         Guid id,
         Guid scopeId,
@@ -713,7 +692,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> StopServingScope(
         Guid id,
         Guid scopeId,
@@ -729,7 +707,7 @@ public sealed class ClientsController(
     /// </summary>
     /// <remarks>
     ///     API Roles are the Roles an API defines for its own authorization. They are released as <c>roles</c> only in
-    ///     Access Tokens meant for this API, never Authora's admin Roles or Permissions.
+    ///     Access Tokens meant for this API, never the admin role of the User.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-5c963f66afa6">Id of the Client.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -741,7 +719,6 @@ public sealed class ClientsController(
     [ProducesResponseType<IReadOnlyList<ApiRoleResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Read)]
     public async Task<IActionResult> GetApiRoles(
         Guid id,
         CancellationToken cancellationToken)
@@ -775,7 +752,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> CreateApiRole(
         Guid id,
         CreateApiRoleRequest request,
@@ -808,7 +784,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> UpdateApiRole(
         Guid id,
         Guid apiRoleId,
@@ -837,7 +812,6 @@ public sealed class ClientsController(
     [HttpDelete("{id:guid}/api-roles/{apiRoleId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> DeleteApiRole(
         Guid id,
         Guid apiRoleId,
@@ -873,7 +847,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.ManageSecrets)]
     public async Task<IActionResult> CreateSecret(
         Guid id,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CreateClientSecretRequest? request,
@@ -905,7 +878,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.ManageSecrets)]
     public async Task<IActionResult> RevokeSecret(
         Guid id,
         Guid secretId,
@@ -937,7 +909,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> SetPresentation(Guid id, SetClientPresentationRequest request, CancellationToken cancellationToken)
     {
         await setClientPresentationService.ExecuteAsync(id, request, cancellationToken);
@@ -967,7 +938,6 @@ public sealed class ClientsController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> SetLogo(Guid id, SetClientLogoRequest request, CancellationToken cancellationToken)
     {
         await setClientLogoService.ExecuteAsync(id, request, cancellationToken);
@@ -991,7 +961,6 @@ public sealed class ClientsController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Clients.Update)]
     public async Task<IActionResult> RemoveLogo(Guid id, CancellationToken cancellationToken)
     {
         await removeClientLogoService.ExecuteAsync(id, cancellationToken);

@@ -31,8 +31,6 @@ public sealed class GetBrandingService(IBrandingRepository brandingRepository)
         return new GetBrandingResponse(
             branding.ProductName,
             branding.AccentColor,
-            branding.NeutralTone,
-            branding.CornerStyle,
             branding.ColorScheme,
             branding.ShowSignInTarget,
             branding.PrivacyUrl,

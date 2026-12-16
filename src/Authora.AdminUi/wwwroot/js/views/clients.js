@@ -21,8 +21,8 @@ const kinds = [
         help: 'ASP.NET Core, Django, Spring, Next.js and others that can keep a secret.'
     },
     {
-        value: 'browser', label: 'Single-page, mobile or desktop app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
-        help: 'Runs on the device of the User, so it gets no secret.'
+        value: 'browser', label: 'Single-page app', type: 'Public', signsIn: true, placeholder: 'https://app.example.com/callback',
+        help: 'Runs in the browser of the User, so it gets no secret. Also choose this for mobile and desktop apps.'
     },
     {
         value: 'api', label: 'API', type: 'Confidential', signsIn: false,
@@ -59,7 +59,7 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Applications', 'Apps that sign Users in with Authora, and the APIs they call. In OAuth, they are called Clients.',
-            context.can('clients.create') ? button('New application', event => openRegister(context, event.currentTarget), 'primary') : null),
+            context.canChange ? button('New application', event => openRegister(context, event.currentTarget), 'primary') : null),
         filteredTable(context, {
             rows: clients,
             columns: [
@@ -118,7 +118,7 @@ async function openRegister(context, trigger) {
     let scopes;
 
     try {
-        scopes = context.can('scopes.read') ? await api('GET', '/scopes') : [];
+        scopes = await api('GET', '/scopes');
     } catch (error) {
         toast(error.message, 'error');
         return;
@@ -184,7 +184,7 @@ function registerForm(context, scopes, close) {
     const fieldOf = name => element.querySelector(`[name="${name}"]`)?.closest('.field');
     const warning = h('p', {
         class: 'error',
-        text: `Not allowed for the application, because you cannot see the Scopes or they are missing: ${missing.join(', ')}. It cannot sign Users in until someone with the Permissions scopes.read and clients.update allows openid on its page.`
+        text: `Not allowed for the application, because these Scopes are missing: ${missing.join(', ')}. It cannot sign Users in until openid exists and is allowed on its page.`
     });
     fieldOf('redirectUri').after(warning);
 
@@ -242,7 +242,7 @@ function duration(seconds) {
 export async function detail(context, id) {
     const [client, scopes, apiRoles, discovery] = await Promise.all([
         api('GET', `/clients/${id}`),
-        context.can('scopes.read') && context.can('clients.update') ? api('GET', '/scopes') : Promise.resolve(null),
+        context.canChange ? api('GET', '/scopes') : Promise.resolve(null),
         api('GET', `/clients/${id}/api-roles`),
         loadDiscovery()
     ]);
@@ -251,7 +251,7 @@ export async function detail(context, id) {
     const secret = isNew ? issued.secret : null;
     issued = null;
 
-    const canUpdate = context.can('clients.update');
+    const canUpdate = context.canChange;
 
     return h('div', { class: 'stack' },
         entityHeader({
@@ -259,7 +259,7 @@ export async function detail(context, id) {
             title: client.name,
             monogram: initials(client.name),
             status: h('span', { class: 'badge-row' }, statusBadge(client.status), client.isFirstParty ? badge('First-party') : null),
-            actions: [auditLink(context, 'client', client.id)]
+            actions: [auditLink('client', client.id)]
         }),
         secret ? onceOnlyValue('Client Secret', secret) : null,
         client.isAdminInterface ? null : connectPanel(client, discovery, isNew),
@@ -267,7 +267,7 @@ export async function detail(context, id) {
             panel('Client',
                 details([
                     ['Client Id', copyable(client.id, 'Client Id')],
-                    ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked on every sign-in'],
+                    ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked the first time'],
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
                     ...client.requiresPushedAuthorizationRequests ? [['Pushed authorization requests', 'Required']] : [],
@@ -480,7 +480,7 @@ function presentationPanel(context, client, canUpdate) {
 
     if (!canUpdate) {
         return panel('Sign-in page',
-            hint('What Users see about this application when they sign in or allow it access.'),
+            hint('What Users see about this application when they allow it access, and when they sign in if that is turned on under Appearance.'),
             logo,
             details([
                 ['Homepage', client.clientUri ?? '–'],
@@ -490,7 +490,7 @@ function presentationPanel(context, client, canUpdate) {
     }
 
     return panel('Sign-in page',
-        hint('What Users see about this application when they sign in or allow it access.'),
+        hint('What Users see about this application when they allow it access, and when they sign in if that is turned on under Appearance.'),
         logo,
         imageField({
             id: `client-logo-${client.id}`,
@@ -591,7 +591,7 @@ function apiPanel(context, client, canUpdate) {
 }
 
 // The Roles an API defines for its own authorization. Tokens meant for the API carry the User's API Roles as "roles";
-// Authora's own Roles and Permissions are never released.
+// Authora's own admin roles are never released.
 function apiRolesPanel(context, client, apiRoles, canUpdate) {
     return panel('Roles',
         hint('Assign these Roles to Users and Groups. Access Tokens meant for this API carry the User\'s Roles of this API in the roles claim: opaque tokens at introspection, JWTs when they are issued.'),
@@ -636,64 +636,60 @@ function openCreateApiRole(context, client) {
 }
 
 function clientActions(context, client) {
+    if (!context.canChange) {
+        return null;
+    }
+
     const actions = [];
 
-    if (context.can('clients.update')) {
-        actions.push(client.status === 'Enabled'
-            ? button('Disable', async () => {
-                if (await confirmed('Disable', `Disable ${client.name}? All its Grants and tokens are revoked.`)) {
-                    run(() => api('POST', `/clients/${client.id}/disable`), 'The Client was disabled.', context);
-                }
-            })
-            : button('Enable', () => run(() => api('POST', `/clients/${client.id}/enable`), 'The Client was enabled.', context)));
-
-        // Public Clients always need PKCE, and the server refuses to make it optional for them and for first-party
-        // Clients. Requiring it again is always possible.
-        if (client.isPkceOptional) {
-            actions.push(button('Require PKCE', () => run(() => api('DELETE', `/clients/${client.id}/pkce-optional`), 'PKCE is required again.', context)));
-        } else if (client.type === 'Confidential' && !client.isFirstParty) {
-            actions.push(button('Make PKCE optional', async () => {
-                if (await confirmed('Make PKCE optional', `Make PKCE optional for ${client.name}? Only for OpenID Connect Clients that cannot send PKCE: they must send a nonce in every authorization request instead.`)) {
-                    run(() => api('PUT', `/clients/${client.id}/pkce-optional`), 'PKCE is optional for the Client.', context);
-                }
-            }));
-        }
-    }
-
-    if (context.can('clients.update')) {
-        actions.push(client.requiresMfa
-            ? button('Allow without MFA', async () => {
-                if (await confirmed('Allow without MFA', `Allow ${client.name} without multi-factor authentication? Users can then use it with their password alone.`)) {
-                    run(() => api('DELETE', `/clients/${client.id}/mfa-required`), 'Multi-factor authentication is no longer required.', context);
-                }
-            })
-            : button('Require MFA', async () => {
-                if (await confirmed('Require MFA', `Require multi-factor authentication for ${client.name}? Users without a second factor must set up an authenticator app before they can use it.`)) {
-                    run(() => api('PUT', `/clients/${client.id}/mfa-required`), 'Multi-factor authentication is required.', context);
-                }
-            }));
-    }
-
-    if (context.can('clients.manage-first-party')) {
-        actions.push(client.isFirstParty
-            ? button('Ask for consent', () => run(() => api('DELETE', `/clients/${client.id}/first-party`), 'Users are asked for consent again.', context))
-            : button('Mark as first-party', async () => {
-                if (await confirmed('Mark as first-party', `Mark ${client.name} as first-party? Users are no longer asked for consent, so it gets every Scope it is allowed without asking. Only for Clients of your own deployment.`)) {
-                    run(() => api('PUT', `/clients/${client.id}/first-party`), 'The Client is first-party.', context);
-                }
-            }));
-    }
-
-    if (context.can('clients.delete')) {
-        actions.push(button('Delete', async () => {
-            if (await confirmed('Delete', `Delete ${client.name}? All its Grants and tokens are deleted. This cannot be undone.`)) {
-                run(() => api('DELETE', `/clients/${client.id}`), 'The Client was deleted.')
-                    .then(result => result !== undefined && context.navigate('/clients'));
+    actions.push(client.status === 'Enabled'
+        ? button('Disable', async () => {
+            if (await confirmed('Disable', `Disable ${client.name}? All its Grants and tokens are revoked.`)) {
+                run(() => api('POST', `/clients/${client.id}/disable`), 'The Client was disabled.', context);
             }
-        }, 'destructive'));
+        })
+        : button('Enable', () => run(() => api('POST', `/clients/${client.id}/enable`), 'The Client was enabled.', context)));
+
+    // Public Clients always need PKCE, and the server refuses to make it optional for them and for first-party
+    // Clients. Requiring it again is always possible.
+    if (client.isPkceOptional) {
+        actions.push(button('Require PKCE', () => run(() => api('DELETE', `/clients/${client.id}/pkce-optional`), 'PKCE is required again.', context)));
+    } else if (client.type === 'Confidential' && !client.isFirstParty) {
+        actions.push(button('Make PKCE optional', async () => {
+            if (await confirmed('Make PKCE optional', `Make PKCE optional for ${client.name}? Only for OpenID Connect Clients that cannot send PKCE: they must send a nonce in every authorization request instead.`)) {
+                run(() => api('PUT', `/clients/${client.id}/pkce-optional`), 'PKCE is optional for the Client.', context);
+            }
+        }));
     }
 
-    return actions.length > 0 ? h('div', { class: 'button-row panel-actions' }, actions) : null;
+    actions.push(client.requiresMfa
+        ? button('Allow without MFA', async () => {
+            if (await confirmed('Allow without MFA', `Allow ${client.name} without multi-factor authentication? Users can then use it with their password alone.`)) {
+                run(() => api('DELETE', `/clients/${client.id}/mfa-required`), 'Multi-factor authentication is no longer required.', context);
+            }
+        })
+        : button('Require MFA', async () => {
+            if (await confirmed('Require MFA', `Require multi-factor authentication for ${client.name}? Users without a second factor must set up an authenticator app before they can use it.`)) {
+                run(() => api('PUT', `/clients/${client.id}/mfa-required`), 'Multi-factor authentication is required.', context);
+            }
+        }));
+
+    actions.push(client.isFirstParty
+        ? button('Ask for consent', () => run(() => api('DELETE', `/clients/${client.id}/first-party`), 'Users are asked for consent again.', context))
+        : button('Mark as first-party', async () => {
+            if (await confirmed('Mark as first-party', `Mark ${client.name} as first-party? Users are no longer asked for consent, so it gets every Scope it is allowed without asking. Only for Clients of your own deployment.`)) {
+                run(() => api('PUT', `/clients/${client.id}/first-party`), 'The Client is first-party.', context);
+            }
+        }));
+
+    actions.push(button('Delete', async () => {
+        if (await confirmed('Delete', `Delete ${client.name}? All its Grants and tokens are deleted. This cannot be undone.`)) {
+            run(() => api('DELETE', `/clients/${client.id}`), 'The Client was deleted.')
+                .then(result => result !== undefined && context.navigate('/clients'));
+        }
+    }, 'destructive'));
+
+    return h('div', { class: 'button-row panel-actions' }, actions);
 }
 
 // A first-party Client gets codes without asking the User, so the server refuses new Redirect URIs, Post-logout
@@ -801,7 +797,7 @@ function scopesPanel(context, client, scopes, canUpdate) {
 }
 
 function secretsPanel(context, client) {
-    const canManage = context.can('clients.manage-secrets');
+    const canManage = context.canChange;
 
     return panel('Secrets',
         hint('The Client authenticates at the token endpoint with one of its active Secrets. Authora stores only their hashes.'),

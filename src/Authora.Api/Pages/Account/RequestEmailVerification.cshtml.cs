@@ -14,7 +14,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -27,12 +26,10 @@ namespace Authora.Api.Pages.Account;
 ///     Not found while email delivery is not configured, see <see cref="RequestEmailVerificationService.IsAvailable"/>.
 /// </remarks>
 /// <param name="requestEmailVerificationService">The Service to send the link.</param>
-/// <param name="options">The email verification settings with the lifetime of the link.</param>
 [Authorize]
 [EnableRateLimiting(RateLimitPolicies.EmailVerification)]
 public sealed class RequestEmailVerificationModel(
-    RequestEmailVerificationService requestEmailVerificationService,
-    IOptions<EmailVerificationOptions> options) : PageModel
+    RequestEmailVerificationService requestEmailVerificationService) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -92,7 +89,7 @@ public sealed class RequestEmailVerificationModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
+    public string LinkLifetime => EmailFormat.Duration(EmailVerificationOptions.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     Shows the form, or that the address is already confirmed.

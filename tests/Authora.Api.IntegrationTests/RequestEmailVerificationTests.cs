@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 
 using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
+using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
@@ -15,6 +16,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -125,24 +127,23 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
     [Fact]
     public async Task Request_IsLimitedPerUser_CountingLinksSentOtherwise()
     {
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:EmailVerification:MaxEmailsPerHour", "2"));
-        using var client = limited.CreateClient(
-            new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
-
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         var session = await factory.CreateSessionAsync(userId);
 
-        // A link an administrator or the automatic email sent counts as well.
-        await AddVerificationTokenAsync(userId);
+        // Links an administrator or the automatic email sent count as well.
+        for (var sent = 1; sent < EmailVerificationOptions.MaxEmailsPerHour; sent++)
+        {
+            await AddVerificationTokenAsync(userId);
+        }
 
-        var (_, first) = await RequestAsync(client, session);
-        var (status, second) = await RequestAsync(client, session);
+        var (_, first) = await RequestAsync(_client, session);
+        var (status, second) = await RequestAsync(_client, session);
 
         Assert.Contains(RequestEmailVerificationModel.SentMessage, first, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains(RequestEmailVerificationModel.TooManyLinksMessage, second, StringComparison.Ordinal);
         Assert.Single(factory.EmailSender.SentTo(email));
-        Assert.Equal(2, await CountTokensAsync(userId));
+        Assert.Equal(EmailVerificationOptions.MaxEmailsPerHour, await CountTokensAsync(userId));
 
         var events = await GetEventsAsync(AuditEventTypes.Account.EmailVerificationRequested, userId);
 
@@ -153,7 +154,8 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
     [Fact]
     public async Task Request_IsRateLimitedPerIpAddress()
     {
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:EmailVerificationPermitsPerMinute", "1"));
+        await using var limited = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.Configure<RateLimitOptions>(options => options.EmailVerificationPermitsPerMinute = 1)));
         using var client = limited.CreateClient(
             new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -227,18 +229,6 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
 
         Assert.Equal(0, await CountTokensAsync(userId));
         Assert.Empty(await GetEventsAsync(AuditEventTypes.Account.EmailVerificationRequested, userId));
-    }
-
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(EmailVerificationOptions.MaxEmailsPerHourLimit, true)]
-    [InlineData(EmailVerificationOptions.MaxEmailsPerHourLimit + 1, false)]
-    public void OptionsValidator_LimitsTheEmailsPerHour(int maxEmailsPerHour, bool valid)
-    {
-        var options = new EmailVerificationOptions { MaxEmailsPerHour = maxEmailsPerHour };
-
-        Assert.Equal(valid, new EmailVerificationOptionsValidator().Validate(null, options).Succeeded);
     }
 
     private const string NoticeForm = $"action=\"{RequestEmailVerificationModel.PagePath}\"";

@@ -26,14 +26,9 @@ public sealed class CleanupOptions
     public static readonly TimeSpan MinAuditRetention = TimeSpan.FromDays(30);
 
     /// <summary>
-    ///     Maximum of <see cref="BatchSize"/>.
+    ///     How often the cleanup runs.
     /// </summary>
-    public const int MaxBatchSize = 10_000;
-
-    /// <summary>
-    ///     How often the cleanup runs. Defaults to 1 hour, between 1 minute and 1 day.
-    /// </summary>
-    public TimeSpan Interval { get; set; } = TimeSpan.FromHours(1);
+    public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
     /// <summary>
     ///     How long rows are kept after they expired or were revoked. Defaults to 7 days, at least
@@ -46,10 +41,10 @@ public sealed class CleanupOptions
     public TimeSpan Retention { get; set; } = TimeSpan.FromDays(7);
 
     /// <summary>
-    ///     How many rows are deleted per statement, so a large backlog does not lock a table for long.
-    ///     Defaults to 1000, at most <see cref="MaxBatchSize"/>.
+    ///     How many rows are deleted per statement, so a large backlog does not lock a table for long. Not a setting;
+    ///     only tests change it.
     /// </summary>
-    public int BatchSize { get; set; } = 1000;
+    public int BatchSize { get; internal set; } = 1000;
 
     /// <summary>
     ///     How long audit events are kept. Defaults to 365 days, at least <see cref="MinAuditRetention"/>.

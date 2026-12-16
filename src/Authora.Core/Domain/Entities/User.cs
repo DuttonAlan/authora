@@ -41,8 +41,6 @@ public sealed class User
     /// </summary>
     public const int LocaleMaxLength = 35;
 
-    private readonly List<Role> _roles = [];
-
     private readonly List<Group> _groups = [];
 
     private readonly List<ApiRole> _apiRoles = [];
@@ -154,12 +152,13 @@ public sealed class User
     public Guid SecurityStamp { get; private set; } = Guid.NewGuid();
 
     /// <summary>
-    ///     Roles assigned directly to the User. The User has all Permissions of these Roles.
+    ///     What the User may do in the admin API and the admin interface, or <see langword="null"/> for nothing. Set via
+    ///     <see cref="SetRole(AdminRole?)"/>.
     /// </summary>
-    public IReadOnlyCollection<Role> Roles => _roles;
+    public AdminRole? Role { get; private set; }
 
     /// <summary>
-    ///     Groups the User is a member of. The User also has all Roles of these Groups.
+    ///     Groups the User is a member of. The User also has the API Roles of these Groups.
     /// </summary>
     public IReadOnlyCollection<Group> Groups => _groups;
 
@@ -372,29 +371,18 @@ public sealed class User
     }
 
     /// <summary>
-    ///     Assigns a Role to the User. Does nothing if the Role is already assigned.
+    ///     Sets the admin role of the User.
     /// </summary>
-    /// <remarks>
-    ///     <see cref="Roles"/> must be loaded, otherwise the duplicate check cannot work.
-    /// </remarks>
-    /// <param name="role">The Role to assign.</param>
-    public void AssignRole(Role role)
+    /// <param name="role">The admin role, or null to remove it.</param>
+    /// <exception cref="DomainValidationException">Thrown when the value is not a defined admin role.</exception>
+    public void SetRole(AdminRole? role)
     {
-        ArgumentNullException.ThrowIfNull(role);
-
-        if (!_roles.Any(x => x.Id == role.Id))
+        if (role is { } value && !Enum.IsDefined(value))
         {
-            _roles.Add(role);
+            throw new DomainValidationException($"'{value}' is not an admin role.", nameof(role));
         }
-    }
 
-    /// <summary>
-    ///     Removes a Role from the User. Does nothing if the Role is not assigned.
-    /// </summary>
-    /// <param name="roleId">The Id of the Role to remove.</param>
-    public void RemoveRole(Guid roleId)
-    {
-        _roles.RemoveAll(x => x.Id == roleId);
+        Role = role;
     }
 
     /// <summary>
@@ -421,20 +409,6 @@ public sealed class User
     public void LeaveGroup(Guid groupId)
     {
         _groups.RemoveAll(x => x.Id == groupId);
-    }
-
-    /// <summary>
-    ///     Gets all Roles of the User: the directly assigned Roles and the Roles of their Groups, each Role once.
-    /// </summary>
-    /// <remarks>
-    ///     <see cref="Roles"/>, <see cref="Groups"/> and the Roles of the Groups must be loaded.
-    /// </remarks>
-    /// <returns>The effective Roles of the User.</returns>
-    public IEnumerable<Role> GetEffectiveRoles()
-    {
-        return _roles
-            .Concat(_groups.SelectMany(group => group.Roles))
-            .DistinctBy(role => role.Id);
     }
 
     /// <summary>
@@ -537,6 +511,7 @@ public sealed class User
         LastName = "User";
         Locale = null;
         PasswordHash = null;
+        Role = null;
 
         RotateSecurityStamp();
     }

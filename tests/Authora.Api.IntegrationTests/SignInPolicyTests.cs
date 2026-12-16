@@ -18,6 +18,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -63,11 +64,11 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task Update_NeedsThePermission_IsAudited_AndIsReturned()
+    public async Task Update_NeedsAnAdministrator_IsAudited_AndIsReturned()
     {
         await SetPolicyAsync();
         var administrator = await CreateAdministratorTokenAsync();
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.SignInPolicy.Read), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
         using var defaults = await SendAsync(reader, HttpMethod.Get, "/api/sign-in-policy");
         var policy = await ReadJsonAsync(defaults);
@@ -99,15 +100,9 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         using var nothing = await PutPolicyAsync(token, password: false);
         Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
 
-        using var contradiction = await PutPolicyAsync(token, password: false, passkey: true, afterPassword: true);
-        Assert.Equal(HttpStatusCode.BadRequest, contradiction.StatusCode);
-
         // The caller has neither a passkey nor a verified Email.
         using var passkeyOnly = await PutPolicyAsync(token, password: false, passkey: true);
         Assert.Equal(HttpStatusCode.Conflict, passkeyOnly.StatusCode);
-
-        using var unverified = await PutPolicyAsync(token, afterPassword: true);
-        Assert.Equal(HttpStatusCode.Conflict, unverified.StatusCode);
 
         using var incomplete = await SendAsync(token, HttpMethod.Put, "/api/sign-in-policy", new { passwordEnabled = true });
         Assert.Equal(HttpStatusCode.BadRequest, incomplete.StatusCode);
@@ -243,7 +238,7 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         await SetPolicyAsync(emailCode: true);
         var (_, email) = await CreateVerifiedUserAsync();
         using var known = CreateBrowser();
-        var limit = new SignInOptions().MaxEmailCodesPerHour;
+        var limit = SignInOptions.MaxEmailCodesPerHour;
 
         using (await EnterCodeAsync(known, await RequestCodeAsync(known, email)))
         {
@@ -266,12 +261,12 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         await SetPolicyAsync(emailCode: true);
         var (id, _) = await CreateVerifiedUserAsync();
         var user = await GetUserAsync(id);
-        var limit = new SignInOptions().MaxEmailCodesPerHour;
+        var limit = SignInOptions.MaxEmailCodesPerHour;
 
         await Task.WhenAll(Enumerable.Range(0, limit * 3).Select(async _ =>
         {
             await using var scope = factory.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<EmailCodeIssuer>().IssueFirstStepAsync(user, Cancellation);
+            await scope.ServiceProvider.GetRequiredService<EmailCodeIssuer>().IssueAsync(user, Cancellation);
         }));
 
         await using var scope = factory.Services.CreateAsyncScope();
@@ -282,27 +277,45 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task EmailCodeAfterPassword_IsAsked_VerifiesTheEmail_AndIsNoSecondFactor()
+    public async Task PasswordOrEmailCode_OffersBoth_AndEitherIsEnough()
     {
-        await SetPolicyAsync(afterPassword: true);
-        var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
-        using var browser = CreateBrowser();
+        await SetPolicyAsync();
+        var administrator = await CreateAdministratorTokenAsync();
 
-        using (var response = await PostAsync(browser, LoginPath, LoginPath, ("Email", email), ("Password", Password)))
+        // Clients of version 0.7 may still send the code after the password, which is ignored.
+        using (var saved = await SendAsync(administrator, HttpMethod.Put, "/api/sign-in-policy", new
         {
-            Assert.StartsWith(EmailCodeModel.PagePath, response.Headers.Location?.OriginalString, StringComparison.Ordinal);
+            passwordEnabled = true,
+            emailCodeEnabled = true,
+            passkeyEnabled = false,
+            requireMfa = false,
+            emailCodeAfterPassword = true
+        }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
         }
 
-        Assert.Empty(await GetSessionsAsync(userId));
+        var (withPasswordId, withPassword) = await CreateVerifiedUserAsync();
+        var (withCodeId, withCode) = await CreateVerifiedUserAsync();
+        using var first = CreateBrowser();
+        using var second = CreateBrowser();
 
-        using (await EnterCodeAsync(browser, ReadCode((await factory.EmailSender.WaitForAsync(email))[0].TextBody)))
+        var login = await GetHtmlAsync(first, LoginPath);
+        Assert.Contains("type=\"password\"", login, StringComparison.Ordinal);
+        Assert.Contains("handler=EmailCode", login, StringComparison.Ordinal);
+
+        using (await PostAsync(first, LoginPath, LoginPath, ("Email", withPassword), ("Password", Password)))
         {
         }
 
-        var session = Assert.Single(await GetSessionsAsync(userId));
-        Assert.Equal("pwd email", session.AuthenticationMethod);
-        Assert.False(AuthenticationMethods.IsMultiFactor(session.AuthenticationMethods));
-        Assert.True((await GetUserAsync(userId)).IsEmailVerified);
+        Assert.Equal("pwd", Assert.Single(await GetSessionsAsync(withPasswordId)).AuthenticationMethod);
+        Assert.Empty(factory.EmailSender.SentTo(withPassword));
+
+        using (await EnterCodeAsync(second, await RequestCodeAsync(second, withCode)))
+        {
+        }
+
+        Assert.Equal("email", Assert.Single(await GetSessionsAsync(withCodeId)).AuthenticationMethod);
     }
 
     [Fact]
@@ -661,14 +674,13 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         bool password = true,
         bool emailCode = false,
         bool passkey = false,
-        bool requireMfa = false,
-        bool afterPassword = false)
+        bool requireMfa = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
         var policy = await context.SignInPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(SignInPolicy.CreateDefault()).Entity;
 
-        policy.Update(password, emailCode, passkey, requireMfa, afterPassword);
+        policy.Update(password, emailCode, passkey, requireMfa);
         await context.SaveChangesAsync(Cancellation);
     }
 
@@ -715,24 +727,22 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         bool password = true,
         bool emailCode = false,
         bool passkey = false,
-        bool requireMfa = false,
-        bool afterPassword = false)
-        => SendAsync(token, HttpMethod.Put, "/api/sign-in-policy", Body(password, emailCode, passkey, requireMfa, afterPassword));
+        bool requireMfa = false)
+        => SendAsync(token, HttpMethod.Put, "/api/sign-in-policy", Body(password, emailCode, passkey, requireMfa));
 
     private async Task<int> PreviewEmailOnlyAsync(string token)
     {
-        using var response = await SendAsync(token, HttpMethod.Post, "/api/sign-in-policy/preview", Body(false, true, false, false, false));
+        using var response = await SendAsync(token, HttpMethod.Post, "/api/sign-in-policy/preview", Body(false, true, false, false));
 
         return (await ReadJsonAsync(response)).GetProperty("usersWithoutSignIn").GetInt32();
     }
 
-    private static object Body(bool password, bool emailCode, bool passkey, bool requireMfa, bool afterPassword) => new
+    private static object Body(bool password, bool emailCode, bool passkey, bool requireMfa) => new
     {
         passwordEnabled = password,
         emailCodeEnabled = emailCode,
         passkeyEnabled = passkey,
-        requireMfa,
-        emailCodeAfterPassword = afterPassword
+        requireMfa
     };
 
     private async Task<HttpResponseMessage> SendAsync(string token, HttpMethod method, string path, object? body = null)

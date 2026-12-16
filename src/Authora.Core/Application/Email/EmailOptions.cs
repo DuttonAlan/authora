@@ -18,9 +18,9 @@ public sealed class EmailOptions
     public const string SectionName = "Authora:Email";
 
     /// <summary>
-    ///     Upper limit of <see cref="Timeout"/>.
+    ///     How long connecting to and talking to the SMTP server may take per email.
     /// </summary>
-    public static readonly TimeSpan MaxTimeout = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
     ///     Maximum length of <see cref="SenderName"/>.
@@ -63,12 +63,6 @@ public sealed class EmailOptions
     ///     The display name emails are sent from. Defaults to <c>Authora</c>.
     /// </summary>
     public string SenderName { get; set; } = "Authora";
-
-    /// <summary>
-    ///     How long connecting to and talking to the SMTP server may take per email. Defaults to 30 seconds, at most
-    ///     <see cref="MaxTimeout"/>.
-    /// </summary>
-    public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
     ///     PEM file with a certificate that is trusted as the root for the certificate of the SMTP server, e.g. a

@@ -18,7 +18,7 @@ internal static class AdministratorGuard
     ///     Throws if the User is the last administrator who can sign in.
     /// </summary>
     /// <remarks>
-    ///     The Roles of the User must be loaded. The caller must hold the lock of
+    ///     The caller must hold the lock of
     ///     <see cref="IUserRepository.BeginPrivilegeChangeAsync"/> from before loading the User until the change
     ///     is committed, otherwise concurrent requests can remove the last two administrators at the same time.
     /// </remarks>
@@ -37,17 +37,12 @@ internal static class AdministratorGuard
             return;
         }
 
-        var administratorRole = user.Roles.FirstOrDefault(role => role.IsAdministrator);
-
-        if (administratorRole is null)
+        if (user.Role != AdminRole.Administrator)
         {
             return;
         }
 
-        var otherAdministrators = await userRepository.CountUsersWithRoleWhoCanSignIn(
-            administratorRole.Id,
-            user.Id,
-            cancellationToken);
+        var otherAdministrators = await userRepository.CountAdministratorsWhoCanSignIn(user.Id, cancellationToken);
 
         if (otherAdministrators == 0)
         {

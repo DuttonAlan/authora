@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.SigningKeys;
 using Authora.Core.Application.SigningKeys.Get;
 using Authora.Core.Application.SigningKeys.Revoke;
@@ -34,8 +33,7 @@ public sealed class SigningKeysController(
     ///     Gets the signing keys.
     /// </summary>
     /// <remarks>
-    ///     The keys Authora manages, newest first, including removed ones, then the key files of
-    ///     <c>Authora:Oidc:AdditionalKeyPaths</c>. Private keys are never returned.
+    ///     The keys, newest first, including removed ones. Private keys are never returned.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the keys.</returns>
@@ -44,7 +42,6 @@ public sealed class SigningKeysController(
     [HttpGet]
     [ProducesResponseType<SigningKeysResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Read)]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         return Ok(await getService.ExecuteAsync(cancellationToken));
@@ -54,7 +51,7 @@ public sealed class SigningKeysController(
     ///     Starts a rotation now.
     /// </summary>
     /// <remarks>
-    ///     Creates a next key that is published in the JWKS at once and signs after <c>Authora:Oidc:AutomaticKeys:PublishLead</c>,
+    ///     Creates a next key that is published in the JWKS at once and signs after 2 days,
     ///     when the active key retires.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -66,7 +63,6 @@ public sealed class SigningKeysController(
     [ProducesResponseType<SigningKeyResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Rotate)]
     public async Task<IActionResult> Rotate(CancellationToken cancellationToken)
     {
         return Ok(await rotateService.ExecuteAsync(cancellationToken));
@@ -79,7 +75,7 @@ public sealed class SigningKeysController(
     ///     The key is removed from the JWKS at once and its private key deleted. If it was the active key, the next key
     ///     signs from now on, or a new key if there is none, without a lead time: tokens signed with the revoked key stop
     ///     validating, and Clients that cached the JWKS reject new tokens until they fetch it again. Other instances
-    ///     switch within <c>Authora:Oidc:KeyReloadInterval</c>.
+    ///     switch within a minute.
     /// </remarks>
     /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the key.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -93,7 +89,6 @@ public sealed class SigningKeysController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SigningKeys.Rotate)]
     public async Task<IActionResult> Revoke(Guid id, CancellationToken cancellationToken)
     {
         await revokeService.ExecuteAsync(id, cancellationToken);

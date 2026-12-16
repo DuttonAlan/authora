@@ -249,25 +249,6 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
-    public async Task IncomingTraceContext_IsContinued_WhenTrusted()
-    {
-        await using var trusting = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:Telemetry:TrustIncomingTraceContext", "true"));
-        using var client = trusting.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress });
-
-        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
-        var traceId = ActivityTraceId.CreateRandom();
-
-        using var recorder = new ActivityRecorder(AuthoraTelemetry.Name, "Microsoft.AspNetCore");
-
-        using (await ExchangeInvalidCodeAsync(client, clientId, redirectUri, $"00-{traceId}-{ActivitySpanId.CreateRandom()}-01"))
-        {
-        }
-
-        var span = Assert.Single(recorder.FindByClient(AuthoraTelemetry.Spans.IssueToken, clientId));
-        Assert.Equal(traceId, span.TraceId);
-    }
-
-    [Fact]
     public void Disabled_RegistersNoOpenTelemetryProvider()
     {
         Assert.Null(factory.Services.GetService<TracerProvider>());
@@ -289,7 +270,7 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
         Assert.NotNull(enabled.Services.GetService<TracerProvider>());
         Assert.NotNull(enabled.Services.GetService<MeterProvider>());
 
-        // Logs are only exported when turned on separately.
+        // Logs only go to the console.
         Assert.Null(enabled.Services.GetService<LoggerProvider>());
 
         using var client = enabled.CreateClient();
@@ -321,16 +302,6 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
 
         Assert.Equal("api/users/{id}", activity.GetTagItem("http.route"));
         Assert.Equal("rp.example", activity.GetTagItem("server.address"));
-    }
-
-    [Fact]
-    public void Startup_WithInvalidSampleRatio_DoesNotStart()
-    {
-        using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:Telemetry:TraceSampleRatio", "1.5"));
-
-        var exception = Assert.ThrowsAny<Exception>(() => misconfigured.Server);
-
-        Assert.Contains("Authora:Telemetry:TraceSampleRatio", exception.ToString(), StringComparison.Ordinal);
     }
 
     private static MetricCollector<long> Collect(WebApplicationFactory<Program> host, string instrument)

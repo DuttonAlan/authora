@@ -15,8 +15,8 @@ namespace Authora.Api.Authorization;
 ///     from its Grant.
 /// </summary>
 /// <remarks>
-///     Applies to every Access Token with the admin Scope, whichever Client it was issued to. A User who holds no
-///     Permission passes, because there is nothing the token could do. A failed check is marked on the request, so
+///     Applies to every Access Token with the admin Scope, whichever Client it was issued to. A User without an
+///     admin role passes, because there is nothing the token could do. A failed check is marked on the request, so
 ///     <see cref="AccessTokenAuthenticationHandler"/> answers with <c>insufficient_user_authentication</c> (RFC 9470).
 /// </remarks>
 /// <param name="policy">Decides whether the User must use multi-factor authentication.</param>

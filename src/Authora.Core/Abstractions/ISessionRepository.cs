@@ -52,7 +52,7 @@ public interface ISessionRepository
 
     /// <summary>
     ///     Starts a transaction, or joins the one the request already has, e.g. that of the
-    ///     <see cref="Application.Authorization.PrivilegeGuard"/>. Revoking Sessions and checking a Session before
+    ///     <see cref="IUserRepository.BeginPrivilegeChangeAsync"/>. Revoking Sessions and checking a Session before
     ///     creating a Grant in it need one.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

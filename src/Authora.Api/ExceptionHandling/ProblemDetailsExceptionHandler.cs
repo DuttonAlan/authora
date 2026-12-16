@@ -31,7 +31,7 @@ public sealed class ProblemDetailsExceptionHandler(IProblemDetailsService proble
         {
             NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
 
-            // The caller has the Permission for the action, but not the rights it would give out or act on.
+            // The caller passed the check of the admin role, but lost the role before the change was made.
             ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
 
             // InvalidOperationException is deliberately not mapped: framework code (e.g. EF Core) throws it for bugs,

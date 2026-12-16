@@ -31,12 +31,12 @@ public sealed class JwtDpopProofReader : IDpopProofReader
     public const string ProofType = "dpop+jwt";
 
     /// <summary>
-    ///     Longest accepted proof. A proof with a 8192 bit RSA key and a long nonce stays well below.
+    ///     Longest accepted proof. A proof with a 8192 bit RSA key stays well below.
     /// </summary>
     public const int MaxProofLength = 8192;
 
     /// <summary>
-    ///     Longest accepted <c>jti</c>, <c>htm</c>, <c>htu</c>, <c>ath</c> or <c>nonce</c>.
+    ///     Longest accepted <c>jti</c>, <c>htm</c>, <c>htu</c> or <c>ath</c>.
     /// </summary>
     public const int MaxClaimLength = 2048;
 
@@ -161,15 +161,14 @@ public sealed class JwtDpopProofReader : IDpopProofReader
         var issuedAt = (long)seconds;
 
         var accessTokenHash = GetString(claims, "ath");
-        var nonce = GetString(claims, "nonce");
 
-        if (HasNonString(claims, "ath") || HasNonString(claims, "nonce"))
+        if (HasNonString(claims, "ath"))
         {
-            error = "the claims ath and nonce must be strings.";
+            error = "the claim ath must be a string.";
             return false;
         }
 
-        if (new[] { id, method, uri, accessTokenHash, nonce }.Any(value => value?.Length > MaxClaimLength))
+        if (new[] { id, method, uri, accessTokenHash }.Any(value => value?.Length > MaxClaimLength))
         {
             error = $"a claim is longer than {MaxClaimLength} characters.";
             return false;
@@ -182,8 +181,7 @@ public sealed class JwtDpopProofReader : IDpopProofReader
             method,
             uri,
             DateTimeOffset.FromUnixTimeSeconds(issuedAt).UtcDateTime,
-            accessTokenHash,
-            nonce);
+            accessTokenHash);
         error = null;
 
         return true;

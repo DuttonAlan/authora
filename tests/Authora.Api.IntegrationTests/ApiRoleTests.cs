@@ -102,7 +102,7 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
-    public async Task AdminApi_ChecksPermissions()
+    public async Task AdminApi_Viewer_ReadsButChangesNothing()
     {
         var read = await CreateScopeAsync();
         var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
@@ -111,8 +111,7 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var groupId = await CreateGroupAsync(adminToken);
         var targetId = await factory.CreateUserAsync();
 
-        // clients.read lists, but only clients.update changes the API Roles.
-        var readerToken = await IssueTokenWithPermissionsAsync(PermissionNames.Clients.Read);
+        var readerToken = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
         Assert.Single(await GetApiRolesAsync(readerToken, apiId));
 
         using (var forbidden = await SendAdminAsync(HttpMethod.Post, $"/api/clients/{apiId}/api-roles", readerToken, new { Name = "editor", DisplayName = "Editor" }))
@@ -129,145 +128,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         {
             Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
         }
-
-        // Assigning Authora's Roles does not include rights in the applications.
-        var roleAssignerToken = await IssueTokenWithPermissionsAsync(PermissionNames.Users.AssignRoles, PermissionNames.Groups.AssignRoles);
-
-        using (var forbidden = await SendAdminAsync(HttpMethod.Put, $"/api/users/{targetId}/api-roles/{apiRoleId}", roleAssignerToken))
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        }
-
-        using (var forbidden = await SendAdminAsync(HttpMethod.Put, $"/api/groups/{groupId}/api-roles/{apiRoleId}", roleAssignerToken))
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
-        }
-
-        // API Roles hold no Permissions, so a caller with users.assign-api-roles may assign them to a User without
-        // rights, but still not to an administrator, whose Permissions the caller does not hold.
-        var assignerToken = await IssueTokenWithPermissionsAsync(PermissionNames.Users.AssignApiRoles);
-
-        using (var assigned = await SendAdminAsync(HttpMethod.Put, $"/api/users/{targetId}/api-roles/{apiRoleId}", assignerToken))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, assigned.StatusCode);
-        }
-
-        var administratorId = await factory.CreateAdministratorAsync();
-
-        using (var denied = await SendAdminAsync(HttpMethod.Put, $"/api/users/{administratorId}/api-roles/{apiRoleId}", assignerToken))
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        }
-
-        Assert.Equal(
-            [AuditOutcome.Failed],
-            await GetAuditOutcomesAsync(AuditEventTypes.Users.ApiRoleAssigned, administratorId.ToString()));
-    }
-
-    [Fact]
-    public async Task DelegatedCaller_CannotAssignApiRolesToThemselves()
-    {
-        var read = await CreateScopeAsync();
-        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
-        var adminToken = await IssueAdministratorTokenAsync();
-        var apiRoleId = (await CreateApiRoleAsync(adminToken, apiId, "admin", "Admin")).GetProperty("id").GetGuid();
-        var (callerId, callerToken) = await CreateCallerAsync(PermissionNames.Users.AssignApiRoles);
-
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/users/{callerId}/api-roles/{apiRoleId}", callerToken);
-
-        Assert.Empty((await GetJsonAsync($"/api/users/{callerId}/api-roles", adminToken)).EnumerateArray());
-        Assert.Equal(
-            [AuditOutcome.Failed],
-            await GetAuditOutcomesAsync(AuditEventTypes.Users.ApiRoleAssigned, callerId.ToString()));
-
-        var administratorId = await factory.CreateAdministratorAsync();
-        var administratorToken = await factory.IssueAccessTokenAsync(administratorId, [AdminApiScope.Name]);
-
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/users/{administratorId}/api-roles/{apiRoleId}", administratorToken);
-    }
-
-    [Fact]
-    public async Task DelegatedCaller_CannotAssignApiRolesToTheirOwnGroup()
-    {
-        var read = await CreateScopeAsync();
-        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
-        var adminToken = await IssueAdministratorTokenAsync();
-        var apiRoleId = (await CreateApiRoleAsync(adminToken, apiId, "admin", "Admin")).GetProperty("id").GetGuid();
-        var ownGroupId = await CreateGroupAsync(adminToken);
-        var otherGroupId = await CreateGroupAsync(adminToken);
-        var (callerId, callerToken) = await CreateCallerAsync(PermissionNames.Groups.AssignApiRoles);
-
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{ownGroupId}/members/{callerId}", adminToken);
-
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{ownGroupId}/api-roles/{apiRoleId}", callerToken);
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{otherGroupId}/api-roles/{apiRoleId}", callerToken);
-
-        Assert.Empty((await GetJsonAsync($"/api/users/{callerId}/api-roles", adminToken)).EnumerateArray());
-        Assert.Equal(
-            [AuditOutcome.Failed],
-            await GetAuditOutcomesAsync(AuditEventTypes.Groups.ApiRoleAssigned, ownGroupId.ToString()));
-    }
-
-    [Fact]
-    public async Task DelegatedCaller_CannotAssignApiRolesToADefaultGroupOfAnIdentityProvider()
-    {
-        var read = await CreateScopeAsync();
-        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
-        var adminToken = await IssueAdministratorTokenAsync();
-        var apiRoleId = (await CreateApiRoleAsync(adminToken, apiId, "admin", "Admin")).GetProperty("id").GetGuid();
-        var defaultGroupId = await CreateGroupAsync(adminToken);
-        var (providerId, _) = await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create());
-
-        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", adminToken, new { allowSignUp = true, defaultGroupIds = new[] { defaultGroupId } }))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
-        }
-
-        // The caller is no member, but could sign up through the provider and join the Group with its API Roles.
-        var (_, callerToken) = await CreateCallerAsync(PermissionNames.Groups.AssignApiRoles);
-
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{defaultGroupId}/api-roles/{apiRoleId}", callerToken);
-
-        Assert.Equal(
-            [AuditOutcome.Failed],
-            await GetAuditOutcomesAsync(AuditEventTypes.Groups.ApiRoleAssigned, defaultGroupId.ToString()));
-
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{defaultGroupId}/api-roles/{apiRoleId}", adminToken);
-    }
-
-    [Fact]
-    public async Task AddingMembersToGroupWithApiRoles_NeedsThePermission_AndNeverAddsTheCaller()
-    {
-        var read = await CreateScopeAsync();
-        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
-        var adminToken = await IssueAdministratorTokenAsync();
-        var apiRoleId = (await CreateApiRoleAsync(adminToken, apiId, "admin", "Admin")).GetProperty("id").GetGuid();
-        var groupId = await CreateGroupAsync(adminToken);
-        var plainGroupId = await CreateGroupAsync(adminToken);
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{groupId}/api-roles/{apiRoleId}", adminToken);
-
-        // groups.manage-members alone adds members to Groups without API Roles, also the caller.
-        var (managerId, managerToken) = await CreateCallerAsync(PermissionNames.Groups.ManageMembers);
-
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{plainGroupId}/members/{managerId}", managerToken);
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{groupId}/members/{await factory.CreateUserAsync()}", managerToken);
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{groupId}/members/{managerId}", managerToken);
-
-        // With groups.assign-api-roles, others can be added, but not the caller.
-        var (delegateId, delegateToken) = await CreateCallerAsync(PermissionNames.Groups.ManageMembers, PermissionNames.Groups.AssignApiRoles);
-
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{groupId}/members/{await factory.CreateUserAsync()}", delegateToken);
-        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{groupId}/members/{delegateId}", delegateToken);
-
-        Assert.Empty((await GetJsonAsync($"/api/users/{managerId}/api-roles", adminToken)).EnumerateArray());
-        Assert.Empty((await GetJsonAsync($"/api/users/{delegateId}/api-roles", adminToken)).EnumerateArray());
-    }
-
-    private async Task<(Guid Id, string AccessToken)> CreateCallerAsync(params string[] permissionNames)
-    {
-        var userId = await factory.CreateUserAsync(permissionNames);
-
-        return (userId, await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]));
     }
 
     [Fact]
@@ -330,7 +190,7 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var accountant = (await CreateApiRoleAsync(adminToken, billingId, "accountant", "Accountant")).GetProperty("id").GetGuid();
         await CreateApiRoleAsync(adminToken, ordersId, "unassigned", "Unassigned");
 
-        // A User with Authora's administrator Role, which must never appear in a token.
+        // A User with Authora's admin role Administrator, which must never appear in a token.
         var userId = await factory.CreateAdministratorAsync();
         var groupId = await CreateGroupAsync(adminToken);
 
@@ -350,9 +210,9 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/groups/{groupId}/members/{userId}", adminToken);
         Assert.False((await IntrospectAsync(ordersId, token)).TryGetProperty("roles", out _));
 
-        // Never Authora's admin Roles, and no groups without the Scope.
+        // Never Authora's admin role, and no groups without the Scope.
         var introspection = await IntrospectAsync(billingId, token);
-        Assert.DoesNotContain(Role.AdministratorName, Roles(introspection));
+        Assert.DoesNotContain(nameof(AdminRole.Administrator), Roles(introspection), StringComparer.OrdinalIgnoreCase);
         Assert.False(introspection.TryGetProperty("groups", out _));
     }
 
@@ -538,13 +398,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var administratorId = await factory.CreateAdministratorAsync();
 
         return await factory.IssueAccessTokenAsync(administratorId, [AdminApiScope.Name]);
-    }
-
-    private async Task<string> IssueTokenWithPermissionsAsync(params string[] permissionNames)
-    {
-        var userId = await factory.CreateUserAsync(permissionNames);
-
-        return await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
     }
 
     private async Task<string> CreateScopeAsync()

@@ -7,7 +7,7 @@ using Authora.Core.Domain.ValueObjects;
 namespace Authora.Core.Domain.Entities;
 
 /// <summary>
-///     Represents a short code sent by email to sign in, as the first step or after the password.
+///     Represents a short code sent by email to sign in instead of a password.
 /// </summary>
 /// <remarks>
 ///     The code has only six digits, so it works only together with the random token in the cookie of the browser that
@@ -66,11 +66,6 @@ public sealed class EmailSignInCode
     public string? NormalizedEmail { get; private set; }
 
     /// <summary>
-    ///     Whether the User entered the correct password before.
-    /// </summary>
-    public bool IsAfterPassword { get; private set; }
-
-    /// <summary>
     ///     Whether the User signed in before in the browser that asked for the code. Counted separately, so strangers
     ///     cannot use up the codes the User may request.
     /// </summary>
@@ -102,7 +97,6 @@ public sealed class EmailSignInCode
     /// <param name="tokenHash">Hash of the token in the cookie.</param>
     /// <param name="codeHash">Hash of the token and the code together.</param>
     /// <param name="user">The User the code is sent to, or null if none is sent.</param>
-    /// <param name="isAfterPassword">Whether the User entered the correct password before.</param>
     /// <param name="isKnownBrowser">Whether the User signed in before in this browser.</param>
     /// <param name="now">The current time in UTC.</param>
     /// <param name="lifetime">How long the code works.</param>
@@ -111,7 +105,6 @@ public sealed class EmailSignInCode
         SecretHash tokenHash,
         SecretHash codeHash,
         User? user,
-        bool isAfterPassword,
         bool isKnownBrowser,
         DateTime now,
         TimeSpan lifetime)
@@ -129,7 +122,6 @@ public sealed class EmailSignInCode
             UserId = user?.Id,
             SecurityStamp = user?.SecurityStamp,
             NormalizedEmail = user?.NormalizedEmail,
-            IsAfterPassword = isAfterPassword,
             IsKnownBrowser = isKnownBrowser,
             CreatedAt = now,
             ExpiresAt = now + lifetime

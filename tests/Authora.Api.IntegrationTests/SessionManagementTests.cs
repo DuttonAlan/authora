@@ -13,6 +13,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.ValueObjects;
 using Authora.Infrastructure.Persistence;
 
@@ -371,28 +372,16 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task Administrator_WithoutManageAccess_IsForbidden()
+    public async Task Viewer_SeesSessionsButCannotEndThem()
     {
         var userId = await factory.CreateUserAsync();
         var session = await GetSessionIdAsync(await factory.CreateSessionAsync(userId));
-        var readerToken = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
+        var readerToken = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
-        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(HttpMethod.Get, $"/api/users/{userId}/sessions", readerToken));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(HttpMethod.Get, $"/api/users/{userId}/sessions", readerToken));
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/sessions/{session}", readerToken));
 
         Assert.Null(Assert.Single(await GetSessionsAsync(userId)).RevokedAt);
-    }
-
-    [Fact]
-    public async Task ManageAccess_EndSessionOfAdministrator_IsForbidden()
-    {
-        var administratorId = await factory.CreateAdministratorAsync();
-        var session = await GetSessionIdAsync(await factory.CreateSessionAsync(administratorId));
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.ManageAccess), [AdminApiScope.Name]);
-
-        Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(HttpMethod.Delete, $"/api/users/{administratorId}/sessions/{session}", token));
-
-        Assert.Null(Assert.Single(await GetSessionsAsync(administratorId)).RevokedAt);
     }
 
     private async Task<HttpResponseMessage> SignInAsync(string email, string password, string userAgent)

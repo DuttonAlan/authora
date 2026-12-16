@@ -7,7 +7,6 @@ using Authora.Core.Application.Appearance.Get;
 using Authora.Core.Application.Appearance.RemoveLogo;
 using Authora.Core.Application.Appearance.SetLogo;
 using Authora.Core.Application.Appearance.Update;
-using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -35,8 +34,8 @@ public sealed class BrandingController(
     ///     Gets the appearance of the sign-in and account pages.
     /// </summary>
     /// <remarks>
-    ///     Until an administrator changes it, the defaults apply: "Authora", indigo, cool greys, rounded corners and
-    ///     following the system's light or dark appearance.
+    ///     Until an administrator changes it, the defaults apply: "Authora", indigo and following the system's
+    ///     light or dark appearance.
     /// </remarks>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the Branding.</returns>
@@ -45,14 +44,13 @@ public sealed class BrandingController(
     [HttpGet]
     [ProducesResponseType<GetBrandingResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Read)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         return Ok(await getBrandingService.ExecuteAsync(cancellationToken));
     }
 
     /// <summary>
-    ///     Changes the product name, the colors, the corners, the color scheme and the footer links.
+    ///     Changes the product name, the accent color, the color scheme and the footer links.
     /// </summary>
     /// <remarks>
     ///     White text on the accent color must reach a contrast of 4.5:1 (WCAG 2, AA). A lighter color is rejected,
@@ -70,7 +68,6 @@ public sealed class BrandingController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> Update(UpdateBrandingRequest request, CancellationToken cancellationToken)
     {
         await updateBrandingService.ExecuteAsync(request, cancellationToken);
@@ -97,7 +94,6 @@ public sealed class BrandingController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> SetLogo(SetBrandingLogoRequest request, CancellationToken cancellationToken)
     {
         await setBrandingLogoService.ExecuteAsync(request, cancellationToken);
@@ -118,7 +114,6 @@ public sealed class BrandingController(
     [HttpDelete("logo")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Branding.Update)]
     public async Task<IActionResult> RemoveLogo(CancellationToken cancellationToken)
     {
         await removeBrandingLogoService.ExecuteAsync(cancellationToken);

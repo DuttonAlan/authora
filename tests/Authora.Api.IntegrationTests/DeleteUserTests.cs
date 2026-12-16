@@ -27,7 +27,7 @@ public sealed class DeleteUserTests(AuthoraApiFactory factory) : IClassFixture<A
     [Fact]
     public async Task Delete_AnonymizesUserAndFreesEmail()
     {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Create, PermissionNames.Users.Delete);
+        var callerId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
         var email = $"{Guid.NewGuid():N}@example.com";
 

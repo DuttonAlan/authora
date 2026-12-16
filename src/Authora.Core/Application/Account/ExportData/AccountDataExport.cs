@@ -17,7 +17,6 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="Issuer">The address of the Authora the data comes from.</param>
 /// <param name="Profile">The account itself.</param>
 /// <param name="EmailHistory">The addresses Authora sent links to, as long as it keeps them.</param>
-/// <param name="Roles">The Roles of the User, directly or through Groups.</param>
 /// <param name="Groups">The Groups the User is a member of.</param>
 /// <param name="ApiRoles">The API Roles of the User, directly or through Groups.</param>
 /// <param name="Consents">The applications the User allowed access, with the Scopes.</param>
@@ -35,7 +34,6 @@ public sealed record AccountDataExport(
     string Issuer,
     AccountDataProfile Profile,
     IReadOnlyList<AccountDataEmail> EmailHistory,
-    IReadOnlyList<EffectiveRoleResponse> Roles,
     IReadOnlyList<UserGroupResponse> Groups,
     IReadOnlyList<EffectiveApiRoleResponse> ApiRoles,
     IReadOnlyList<ConsentResponse> Consents,
@@ -56,6 +54,7 @@ public sealed record AccountDataExport(
 /// <param name="LastName">The Last Name.</param>
 /// <param name="Locale">The language the User chose, or null for the browser's.</param>
 /// <param name="State">The state of the account.</param>
+/// <param name="AdminRole">The role of the User in the admin interface of Authora, or null.</param>
 /// <param name="HasPassword">Whether the User has a password. The password itself is only stored as a hash and not exported.</param>
 /// <param name="IsSelfRegistered">Whether the User created the account themselves.</param>
 /// <param name="CreatedAt">When the account was created (UTC).</param>
@@ -69,6 +68,7 @@ public sealed record AccountDataProfile(
     string LastName,
     string? Locale,
     UserState State,
+    AdminRole? AdminRole,
     bool HasPassword,
     bool IsSelfRegistered,
     DateTime CreatedAt,

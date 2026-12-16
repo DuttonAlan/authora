@@ -17,16 +17,13 @@ OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer%20…   # for a hosted backend
 OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=production
 ```
 
-Metrics and traces are exported by default; turn either off with `Authora__Telemetry__Metrics=false` or `Authora__Telemetry__Traces=false`. To export the logs through OTLP too, with the trace and span Ids attached, set `Authora__Telemetry__Logs=true`; the console logs stay as they are.
+Authora exports metrics and every trace. Drop what you do not need, or keep only a share of the traces, in the Collector. The logs stay on the console.
 
 The service name is `authora` unless `OTEL_SERVICE_NAME` sets another; each process gets a random `service.instance.id`, so the instances of a [deployment with several instances](run-several-instances.md) are told apart. All settings are in the [configuration reference](../reference/configuration.md#metrics-and-traces).
 
-## 2. Decide about sampling and trace context
+Every request starts a new trace, whatever `traceparent` header it brings, so outside callers cannot choose trace Ids or force sampling.
 
-- **`Authora__Telemetry__TraceSampleRatio`** (default `1.0`) records that share of the traces. Lower it under heavy load, e.g. `0.1`.
-- **`Authora__Telemetry__TrustIncomingTraceContext`** (default `false`): by default every request starts a new trace, whatever `traceparent` header it brings, so outside callers cannot choose trace Ids or force sampling. Turn it on only if a gateway of your own starts the traces and strips the header from outside requests.
-
-## 3. Run a Collector
+## 2. Run a Collector
 
 A Collector that offers the metrics to Prometheus and sends the traces to Jaeger, as in [`examples/telemetry/otel-collector.yaml`](../../examples/telemetry/otel-collector.yaml):
 
@@ -106,4 +103,4 @@ Keep alerting on the [log events worth alerting on](../reference/log-events.md#e
 
 ## What is not sent
 
-No User Ids, Emails, IP addresses, Client Secrets, codes or tokens appear in metric tags or span attributes; the spans of requests carry the route template, not the path or the query string. Details are in [Metrics and traces](../reference/telemetry.md#what-is-never-recorded). Logs exported with `Authora__Telemetry__Logs` contain the same as the console logs, including the Ids of Users and Clients, so send them only where your logs may go.
+No User Ids, Emails, IP addresses, Client Secrets, codes or tokens appear in metric tags or span attributes; the spans of requests carry the route template, not the path or the query string. Details are in [Metrics and traces](../reference/telemetry.md#what-is-never-recorded).

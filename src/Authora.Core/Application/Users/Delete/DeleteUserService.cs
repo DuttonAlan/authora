@@ -17,15 +17,15 @@ namespace Authora.Core.Application.Users.Delete;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to delete a User.</param>
 /// <param name="userDeletion">The steps of the deletion.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the deletion.</param>
 public sealed class DeleteUserService(
     IUserRepository userRepository,
     UserDeletion userDeletion,
-    PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<DeleteUserService> logger)
 {
@@ -45,12 +45,12 @@ public sealed class DeleteUserService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the User is deleted.</returns>
     /// <exception cref="ConflictException">Thrown when the User is the last administrator.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken);
 
@@ -61,7 +61,6 @@ public sealed class DeleteUserService(
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.Deleted, user.Id);
 
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
         await AdministratorGuard.EnsureNotLastAdministratorAsync(userRepository, user, cancellationToken);
 
         await userDeletion.DeleteAsync(user, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);

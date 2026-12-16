@@ -20,7 +20,7 @@ namespace Authora.Core.Application.Registration.Request;
 ///     account exists instead and stores nothing.
 /// </summary>
 /// <remarks>
-///     Each address gets at most <see cref="RegistrationOptions.MaxEmailsPerHour"/> registration emails per hour,
+///     Each address gets at most <see cref="MaxEmailsPerHour"/> registration emails per hour,
 ///     counted under a lock on the address. Nothing is audited here, only logged: anyone can send registrations, and the
 ///     audit log keeps its events.
 /// </remarks>
@@ -34,7 +34,6 @@ namespace Authora.Core.Application.Registration.Request;
 /// <param name="emailSender">Sends the email.</param>
 /// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The clock.</param>
-/// <param name="options">The registration settings.</param>
 /// <param name="oauthOptions">The Issuer the links are built from.</param>
 /// <param name="logger">The Logger to record the request.</param>
 public sealed class ProcessRegistrationRequestService(
@@ -48,10 +47,20 @@ public sealed class ProcessRegistrationRequestService(
     IEmailSender emailSender,
     EmailComposer emailComposer,
     TimeProvider timeProvider,
-    IOptions<RegistrationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
     ILogger<ProcessRegistrationRequestService> logger)
 {
+    /// <summary>
+    ///     How long the link to confirm a registration works.
+    /// </summary>
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromHours(24);
+
+    /// <summary>
+    ///     How many registration emails (links and notices that an account exists) an address gets per hour, against
+    ///     flooding a mailbox.
+    /// </summary>
+    public const int MaxEmailsPerHour = 3;
+
     /// <summary>
     ///     Stores the request and sends the link, or sends the notice that an account exists.
     /// </summary>
@@ -70,7 +79,6 @@ public sealed class ProcessRegistrationRequestService(
             return;
         }
 
-        var settings = options.Value;
         var issuer = oauthOptions.Value.Issuer;
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var token = secretGenerator.Generate();
@@ -85,7 +93,7 @@ public sealed class ProcessRegistrationRequestService(
                 queued.LastName,
                 queued.ReturnUrl,
                 now,
-                settings.LinkLifetime,
+                LinkLifetime,
                 queued.Language);
         }
         catch (DomainValidationException)
@@ -108,7 +116,7 @@ public sealed class ProcessRegistrationRequestService(
                 now - TimeSpan.FromHours(1),
                 cancellationToken);
 
-            if (sentLastHour >= settings.MaxEmailsPerHour)
+            if (sentLastHour >= MaxEmailsPerHour)
             {
                 logger.RegistrationEmailNotSent("Too many registration emails for the address in the last hour");
 
@@ -120,7 +128,7 @@ public sealed class ProcessRegistrationRequestService(
             if (user is null)
             {
                 requestRepository.AddRequest(request);
-                message = await emailComposer.ComposeAsync(EmailContents.Registration(request, RegistrationLink.Create(issuer, token), settings.LinkLifetime), cancellationToken);
+                message = await emailComposer.ComposeAsync(EmailContents.Registration(request, RegistrationLink.Create(issuer, token), LinkLifetime), cancellationToken);
             }
             else
             {

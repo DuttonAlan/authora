@@ -10,6 +10,7 @@ using System.Text.Json;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -36,18 +37,15 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Acme Login",
             accentColor = "#1D4ED8",
-            neutralTone = "Cool",
-            cornerStyle = "Sharp",
             colorScheme = "Dark"
-        }, PermissionNames.Branding.Update);
+        }, AdminRole.Administrator);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
-        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, AdminRole.Viewer);
         var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.Equal("Acme Login", branding.GetProperty("productName").GetString());
         Assert.Equal("#1d4ed8", branding.GetProperty("accentColor").GetString());
-        Assert.Equal("Cool", branding.GetProperty("neutralTone").GetString());
         Assert.Equal("Dark", branding.GetProperty("colorScheme").GetString());
 
         // The pages name the product and load the stylesheet of this version, which uses the new colors.
@@ -59,13 +57,11 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
         Assert.Contains("--accent: #1d4ed8;", css, StringComparison.Ordinal);
         Assert.Contains("color-scheme: dark;", css, StringComparison.Ordinal);
-        Assert.Contains("--radius: 2px;", css, StringComparison.Ordinal);
+        Assert.Contains("--background: #0f1217;", css, StringComparison.Ordinal);
 
-        // The admin interface gets the greys of the tone too, under its own names, light and dark as the system is.
-        Assert.Contains("--bg: #f5f7fa;", css, StringComparison.Ordinal);
-        Assert.Contains("--bg: #0f1217;", css, StringComparison.Ordinal);
-        Assert.Contains("--text-2: #5a6270;", css, StringComparison.Ordinal);
-        Assert.Contains("--line: #b9bfc9;", css, StringComparison.Ordinal);
+        // The admin interface gets the accent, light and dark as the system is, and keeps its own greys.
+        Assert.Contains(":root {", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--bg:", css, StringComparison.Ordinal);
 
         var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
         Assert.Equal(AuditTargetTypes.Branding, audit.TargetType);
@@ -75,7 +71,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     [Fact]
     public async Task FooterLinks_AreShownOnThePages()
     {
-        // Clients of version 0.7 may still send the layout, which is ignored.
+        // Clients of version 0.7 may still send the greys, the corners and the layout, which are ignored.
         using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
         {
             productName = "Acme Login",
@@ -87,7 +83,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
             privacyUrl = "https://example.com/privacy",
             termsUrl = (string?)null,
             supportUrl = "mailto:help@example.com"
-        }, PermissionNames.Branding.Update);
+        }, AdminRole.Administrator);
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
 
         var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
@@ -121,7 +117,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         using var hide = await UpdateAsync("Authora", showSignInTarget: false);
         Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
 
-        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, AdminRole.Viewer);
         var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         Assert.False(branding.GetProperty("showSignInTarget").GetBoolean());
 
@@ -143,6 +139,12 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
 
         var shown = await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken);
         Assert.Contains("<div class=\"sign-in-target\">", shown, StringComparison.Ordinal);
+
+        // Without the setting, the default applies, which is off.
+        using var withoutSetting = await SendAsync(
+            HttpMethod.Put, "/api/branding", new { productName = "Authora", accentColor = "#3451b2", colorScheme = "System" }, AdminRole.Administrator);
+        Assert.Equal(HttpStatusCode.NoContent, withoutSetting.StatusCode);
+        Assert.DoesNotContain("sign-in-target", await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -154,11 +156,9 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Authora",
             accentColor = "#3451b2",
-            neutralTone = "Cool",
-            cornerStyle = "Rounded",
             colorScheme = "System",
             privacyUrl
-        }, PermissionNames.Branding.Update);
+        }, AdminRole.Administrator);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -170,26 +170,22 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName = "Authora",
             accentColor = "#c5e1a5",
-            neutralTone = "Warm",
-            cornerStyle = "Rounded",
             colorScheme = "System"
-        }, PermissionNames.Branding.Update);
+        }, AdminRole.Administrator);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("A darker shade such as #", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Update_WithReadPermissionOnly_IsForbidden()
+    public async Task Update_AsViewer_IsForbidden()
     {
         using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
         {
             productName = "Not allowed",
             accentColor = "#000000",
-            neutralTone = "Warm",
-            cornerStyle = "Rounded",
             colorScheme = "System"
-        }, PermissionNames.Branding.Read);
+        }, AdminRole.Viewer);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -197,10 +193,10 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     [Fact]
     public async Task Logo_IsServedWithItsVersion_UntilRemoved()
     {
-        using var set = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(Png) }, PermissionNames.Branding.Update);
+        using var set = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(Png) }, AdminRole.Administrator);
         Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
 
-        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, AdminRole.Viewer);
         var logoUrl = (await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("logoUrl").GetString();
         Assert.NotNull(logoUrl);
 
@@ -215,7 +211,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
 
         Assert.Contains($"<img src=\"{logoUrl}\" alt=\"\" />", await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken), StringComparison.Ordinal);
 
-        using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/logo", null, PermissionNames.Branding.Update);
+        using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/logo", null, AdminRole.Administrator);
         Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
 
         using var removed = await _client.GetAsync("/branding/logo", TestContext.Current.CancellationToken);
@@ -228,7 +224,7 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     {
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"u8.ToArray();
 
-        using var response = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(svg) }, PermissionNames.Branding.Update);
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(svg) }, AdminRole.Administrator);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("PNG, JPEG or WebP", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
@@ -254,16 +250,14 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         {
             productName,
             accentColor = "#3451b2",
-            neutralTone = "Cool",
-            cornerStyle = "Rounded",
             colorScheme = "System",
             showSignInTarget
-        }, PermissionNames.Branding.Update);
+        }, AdminRole.Administrator);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string permission)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, AdminRole role)
     {
-        var userId = await factory.CreateUserAsync(permission);
+        var userId = await factory.CreateUserAsync(role);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(method, path);

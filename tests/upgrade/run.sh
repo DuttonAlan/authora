@@ -7,24 +7,46 @@
 #   3. Back up, change something, then restore that backup (check.py restored).
 #   4. Restore the backup of the previous release and migrate it (check.py restored).
 #
+# Without a previous release that can be upgraded, this version is filled with data instead, and only step 3 runs.
+# Releases up to 0.7.0 cannot be upgraded: they have other migrations than this repository.
+#
 # Needs bash, Git, Docker with Compose and OpenSSL. Used by .github/workflows/upgrade.yml; locally:
 #
 #   bash tests/upgrade/run.sh
-#   PREVIOUS_VERSION=0.4.0 bash tests/upgrade/run.sh   # from another release
+#   PREVIOUS_VERSION=1.2.3 bash tests/upgrade/run.sh   # from another release
 set -euo pipefail
 
 # Git Bash on Windows would turn the OpenSSL subject "/CN=…" and paths in the containers into Windows paths.
 export MSYS_NO_PATHCONV=1
-export MSYS2_ENV_CONV_EXCL="Authora__Oidc"
 
 cd "$(dirname "$0")"
 
-# The newest release that does not contain this commit, so a release is tested against the one before it.
-PREVIOUS_VERSION="${PREVIOUS_VERSION:-$(git tag --list 'v*.*.*' --no-contains HEAD --sort=-version:refname | sed -n '1s/^v//p')}"
+# A release can be upgraded if it has the first migration of this repository.
+MIGRATIONS=src/Authora.Infrastructure/Persistence/Migrations
+FIRST_MIGRATION="$(cd "../../$MIGRATIONS" && ls | grep -E '^[0-9]{14}_[A-Za-z0-9]+\.cs$' | sed -n 1p)"
 
-if [ -z "$PREVIOUS_VERSION" ]; then
-    echo "No previous release found. Fetch the Git tags or set PREVIOUS_VERSION." >&2
-    exit 1
+can_be_upgraded() {
+    git cat-file -e "v$1:$MIGRATIONS/$FIRST_MIGRATION" 2> /dev/null
+}
+
+if [ -n "${PREVIOUS_VERSION:-}" ]; then
+    if ! can_be_upgraded "$PREVIOUS_VERSION"; then
+        echo "Version $PREVIOUS_VERSION cannot be upgraded, or its Git tag is missing." >&2
+        exit 1
+    fi
+else
+    # The newest release that does not contain this commit, so a release is tested against the one before it.
+    PREVIOUS_VERSION="$(git tag --list 'v*.*.*' --no-contains HEAD --sort=-version:refname | sed -n '1s/^v//p')"
+
+    if [ -z "$PREVIOUS_VERSION" ]; then
+        echo "No previous release found. Fetch the Git tags or set PREVIOUS_VERSION." >&2
+        exit 1
+    fi
+
+    if ! can_be_upgraded "$PREVIOUS_VERSION"; then
+        echo "==> Version $PREVIOUS_VERSION cannot be upgraded, so only the restore is tested"
+        PREVIOUS_VERSION=""
+    fi
 fi
 
 REGISTRY="${REGISTRY:-ghcr.io/duttonalan}"
@@ -47,23 +69,12 @@ sql() {
     compose exec -T db psql --quiet --set ON_ERROR_STOP=1 --username "$1" --dbname "$2"
 }
 
-# Up to 0.6 the signing key was a file. Later versions generate their keys and only keep publishing that file, as
-# docs/how-to/rotate-signing-keys.md describes.
-use_key_file() {
-    unset Authora__Oidc__SigningKeyPath Authora__Oidc__AdditionalKeyPaths__0
-    case "$PREVIOUS_VERSION" in
-        0.[0-6].*) export "Authora__Oidc__$1=/run/authora/signing-key.pem" ;;
-    esac
-}
-
 use_previous_release() {
     export AUTHORA_IMAGE="$REGISTRY/authora:$PREVIOUS_VERSION" MIGRATOR_IMAGE="$REGISTRY/authora-migrator:$PREVIOUS_VERSION"
-    use_key_file SigningKeyPath
 }
 
 use_this_version() {
     export AUTHORA_IMAGE=authora:upgrade MIGRATOR_IMAGE=authora-migrator:upgrade
-    use_key_file AdditionalKeyPaths__0
 }
 
 migrate() {
@@ -94,12 +105,11 @@ restore() {
     start
 }
 
-echo "==> Preparing keys and passwords"
+echo "==> Preparing the certificate and passwords"
 compose down --volumes --remove-orphans
 rm -rf .work
 mkdir -p .work/secrets
 
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .work/secrets/signing-key.pem 2> /dev/null
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=authora" -addext "subjectAltName=DNS:authora" \
     -keyout .work/secrets/tls.key -out .work/secrets/tls.crt 2> /dev/null
 # Authora runs as a non-root user in its container.
@@ -115,8 +125,12 @@ echo "==> Building Authora from this repository"
 docker build --quiet --target runtime --tag authora:upgrade ../..
 docker build --quiet --target migrator --tag authora-migrator:upgrade ../..
 
-echo "==> Starting Authora $PREVIOUS_VERSION"
-use_previous_release
+echo "==> Starting Authora ${PREVIOUS_VERSION:-from this repository}"
+if [ -n "$PREVIOUS_VERSION" ]; then
+    use_previous_release
+else
+    use_this_version
+fi
 compose up --detach --quiet-pull --wait db runner
 compose exec -T runner pip install --quiet httpx==0.28.1 < /dev/null
 sql postgres postgres <<'SQL'
@@ -129,13 +143,15 @@ sql authora_migrator authora < grants.sql
 start
 check seed
 
-echo "==> Upgrading from $PREVIOUS_VERSION to this version"
-compose stop authora
-backup previous
-use_this_version
-migrate
-start
-check upgraded
+if [ -n "$PREVIOUS_VERSION" ]; then
+    echo "==> Upgrading from $PREVIOUS_VERSION to this version"
+    compose stop authora
+    backup previous
+    use_this_version
+    migrate
+    start
+    check upgraded
+fi
 
 echo "==> Restoring a backup of this version"
 backup current
@@ -143,9 +159,13 @@ check change
 restore current
 check restored
 
-echo "==> Restoring the backup of $PREVIOUS_VERSION"
-check change
-restore previous
-check restored
+if [ -n "$PREVIOUS_VERSION" ]; then
+    echo "==> Restoring the backup of $PREVIOUS_VERSION"
+    check change
+    restore previous
+    check restored
 
-echo "==> The upgrade from $PREVIOUS_VERSION and both restores work."
+    echo "==> The upgrade from $PREVIOUS_VERSION and both restores work."
+else
+    echo "==> The restore works. There was no release to upgrade from."
+fi

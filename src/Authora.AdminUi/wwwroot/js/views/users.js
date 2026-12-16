@@ -75,7 +75,7 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Users', 'People who sign in with Authora.',
-            context.can('users.create') ? button('New User', () => openCreate(context), 'primary') : null),
+            context.canChange ? button('New User', () => openCreate(context), 'primary') : null),
         h('section', { class: 'panel flush' },
             h('form', {
                 class: 'toolbar-row', role: 'search', onSubmit: event => {
@@ -99,7 +99,7 @@ function openCreate(context) {
 
     formDialog({
         title: 'New User',
-        description: 'Assign Roles and Groups after the User was created.',
+        description: 'Choose an admin role, API Roles and Groups after the User was created.',
         content: close => {
             const element = createForm(context, canInvite, close);
 
@@ -170,19 +170,15 @@ function createForm(context, canInvite, close) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const canManageAccess = context.can('users.manage-access');
-    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis, sessions] = await Promise.all([
+    const [user, groups, consents, mfa, identities, apiRoles, apis, sessions] = await Promise.all([
         api('GET', `/users/${id}`),
-        api('GET', `/users/${id}/roles`),
         api('GET', `/users/${id}/groups`),
-        api('GET', `/users/${id}/permissions`),
         api('GET', `/users/${id}/consents`),
         api('GET', `/users/${id}/mfa`),
         api('GET', `/users/${id}/external-identities`),
-        context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
         api('GET', `/users/${id}/api-roles`),
-        loadApis(context, context.can('users.assign-api-roles')),
-        canManageAccess ? api('GET', `/users/${id}/sessions`) : Promise.resolve(null)
+        loadApis(context),
+        api('GET', `/users/${id}/sessions`)
     ]);
 
     const deleted = user.state === 'Deleted';
@@ -196,7 +192,7 @@ export async function detail(context, id) {
             monogram: initials(user.firstName, user.lastName),
             status: h('span', { class: 'badge-row' }, stateBadge(user.state), locked ? badge('Locked out', 'warn') : null),
             id: user.id,
-            actions: [auditLink(context, 'user', user.id)]
+            actions: [auditLink('user', user.id)]
         }),
         h('div', { class: 'grid' },
             panel('Account',
@@ -204,6 +200,7 @@ export async function detail(context, id) {
                     ['Email', user.emailVerified
                         ? h('span', { class: 'badge-row' }, badge('Verified', 'ok'), formatDate(user.emailVerifiedAt))
                         : badge('Not verified', 'warn')],
+                    ['Admin role', user.role ? badge(user.role) : 'None'],
                     ['Password', passwordBadge(user, 'ok', 'neutral')],
                     ['Way to sign in', deleted || user.invitationPending ? '–' : user.hasSignInMethod ? badge('Available', 'ok') : badge('None', 'bad')],
                     // Chosen by the User on their account page; without one, their browser decides.
@@ -217,33 +214,23 @@ export async function detail(context, id) {
                 deleted ? null : accessActions(context, user)),
             mfaPanel(context, user, mfa, deleted),
             linkedAccountsPanel(context, user, identities, deleted),
-            !deleted && context.can('users.update') ? panel('Profile', form([
+            !deleted && context.canChange ? panel('Profile', form([
                 { name: 'email', label: 'Email', type: 'email', required: true, value: user.email, maxLength: 254 },
                 { name: 'firstName', label: 'First name', required: true, value: user.firstName, maxLength: 50 },
                 { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 50 }
             ], 'Save', values => saveProfile(context, id, values)),
             emailVerificationActions(context, user)) : null),
-        sessions ? sessionsPanel(context, user, sessions) : null,
-        rolesPanel(context, user, roles, allRoles, deleted),
+        sessionsPanel(context, user, sessions),
+        !deleted && context.canChange ? adminRolePanel(context, user) : null,
         apiRolesPanel(context, user, apiRoles, apis, deleted),
         panel('Groups',
             hint('Memberships are managed on the page of the Group.'),
             table([
                 { label: 'Group', render: group => group.displayName },
                 { label: 'Name', render: group => h('code', { text: group.name }) }
-            ], groups, { href: context.can('groups.read') ? group => `#/groups/${group.id}` : undefined, empty: 'The User is in no Group.' })),
-        panel('Effective Permissions',
-            hint('Everything the User may do, and the Roles that grant it.'),
-            table([
-                { label: 'Permission', render: permission => h('code', { class: 'token', text: permission.name }) },
-                {
-                    label: 'Granted by', render: permission => h('span', { class: 'badge-row' }, permission.grantedBy.map(role => role.isDirect
-                        ? badge(`${role.displayName} · direct`)
-                        : badge(`${role.displayName} · through ${role.groups.map(group => group.displayName).join(', ')}`)))
-                }
-            ], permissions, { empty: 'The User has no Permissions.' })),
+            ], groups, { href: group => `#/groups/${group.id}`, empty: 'The User is in no Group.' })),
         consentsPanel(context, user, consents),
-        !deleted && context.me.passwordEnabled && context.can('users.set-password') ? panel('Password', form([
+        !deleted && context.me.passwordEnabled && context.canChange ? panel('Password', form([
             {
                 name: 'password', label: 'New password', type: 'password', required: true, minLength: 12, maxLength: 128,
                 autocomplete: 'new-password', help: 'Signs the User out everywhere and revokes all their tokens.'
@@ -303,7 +290,7 @@ function emailVerificationActions(context, user) {
 function accessActions(context, user) {
     const actions = [];
 
-    if (user.invitationPending && user.state !== 'Deactivated' && context.me.emailEnabled && context.can('users.create')) {
+    if (user.invitationPending && user.state !== 'Deactivated' && context.me.emailEnabled && context.canChange) {
         actions.push(button('Send invitation again', async () => {
             if (await confirmed('Send invitation', `Send a new invitation to ${user.email}? Earlier invitations stop working.`)) {
                 run(() => api('POST', `/users/${user.id}/invitation`), 'The invitation was sent.');
@@ -311,7 +298,7 @@ function accessActions(context, user) {
         }));
     }
 
-    if (!user.invitationPending && !user.hasSignInMethod && user.state !== 'Deactivated' && context.me.emailEnabled && context.can('users.create')) {
+    if (!user.invitationPending && !user.hasSignInMethod && user.state !== 'Deactivated' && context.me.emailEnabled && context.canChange) {
         actions.push(button('Send setup link', async () => {
             if (await confirmed('Send setup link', `Send ${user.email} a link to set up how they sign in? Earlier links stop working.`)) {
                 run(() => api('POST', `/users/${user.id}/invitation`), 'The setup link was sent.');
@@ -319,7 +306,7 @@ function accessActions(context, user) {
         }));
     }
 
-    if (context.can('users.manage-access')) {
+    if (context.canChange) {
         if (user.state === 'Deactivated') {
             actions.push(button('Activate', () => run(() => api('POST', `/users/${user.id}/activate`), 'The User was activated.', context)));
         } else {
@@ -341,7 +328,7 @@ function accessActions(context, user) {
         }));
     }
 
-    if (context.can('users.delete') && user.id !== context.me.id) {
+    if (context.canChange && user.id !== context.me.id) {
         actions.push(button('Delete', async () => {
             if (await confirmed('Delete', `Delete ${user.email}? This cannot be undone.`)) {
                 run(() => api('DELETE', `/users/${user.id}`), 'The User was deleted.')
@@ -357,7 +344,7 @@ function mfaPanel(context, user, mfa, deleted) {
     const app = mfa.authenticatorApp;
     const codes = mfa.recoveryCodes;
     const passkeys = mfa.passkeys ?? [];
-    const canChange = !deleted && context.can('users.reset-mfa');
+    const canChange = !deleted && context.canChange;
     const canReset = canChange && (app || codes || passkeys.length > 0);
 
     return panel('Two-step verification',
@@ -396,7 +383,7 @@ function mfaPanel(context, user, mfa, deleted) {
 }
 
 function linkedAccountsPanel(context, user, identities, deleted) {
-    const canRemove = !deleted && context.can('users.manage-access');
+    const canRemove = !deleted && context.canChange;
 
     return panel('Linked accounts',
         hint(user.hasPassword
@@ -419,43 +406,46 @@ function linkedAccountsPanel(context, user, identities, deleted) {
                     : null
             }
         ], identities, {
-            href: context.can('identity-providers.read') ? identity => `#/identity-providers/${identity.providerId}` : undefined,
+            href: identity => `#/identity-providers/${identity.providerId}`,
             empty: 'No accounts are linked.'
         }));
 }
 
-function rolesPanel(context, user, roles, allRoles, deleted) {
-    const canAssign = context.can('users.assign-roles') && !deleted;
-    const assigned = new Set(roles.filter(role => role.isDirect).map(role => role.id));
-    const available = allRoles.filter(role => !assigned.has(role.id));
-    const roleSelect = h('select', { 'aria-label': 'Role' }, available.map(role => h('option', { value: role.id }, `${role.displayName} (${role.name})`)));
+function adminRolePanel(context, user) {
+    const none = 'None';
 
-    return panel('Roles',
-        table([
-            { label: 'Role', render: role => role.displayName },
-            { label: 'From', render: role => h('span', { class: 'badge-row' }, role.isDirect ? badge('Direct', 'ok') : null, role.groups.map(group => badge(group.displayName))) },
-            {
-                label: '', class: 'actions-cell', render: role => canAssign && role.isDirect
-                    ? button('Remove', () => run(() => api('DELETE', `/users/${user.id}/roles/${role.id}`), 'The Role was removed.', context), 'small')
-                    : null
+    return panel('Admin role',
+        hint('Viewers see everything in the admin interface, also the audit log. Administrators can also change everything. Users without an admin role only sign in to your applications.'),
+        form([{
+            name: 'role', label: 'Role', type: 'select', value: user.role ?? none,
+            options: [none, 'Viewer', 'Administrator'].map(value => ({ value, label: value }))
+        }], 'Save', async ({ role }) => {
+            const path = `/users/${user.id}/role`;
+
+            // Nobody locks themselves out by a slip: afterwards only another administrator can undo it.
+            if (user.id === context.me.id && role !== 'Administrator'
+                && !await confirmed('Give up', 'Give up your own administrator role? You can no longer change anything, and only another administrator can give it back.')) {
+                return;
             }
-        ], roles, { href: context.can('roles.read') ? role => `#/roles/${role.id}` : undefined, empty: 'The User has no Roles.' }),
-        canAssign && available.length > 0
-            ? h('div', { class: 'inline add-row' },
-                roleSelect,
-                button('Assign Role', () => run(() => api('PUT', `/users/${user.id}/roles/${roleSelect.value}`), 'The Role was assigned.', context), 'primary'))
-            : null);
+
+            const saved = await run(() => (role === none ? api('DELETE', path) : api('PUT', path, { role })), 'The admin role was saved.', user.id === context.me.id ? undefined : context);
+
+            // The own rights are loaded once at the start.
+            if (saved !== undefined && user.id === context.me.id) {
+                window.location.reload();
+            }
+        }));
 }
 
 function apiRolesPanel(context, user, apiRoles, apis, deleted) {
-    const canAssign = context.can('users.assign-api-roles') && !deleted;
+    const canAssign = context.canChange && !deleted;
     const assigned = new Set(apiRoles.filter(apiRole => apiRole.isDirect).map(apiRole => apiRole.id));
 
     return panel('API Roles',
         hint('Roles that APIs define for themselves. Tokens meant for an API carry the User\'s Roles of that API in the roles claim.'),
         table([
             { label: 'Role', render: apiRole => h('span', { class: 'badge-row' }, apiRole.displayName, h('code', { text: apiRole.name })) },
-            apiColumn(context),
+            apiColumn(),
             { label: 'From', render: apiRole => h('span', { class: 'badge-row' }, apiRole.isDirect ? badge('Direct', 'ok') : null, apiRole.groups.map(group => badge(group.displayName))) },
             {
                 label: '', class: 'actions-cell', render: apiRole => canAssign && apiRole.isDirect
@@ -490,18 +480,18 @@ function sessionsPanel(context, user, sessions) {
             { label: 'Methods', render: session => h('span', { class: 'badge-row' }, session.authenticationMethods.map(method => h('code', { class: 'token', text: method }))) },
             { label: 'Applications', render: session => session.clients.length > 0 ? h('span', { class: 'badge-row' }, session.clients.map(client => badge(client.clientName))) : '–' },
             {
-                label: '', class: 'actions-cell', render: session => button('Sign out', async () => {
-                    if (await confirmed('Sign out Session', `Sign ${user.email} out of ${deviceName(session)}? The tokens of the applications used in this Session stop working.`)) {
-                        run(() => api('DELETE', `/users/${user.id}/sessions/${session.id}`), 'The Session was signed out.', context);
-                    }
-                }, 'small destructive')
+                label: '', class: 'actions-cell', render: session => context.canChange
+                    ? button('Sign out', async () => {
+                        if (await confirmed('Sign out Session', `Sign ${user.email} out of ${deviceName(session)}? The tokens of the applications used in this Session stop working.`)) {
+                            run(() => api('DELETE', `/users/${user.id}/sessions/${session.id}`), 'The Session was signed out.', context);
+                        }
+                    }, 'small destructive')
+                    : null
             }
         ], sessions, { empty: 'The User is not signed in anywhere.' }));
 }
 
 function consentsPanel(context, user, consents) {
-    const canRevoke = context.can('users.manage-access');
-
     return panel('Consents',
         hint('The applications the User allowed to access their account. Revoking a Consent also revokes the application\'s tokens for the User, who is asked again on the next sign-in.'),
         table([
@@ -509,7 +499,7 @@ function consentsPanel(context, user, consents) {
             { label: 'Scopes', render: consent => h('span', { class: 'badge-row' }, consent.scopes.map(scope => h('code', { class: 'token', text: scope.name }))) },
             { label: 'Allowed', render: consent => formatDate(consent.createdAt) },
             {
-                label: '', class: 'actions-cell', render: consent => canRevoke
+                label: '', class: 'actions-cell', render: consent => context.canChange
                     ? button('Revoke', async () => {
                         if (await confirmed('Revoke Consent', `Revoke the Consent of ${user.email} for ${consent.clientName}? Its tokens for the User stop working.`)) {
                             run(() => api('DELETE', `/users/${user.id}/consents/${consent.clientId}`), 'The Consent was revoked.', context);
@@ -517,5 +507,5 @@ function consentsPanel(context, user, consents) {
                     }, 'small')
                     : null
             }
-        ], consents, { href: context.can('clients.read') ? consent => `#/clients/${consent.clientId}` : undefined, empty: 'The User has not allowed any application.' }));
+        ], consents, { href: consent => `#/clients/${consent.clientId}`, empty: 'The User has not allowed any application.' }));
 }

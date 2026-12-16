@@ -11,12 +11,6 @@ namespace Authora.Infrastructure.Seeding;
 /// </summary>
 internal static partial class SeedLog
 {
-    [LoggerMessage(EventId = 7001, Level = LogLevel.Information, Message = "Seeded {Count} new Permissions.")]
-    public static partial void PermissionsSeeded(this ILogger logger, int count);
-
-    [LoggerMessage(EventId = 7002, Level = LogLevel.Information, Message = "Created the administrator Role {RoleId}.")]
-    public static partial void AdministratorRoleCreated(this ILogger logger, Guid roleId);
-
     [LoggerMessage(EventId = 7003, Level = LogLevel.Information, Message = "Created the System Scope {ScopeId} ({ScopeName}).")]
     public static partial void SystemScopeCreated(this ILogger logger, Guid scopeId, string scopeName);
 

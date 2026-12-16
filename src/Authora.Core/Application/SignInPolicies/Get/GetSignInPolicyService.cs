@@ -27,7 +27,6 @@ public sealed class GetSignInPolicyService(ISignInPolicyRepository policyReposit
             policy.EmailCodeEnabled,
             policy.PasskeyEnabled,
             policy.RequireMfa,
-            policy.EmailCodeAfterPassword,
             emailSender.IsEnabled,
             policy.ModifiedAt);
     }
@@ -40,7 +39,6 @@ public sealed class GetSignInPolicyService(ISignInPolicyRepository policyReposit
 /// <param name="EmailCodeEnabled" example="false">Whether Users sign in with a code sent to their verified Email.</param>
 /// <param name="PasskeyEnabled" example="false">Whether Users sign in with a passkey alone.</param>
 /// <param name="RequireMfa" example="false">Whether every User needs multi-factor authentication.</param>
-/// <param name="EmailCodeAfterPassword" example="false">Whether Users without a second factor enter a code sent by email after the password.</param>
 /// <param name="EmailEnabled" example="true">Whether email delivery is configured, which codes by email need.</param>
 /// <param name="ModifiedAt">When the policy was last changed, in UTC, or null.</param>
 public sealed record SignInPolicyResponse(
@@ -48,6 +46,5 @@ public sealed record SignInPolicyResponse(
     bool EmailCodeEnabled,
     bool PasskeyEnabled,
     bool RequireMfa,
-    bool EmailCodeAfterPassword,
     bool EmailEnabled,
     DateTime? ModifiedAt);

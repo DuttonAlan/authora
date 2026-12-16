@@ -2,13 +2,13 @@
 
 This guide shows what to back up, how, and how to restore Authora without bringing revoked sessions and tokens back to life.
 
-Every change to Authora is tested with these steps: `tests/upgrade/run.sh` restores a backup of the same version and one of the previous release.
+Every change to Authora is tested with these steps: `tests/upgrade/run.sh` restores a backup of the same version and, if it can be upgraded, one of the previous release.
 
 ## What to back up
 
 | What | How | Why |
 |---|---|---|
-| The PostgreSQL database | `pg_dump`, or continuous archiving for point-in-time recovery | Users, Clients, Roles, Scopes, the encrypted signing keys and the audit log. |
+| The PostgreSQL database | `pg_dump`, or continuous archiving for point-in-time recovery | Users, Clients, API Roles, Scopes, the encrypted signing keys and the audit log. |
 | The Data Protection keys | The directory of `Authora:DataProtection:KeysPath` and the certificate that encrypts it, with its password, separately from the database | The secrets of the Users' authenticator apps and the private signing keys are encrypted with these keys. Never store both backups together: that would allow forging ID Tokens. A database restored without them has secrets nobody can read; Authora then replaces the signing keys with a new one, which every Client has to fetch from the JWKS. |
 | The configuration | Infrastructure as code and your secret store | Connection string, Issuer, proxy and key settings. |
 
@@ -48,5 +48,5 @@ The backup user needs read access to the schemas `identity`, `auth` and `audit`.
 
    This also ends open invitations and reset links; send those invitations again.
 
-5. **Check for changes the backup undid.** Users who were deactivated or deleted, Roles that were removed or Client Secrets that were revoked after the backup was taken are back. So are authenticator apps that were removed or reset, and recovery codes that were used or replaced. Use the audit events of that period, if you still have them in your log system, and repeat those changes.
+5. **Check for changes the backup undid.** Users who were deactivated or deleted, admin roles that were removed or Client Secrets that were revoked after the backup was taken are back. So are authenticator apps that were removed or reset, and recovery codes that were used or replaced. Use the audit events of that period, if you still have them in your log system, and repeat those changes.
 6. **Start Authora** and check `GET /health`.

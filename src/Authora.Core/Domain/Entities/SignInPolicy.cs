@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Domain.Exceptions;
-
 namespace Authora.Core.Domain.Entities;
 
 /// <summary>
@@ -52,12 +50,6 @@ public sealed class SignInPolicy
     public bool RequireMfa { get; private set; }
 
     /// <summary>
-    ///     Whether Users without an authenticator app or passkey enter a code sent to their Email after the password.
-    ///     It does not count as multi-factor authentication: whoever controls the mailbox can also reset the password.
-    /// </summary>
-    public bool EmailCodeAfterPassword { get; private set; }
-
-    /// <summary>
     ///     Date and time of creation in UTC.
     /// </summary>
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
@@ -85,22 +77,12 @@ public sealed class SignInPolicy
     /// <param name="emailCodeEnabled">See <see cref="EmailCodeEnabled"/>.</param>
     /// <param name="passkeyEnabled">See <see cref="PasskeyEnabled"/>.</param>
     /// <param name="requireMfa">See <see cref="RequireMfa"/>.</param>
-    /// <param name="emailCodeAfterPassword">See <see cref="EmailCodeAfterPassword"/>.</param>
-    /// <exception cref="DomainValidationException">Thrown when a code is to follow the password, but passwords are off.</exception>
-    public void Update(bool passwordEnabled, bool emailCodeEnabled, bool passkeyEnabled, bool requireMfa, bool emailCodeAfterPassword)
+    public void Update(bool passwordEnabled, bool emailCodeEnabled, bool passkeyEnabled, bool requireMfa)
     {
-        if (emailCodeAfterPassword && !passwordEnabled)
-        {
-            throw new DomainValidationException(
-                "A code by email after the password needs sign-in with a password.",
-                nameof(emailCodeAfterPassword));
-        }
-
         PasswordEnabled = passwordEnabled;
         EmailCodeEnabled = emailCodeEnabled;
         PasskeyEnabled = passkeyEnabled;
         RequireMfa = requireMfa;
-        EmailCodeAfterPassword = emailCodeAfterPassword;
     }
 
     /// <summary>
@@ -110,7 +92,7 @@ public sealed class SignInPolicy
     public string Describe()
     {
         return $"Password {OnOff(PasswordEnabled)}, code by email {OnOff(EmailCodeEnabled)}, passkey {OnOff(PasskeyEnabled)}, "
-            + $"multi-factor authentication for everyone {OnOff(RequireMfa)}, code by email after the password {OnOff(EmailCodeAfterPassword)}";
+            + $"multi-factor authentication for everyone {OnOff(RequireMfa)}";
     }
 
     private static string OnOff(bool value) => value ? "on" : "off";

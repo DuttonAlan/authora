@@ -9,7 +9,6 @@ using Authora.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Infrastructure.Auditing;
 
@@ -23,7 +22,7 @@ namespace Authora.Infrastructure.Auditing;
 ///         <c>audit.chain</c>. Until it runs, a new event can be changed without a trace.
 ///     </para>
 ///     <para>
-///         Only events since the newest sealed event minus <see cref="AuditChainOptions.LateEventWindow"/> are
+///         Only events since the newest sealed event minus <see cref="AuditChainSchedule.LateEventWindow"/> are
 ///         considered, so the lookup stays small. The first run seals all existing events. Safe to run on several
 ///         instances at the same time: they take turns under a lock, which the cleanup of old events takes too.
 ///     </para>
@@ -33,15 +32,18 @@ namespace Authora.Infrastructure.Auditing;
 ///     </para>
 /// </remarks>
 /// <param name="context">The DbContext to read the events and add the links.</param>
-/// <param name="options">The batch size.</param>
 /// <param name="timeProvider">The clock for the time of sealing.</param>
 /// <param name="logger">The Logger to write the checkpoints.</param>
 public sealed class AuditChainSealer(
     AuthoraContext context,
-    IOptions<AuditChainOptions> options,
     TimeProvider timeProvider,
     ILogger<AuditChainSealer> logger)
 {
+    /// <summary>
+    ///     How many events are sealed per batch. Only tests change it.
+    /// </summary>
+    public int BatchSize { get; internal set; } = AuditChainSchedule.BatchSize;
+
     /// <summary>
     ///     Seals all events that are not sealed yet.
     /// </summary>
@@ -49,16 +51,15 @@ public sealed class AuditChainSealer(
     /// <returns>The number of sealed events.</returns>
     public async Task<int> SealAsync(CancellationToken cancellationToken = default)
     {
-        var batchSize = options.Value.BatchSize;
         var total = 0;
         int sealedEvents;
 
         do
         {
-            sealedEvents = await SealBatchAsync(batchSize, cancellationToken);
+            sealedEvents = await SealBatchAsync(BatchSize, cancellationToken);
             total += sealedEvents;
         }
-        while (sealedEvents == batchSize);
+        while (sealedEvents == BatchSize);
 
         return total;
     }
@@ -90,7 +91,7 @@ public sealed class AuditChainSealer(
                 .FirstOrDefaultAsync(cancellationToken);
 
             var newest = lastOccurredAt is { } occurredAt && occurredAt < last.SealedAt ? occurredAt : last.SealedAt;
-            var since = newest - AuditChainOptions.LateEventWindow;
+            var since = newest - AuditChainSchedule.LateEventWindow;
             unsealed = unsealed.Where(auditEvent => auditEvent.OccurredAt >= since);
         }
 

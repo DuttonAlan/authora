@@ -5,7 +5,6 @@
 using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Consents;
 using Authora.Core.Application.Consents.GetAll;
 using Authora.Core.Application.Consents.Revoke;
@@ -14,7 +13,6 @@ using Authora.Core.Application.Paging;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
 using Authora.Core.Application.Users.AssignApiRole;
-using Authora.Core.Application.Users.AssignRole;
 using Authora.Core.Application.Users.Create;
 using Authora.Core.Application.Users.Deactivate;
 using Authora.Core.Application.Users.Delete;
@@ -23,14 +21,11 @@ using Authora.Core.Application.Users.GetAll;
 using Authora.Core.Application.Users.GetApiRoles;
 using Authora.Core.Application.Users.GetExternalIdentities;
 using Authora.Core.Application.Users.GetGroups;
-using Authora.Core.Application.Users.GetPermissions;
-using Authora.Core.Application.Users.GetRoles;
 using Authora.Core.Application.Users.GetSessions;
 using Authora.Core.Application.Users.MarkEmailVerified;
 using Authora.Core.Application.Users.RemoveApiRole;
 using Authora.Core.Application.Users.RemoveExternalIdentity;
 using Authora.Core.Application.Users.RemovePasskey;
-using Authora.Core.Application.Users.RemoveRole;
 using Authora.Core.Application.Users.ResetMfa;
 using Authora.Core.Application.Users.RevokeSession;
 using Authora.Core.Application.Users.RevokeSessions;
@@ -38,6 +33,7 @@ using Authora.Core.Application.Users.SendEmailVerification;
 using Authora.Core.Application.Users.SendInvitation;
 using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
+using Authora.Core.Application.Users.SetRole;
 using Authora.Core.Application.Users.Unlock;
 using Authora.Core.Application.Users.Update;
 using Authora.Core.Domain.Enums;
@@ -51,23 +47,19 @@ namespace Authora.Api.Controllers;
 ///     Provides the Endpoints to do User related operations.
 /// </summary>
 /// <param name="activateUserService">The Service to activate the User.</param>
-/// <param name="assignRoleService">The Service to assign a Role to the User.</param>
 /// <param name="assignUserApiRoleService">The Service to assign an API Role to the User.</param>
 /// <param name="createUserService">The Service to create the User.</param>
 /// <param name="deactivateUserService">The Service to deactivate the User.</param>
 /// <param name="deleteUserService">The Service to delete the User.</param>
 /// <param name="getAllUsersService">The Service to get all Users.</param>
-/// <param name="getEffectivePermissionsService">The Service to get the effective Permissions of the User.</param>
 /// <param name="getUserExternalIdentitiesService">The Service to get the linked accounts of the User.</param>
 /// <param name="getMfaStatusService">The Service to get the multi-factor authentication of the User.</param>
 /// <param name="getUserConsentsService">The Service to get the Consents of the User.</param>
 /// <param name="getUserGroupsService">The Service to get the Groups of the User.</param>
 /// <param name="getUserApiRolesService">The Service to get the API Roles of the User.</param>
-/// <param name="getUserRolesService">The Service to get the Roles of the User.</param>
 /// <param name="getUserSessionsService">The Service to get the active Sessions of the User.</param>
 /// <param name="getUserService">The Service to get the User.</param>
 /// <param name="markEmailVerifiedService">The Service to mark the Email of the User as verified.</param>
-/// <param name="removeRoleService">The Service to remove a Role from the User.</param>
 /// <param name="removeUserApiRoleService">The Service to remove an API Role from the User.</param>
 /// <param name="removeUserExternalIdentityService">The Service to remove a linked account of the User.</param>
 /// <param name="removeUserPasskeyService">The Service to remove a passkey of the User.</param>
@@ -79,6 +71,7 @@ namespace Authora.Api.Controllers;
 /// <param name="sendInvitationService">The Service to send the invitation of a User again.</param>
 /// <param name="sendPasswordResetService">The Service to send the User a password reset link.</param>
 /// <param name="setPasswordService">The Service to set the password of the User.</param>
+/// <param name="setRoleService">The Service to set the admin role of the User.</param>
 /// <param name="unlockUserService">The Service to unlock the User.</param>
 /// <param name="updateUserService">The Service to update the User.</param>
 [ApiController]
@@ -87,23 +80,19 @@ namespace Authora.Api.Controllers;
 [Tags("Users")]
 public sealed class UsersController(
     ActivateUserService activateUserService,
-    AssignRoleService assignRoleService,
     AssignUserApiRoleService assignUserApiRoleService,
     CreateUserService createUserService,
     DeactivateUserService deactivateUserService,
     DeleteUserService deleteUserService,
     GetAllUsersService getAllUsersService,
-    GetEffectivePermissionsService getEffectivePermissionsService,
     GetUserExternalIdentitiesService getUserExternalIdentitiesService,
     GetMfaStatusService getMfaStatusService,
     GetUserConsentsService getUserConsentsService,
     GetUserGroupsService getUserGroupsService,
     GetUserApiRolesService getUserApiRolesService,
-    GetUserRolesService getUserRolesService,
     GetUserSessionsService getUserSessionsService,
     GetUserService getUserService,
     MarkEmailVerifiedService markEmailVerifiedService,
-    RemoveRoleService removeRoleService,
     RemoveUserApiRoleService removeUserApiRoleService,
     RemoveUserExternalIdentityService removeUserExternalIdentityService,
     RemoveUserPasskeyService removeUserPasskeyService,
@@ -115,6 +104,7 @@ public sealed class UsersController(
     SendInvitationService sendInvitationService,
     SendPasswordResetService sendPasswordResetService,
     SetPasswordService setPasswordService,
+    SetRoleService setRoleService,
     UnlockUserService unlockUserService,
     UpdateUserService updateUserService) : ControllerBase
 {
@@ -143,7 +133,6 @@ public sealed class UsersController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Create)]
     public async Task<IActionResult> Create(
         CreateUserRequest request,
         CancellationToken cancellationToken)
@@ -168,15 +157,12 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content.</returns>
     /// <response code="204">Responds with no content once the User was deleted, or if no User with the given Id exists.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="409">Responds with problem details if the User is the last administrator.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Delete)]
     public async Task<IActionResult> Delete(
         Guid id,
         CancellationToken cancellationToken)
@@ -205,7 +191,6 @@ public sealed class UsersController(
     [ProducesResponseType<PagedResponse<GetAllUsersResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetAll(
         [FromQuery] UserState? state,
         [FromQuery, StringLength(254)] string? search,
@@ -235,7 +220,6 @@ public sealed class UsersController(
     [ProducesResponseType<GetUserResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> Get(
         Guid id,
         CancellationToken cancellationToken)
@@ -268,7 +252,6 @@ public sealed class UsersController(
     /// <response code="200">Responds with whether the new invitation was sent, if the Email of an invited User was changed.</response>
     /// <response code="204">Responds with no content once the User was updated.</response>
     /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or the new Email is already used by another User.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
@@ -277,11 +260,9 @@ public sealed class UsersController(
     [ProducesResponseType<UpdateUserResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Update)]
     public async Task<IActionResult> Update(
         Guid id,
         UpdateUserRequest request,
@@ -303,17 +284,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the User is deactivated.</returns>
     /// <response code="204">Responds with no content once the User was deactivated.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted or the last administrator.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/deactivate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> Deactivate(
         Guid id,
         CancellationToken cancellationToken)
@@ -333,17 +311,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the User is activated.</returns>
     /// <response code="204">Responds with no content once the User was activated.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/activate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> Activate(
         Guid id,
         CancellationToken cancellationToken)
@@ -363,17 +338,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the User is unlocked.</returns>
     /// <response code="204">Responds with no content once the User was unlocked.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/unlock")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> Unlock(
         Guid id,
         CancellationToken cancellationToken)
@@ -393,17 +365,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the Sessions are revoked.</returns>
     /// <response code="204">Responds with no content once the Sessions were revoked.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted. Its Sessions were already revoked on deletion.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/revoke-sessions")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> RevokeSessions(
         Guid id,
         CancellationToken cancellationToken)
@@ -433,7 +402,6 @@ public sealed class UsersController(
     [ProducesResponseType<IReadOnlyList<UserSessionResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> GetSessions(
         Guid id,
         CancellationToken cancellationToken)
@@ -457,15 +425,12 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the Session is revoked.</returns>
     /// <response code="204">Responds with no content once the Session was revoked, or if it had already ended.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists, or the User has no Session with the given Id.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/sessions/{sessionId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> RevokeSession(
         Guid id,
         Guid sessionId,
@@ -489,7 +454,6 @@ public sealed class UsersController(
     /// <returns>204 No Content once the password is set.</returns>
     /// <response code="204">Responds with no content once the password was set.</response>
     /// <response code="400">Responds with validation problem details if the password is too short, too long, too common or known from a data breach.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
@@ -497,11 +461,9 @@ public sealed class UsersController(
     [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.SetPassword)]
     public async Task<IActionResult> SetPassword(
         Guid id,
         SetPasswordRequest request,
@@ -516,26 +478,23 @@ public sealed class UsersController(
     ///     Sends the invitation of a User again, e.g. after it expired.
     /// </summary>
     /// <remarks>
-    ///     Only for Users whose <c>invitationPending</c> is true. The link works for <c>Authora:Invitations:LinkLifetime</c>
-    ///     (7 days by default), and earlier invitations stop working. Needs email delivery (<c>Authora:Email:Host</c>).
+    ///     Only for Users whose <c>invitationPending</c> is true. The link works for 7 days,
+    ///     and earlier invitations stop working. Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the mail server accepted the email.</returns>
     /// <response code="204">Responds with no content once the mail server accepted the email.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if email delivery is not configured, the User is deleted or deactivated, or already has a password or signed in.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     /// <response code="502">Responds with problem details if the mail server could not be reached or rejected the email.</response>
     [HttpPost("{id:guid}/invitation")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Create)]
     public async Task<IActionResult> SendInvitation(
         Guid id,
         CancellationToken cancellationToken)
@@ -549,8 +508,7 @@ public sealed class UsersController(
     ///     Sends the User a link to choose a new password.
     /// </summary>
     /// <remarks>
-    ///     The email goes to the User's current address, and the link works for <c>Authora:PasswordReset:LinkLifetime</c>
-    ///     (30 minutes by default). Earlier reset links of the User stop working. The current password keeps working until
+    ///     The email goes to the User's current address, and the link works for 30 minutes. Earlier reset links of the User stop working. The current password keeps working until
     ///     the User sets a new one with the link; that signs the User out everywhere and ends a lockout.
     ///     Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
@@ -558,19 +516,16 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the mail server accepted the email.</returns>
     /// <response code="204">Responds with no content once the mail server accepted the email.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if email delivery is not configured, or the User is deleted or deactivated.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     /// <response code="502">Responds with problem details if the mail server could not be reached or rejected the email.</response>
     [HttpPost("{id:guid}/password-reset")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, "application/problem+json")]
-    [Authorize(PermissionNames.Users.SetPassword)]
     public async Task<IActionResult> SendPasswordReset(
         Guid id,
         CancellationToken cancellationToken)
@@ -586,26 +541,23 @@ public sealed class UsersController(
     /// <remarks>
     ///     A link is already sent by itself when a User is created or their Email changes (unless
     ///     <c>Authora:EmailVerification:SendAutomatically</c> is false); use this to send another one, e.g. after it
-    ///     expired. The link works for <c>Authora:EmailVerification:LinkLifetime</c> (24 hours by default), and earlier
+    ///     expired. The link works for 24 hours, and earlier
     ///     verification links of the User stop working. Needs email delivery (<c>Authora:Email:Host</c>).
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the mail server accepted the email.</returns>
     /// <response code="204">Responds with no content once the mail server accepted the email.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if email delivery is not configured, the User is deleted or deactivated, or their Email is already verified.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     /// <response code="502">Responds with problem details if the mail server could not be reached or rejected the email.</response>
     [HttpPost("{id:guid}/email-verification")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Update)]
     public async Task<IActionResult> SendEmailVerification(
         Guid id,
         CancellationToken cancellationToken)
@@ -627,17 +579,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the Email is marked as verified.</returns>
     /// <response code="204">Responds with no content once the Email is marked as verified.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/email-verified")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Update)]
     public async Task<IActionResult> MarkEmailVerified(
         Guid id,
         CancellationToken cancellationToken)
@@ -648,93 +597,63 @@ public sealed class UsersController(
     }
 
     /// <summary>
-    ///     Gets the effective Roles of the User based on the given Id.
+    ///     Gives the User an admin role.
     /// </summary>
     /// <remarks>
-    ///     Returns the Roles assigned to the User directly and the Roles of the Groups of the User.
-    ///     For each Role, <c>isDirect</c> and <c>groups</c> tell where the User has it from.
+    ///     <c>Viewer</c> reads everything in the admin API and changes nothing, <c>Administrator</c> does everything. It
+    ///     replaces the role the User has and takes effect on their next request.
+    ///     This operation is idempotent: setting the role the User already has also succeeds.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="request">The request with the admin role.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>200 OK with the Roles of the User.</returns>
-    /// <response code="200">Responds with the Roles of the User ordered by their Name, or an empty list if the User has no Roles.</response>
+    /// <returns>204 No Content once the User has the role.</returns>
+    /// <response code="204">Responds with no content once the User has the role.</response>
+    /// <response code="400">Responds with validation problem details if the role is missing or unknown.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if the User is deleted, or is the last administrator.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpGet("{id:guid}/roles")]
-    [ProducesResponseType<IReadOnlyList<EffectiveRoleResponse>>(StatusCodes.Status200OK, "application/json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
-    public async Task<IActionResult> GetRoles(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var roles = await getUserRolesService.ExecuteAsync(id, cancellationToken);
-
-        return Ok(roles);
-    }
-
-    /// <summary>
-    ///     Assigns a Role to the User.
-    /// </summary>
-    /// <remarks>
-    ///     This operation is idempotent: assigning a Role that is already assigned also succeeds.
-    /// </remarks>
-    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
-    /// <param name="roleId" example="0199d1a2-7c3e-7b4a-9f10-2c963f66afa6">Id of the Role.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content once the Role is assigned.</returns>
-    /// <response code="204">Responds with no content once the Role was assigned.</response>
-    /// <response code="403">Responds with problem details if the Role is the administrator Role, or the Role or the User has Permissions that the caller does not hold. Administrators are exempt.</response>
-    /// <response code="404">Responds with problem details if no User or no Role with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the User is deleted.</response>
-    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpPut("{id:guid}/roles/{roleId:guid}")]
+    [HttpPut("{id:guid}/role")]
+    [Consumes("application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignRoles)]
-    public async Task<IActionResult> AssignRole(
+    public async Task<IActionResult> SetRole(
         Guid id,
-        Guid roleId,
+        SetRoleRequest request,
         CancellationToken cancellationToken)
     {
-        await assignRoleService.ExecuteAsync(id, roleId, cancellationToken);
+        await setRoleService.ExecuteAsync(id, request.Role, cancellationToken);
 
         return NoContent();
     }
 
     /// <summary>
-    ///     Removes a Role from the User.
+    ///     Removes the admin role of the User, so they no longer have access to the admin API.
     /// </summary>
     /// <remarks>
-    ///     This operation is idempotent: removing a Role that is not assigned also succeeds.
-    ///     The administrator Role cannot be removed from the last administrator.
+    ///     This operation is idempotent: it also succeeds if the User has no role.
+    ///     The last administrator cannot lose their role.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
-    /// <param name="roleId" example="0199d1a2-7c3e-7b4a-9f10-2c963f66afa6">Id of the Role.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content once the Role is removed.</returns>
-    /// <response code="204">Responds with no content once the Role was removed, or if the Role was not assigned.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <returns>204 No Content once the User has no role.</returns>
+    /// <response code="204">Responds with no content once the role was removed, or if the User had none.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the User is deleted, or the User is the last administrator.</response>
+    /// <response code="409">Responds with problem details if the User is deleted, or is the last administrator.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpDelete("{id:guid}/roles/{roleId:guid}")]
+    [HttpDelete("{id:guid}/role")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignRoles)]
     public async Task<IActionResult> RemoveRole(
         Guid id,
-        Guid roleId,
         CancellationToken cancellationToken)
     {
-        await removeRoleService.ExecuteAsync(id, roleId, cancellationToken);
+        await setRoleService.ExecuteAsync(id, role: null, cancellationToken);
 
         return NoContent();
     }
@@ -757,7 +676,6 @@ public sealed class UsersController(
     [ProducesResponseType<IReadOnlyList<EffectiveApiRoleResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetApiRoles(
         Guid id,
         CancellationToken cancellationToken)
@@ -771,26 +689,21 @@ public sealed class UsersController(
     ///     Assigns an API Role to the User.
     /// </summary>
     /// <remarks>
-    ///     API Roles hold no Permissions of Authora, so any caller with the Permission may assign them, as long as the
-    ///     caller holds all Permissions of the User and is not the User: only an administrator can assign API Roles
-    ///     to themselves. This operation is idempotent: assigning an API Role that is already assigned also succeeds.
+    ///     This operation is idempotent: assigning an API Role that is already assigned also succeeds.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the API Role is assigned.</returns>
     /// <response code="204">Responds with no content once the API Role was assigned.</response>
-    /// <response code="403">Responds with problem details if the User is the caller, has the administrator Role or has Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User or no API Role with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}/api-roles/{apiRoleId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignApiRoles)]
     public async Task<IActionResult> AssignApiRole(
         Guid id,
         Guid apiRoleId,
@@ -813,17 +726,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the API Role is removed.</returns>
     /// <response code="204">Responds with no content once the API Role was removed, or if it was not assigned directly.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/api-roles/{apiRoleId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignApiRoles)]
     public async Task<IActionResult> RemoveApiRole(
         Guid id,
         Guid apiRoleId,
@@ -832,33 +742,6 @@ public sealed class UsersController(
         await removeUserApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
 
         return NoContent();
-    }
-
-    /// <summary>
-    ///     Gets the effective Permissions of the User.
-    /// </summary>
-    /// <remarks>
-    ///     Returns the union of the Permissions of all Roles of the User, assigned directly or through a Group,
-    ///     and for each Permission the Roles it comes from and where the User has each of these Roles from.
-    /// </remarks>
-    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>200 OK with the effective Permissions of the User.</returns>
-    /// <response code="200">Responds with the Permissions of the User ordered by their Name, or an empty list if the User has none.</response>
-    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
-    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
-    [HttpGet("{id:guid}/permissions")]
-    [ProducesResponseType<IReadOnlyList<GetEffectivePermissionsResponse>>(StatusCodes.Status200OK, "application/json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
-    public async Task<IActionResult> GetPermissions(
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var permissions = await getEffectivePermissionsService.ExecuteAsync(id, cancellationToken);
-
-        return Ok(permissions);
     }
 
     /// <summary>
@@ -877,7 +760,6 @@ public sealed class UsersController(
     [ProducesResponseType<IReadOnlyList<UserGroupResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetGroups(
         Guid id,
         CancellationToken cancellationToken)
@@ -904,7 +786,6 @@ public sealed class UsersController(
     [ProducesResponseType<IReadOnlyList<ConsentResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetConsents(
         Guid id,
         CancellationToken cancellationToken)
@@ -931,7 +812,6 @@ public sealed class UsersController(
     [ProducesResponseType<MfaStatusResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetMfa(
         Guid id,
         CancellationToken cancellationToken)
@@ -954,17 +834,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the multi-factor authentication is reset.</returns>
     /// <response code="204">Responds with no content once the multi-factor authentication was reset.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or was changed by another request at the same time.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/mfa")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ResetMfa)]
     public async Task<IActionResult> ResetMfa(
         Guid id,
         CancellationToken cancellationToken)
@@ -987,17 +864,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the passkey is removed.</returns>
     /// <response code="204">Responds with no content once the passkey was removed.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists, or the User has no passkey with the given Id.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or was changed by another request at the same time.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/passkeys/{passkeyId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ResetMfa)]
     public async Task<IActionResult> RemovePasskey(
         Guid id,
         Guid passkeyId,
@@ -1021,15 +895,12 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the Consent is revoked.</returns>
     /// <response code="204">Responds with no content once the Consent was revoked, or if the User has no Consent for the Client.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/consents/{clientId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> RevokeConsent(
         Guid id,
         Guid clientId,
@@ -1057,7 +928,6 @@ public sealed class UsersController(
     [ProducesResponseType<IReadOnlyList<UserExternalIdentityResponse>>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.Read)]
     public async Task<IActionResult> GetExternalIdentities(
         Guid id,
         CancellationToken cancellationToken)
@@ -1080,17 +950,14 @@ public sealed class UsersController(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the link is removed.</returns>
     /// <response code="204">Responds with no content once the link was removed.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists, or the User has no linked account with the given Id.</response>
     /// <response code="409">Responds with problem details if the User is deleted, or has no password and no other linked account.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpDelete("{id:guid}/external-identities/{identityId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.ManageAccess)]
     public async Task<IActionResult> RemoveExternalIdentity(
         Guid id,
         Guid identityId,

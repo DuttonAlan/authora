@@ -26,7 +26,7 @@ public sealed class MfaOptions
     public string IssuerName { get; set; } = "Authora";
 
     /// <summary>
-    ///     Whether every User who holds a Permission of the admin API must sign in with multi-factor authentication.
+    ///     Whether every User with an admin role, Viewer or Administrator, must sign in with multi-factor authentication.
     ///     Defaults to <see langword="true"/>; <c>appsettings.Development.json</c> turns it off for development.
     /// </summary>
     /// <remarks>

@@ -27,7 +27,7 @@ This page explains what Authora protects, against whom, and the reasoning behind
 | `/oauth/token`, `/oauth/revoke` | Clients | Client authentication (Secret or PKCE), rate limit. |
 | `/oauth/introspect` | Confidential Clients | Client Secret, rate limit of its own; only tokens with a served Scope are reported. |
 | `/oauth/userinfo` | Clients | Access Token with `openid`. |
-| `/api/*` | Administrators, through a Client | Access Token with `authora.admin`, plus a Permission per action; nobody grants more than they hold. |
+| `/api/*` | Administrators, through a Client | Access Token with `authora.admin`, of a User with an admin role: Viewer reads, Administrator changes. |
 | `/admin/*` | Administrators' browsers | Static files and a backend for frontend; tokens never reach the browser. |
 | `/health`, `/health/live` | Anyone | Overall status only. |
 
@@ -61,24 +61,24 @@ A code or Refresh Token used twice revokes the whole Grant, because Authora cann
 
 When a Session is ended on purpose (signing out, signing out another device at `/account/security`, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction, and applications with a Back-Channel Logout URI are told. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
 
-The notifications carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators with `clients.update` can set the URI.
+The notifications carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators can set the URI.
 
 ### Users see where they are signed in
 
 The *Devices* section of `/account/security` lists every active Session of the User with its browser, operating system, IP address and the applications used in it, so a User notices a sign-in that was not theirs and ends it from the device they trust, without waiting for an administrator. The device description comes from the `User-Agent` header and can be faked; it helps a User recognize their own devices and is never used to decide anything.
 
-**Privacy:** the IP address of each sign-in is personal data under laws such as the GDPR. Authora stores it with the Session, together with the browser and operating system (never the full `User-Agent`), shows it only to the User and to administrators with `users.manage-access`, and deletes it with the Session row: the cleanup removes Sessions `Authora:Cleanup:Retention` (7 days by default) after they expired or were revoked. Behind a reverse proxy without [forwarded headers](../how-to/configure-a-reverse-proxy.md) it is the proxy's address. Mention it in your privacy notice. The IP addresses in the audit log are kept for `Authora:Cleanup:AuditRetention` instead.
+**Privacy:** the IP address of each sign-in is personal data under laws such as the GDPR. Authora stores it with the Session, together with the browser and operating system (never the full `User-Agent`), shows it only to the User and to Viewers and administrators, and deletes it with the Session row: the cleanup removes Sessions `Authora:Cleanup:Retention` (7 days by default) after they expired or were revoked. Behind a reverse proxy without [forwarded headers](../how-to/configure-a-reverse-proxy.md) it is the proxy's address. Mention it in your privacy notice. The IP addresses in the audit log are kept for `Authora:Cleanup:AuditRetention` instead.
 
 ### Users can take their data and leave
 
 A User downloads what Authora keeps about them at `/account/data` and deletes their account at `/account/delete`, without asking an administrator (see [Data export and account deletion](../reference/oauth-endpoints.md#data-export-and-account-deletion)). Both are designed for a Session that may have been taken over:
 
-- **Both need the person, not just their browser.** They ask for a sign-in within `Authora:SignIn:RecentAuthenticationWindow`, and for the User's second factor if they have one (a step-up). The export shows where and when the User signed in, so a taken-over Session alone must not get it.
+- **Both need the person, not just their browser.** They ask for a sign-in within the last 10 minutes, and for the User's second factor if they have one (a step-up). The export shows where and when the User signed in, so a taken-over Session alone must not get it.
 - **The export reveals nothing that signs in.** It contains no password, code, key or hash, only names, dates and addresses, so a stolen file cannot be turned into access. Of events where an administrator acted, it leaves out who and from where: that is the administrator's data, not the User's. Downloads are limited per User and recorded as `user.data-exported`, so repeated scraping stands out.
 - **Deleting also needs the Email typed out**, because it is final. A notice goes to the address the account had, so the owner learns of a deletion they did not make. The last administrator cannot delete themselves, under the same lock as every privilege change, so Authora is never left without one.
 - **Deleting ends everything at once.** It is the same soft delete an administrator uses: Sessions, Grants and tokens are revoked in one transaction and applications are told by back-channel logout; passkeys, the authenticator app, recovery codes and linked accounts are removed, so they cannot be reused; the name and Email are replaced, so the address is free for a new account. The audit log keeps the User Id, because it is insert-only by design and must still explain what happened.
 
-Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available. It is on for a new installation and off after an upgrade from a version without it, so Users of an existing installation do not get an irreversible action nobody decided on.
+Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available. It is on by default.
 
 ### Outgoing requests stay out of your network
 
@@ -88,9 +88,9 @@ Authora sends HTTP requests to two kinds of addresses that administrators choose
 
 Attackers try passwords from data breaches first, so NIST SP 800-63B recommends refusing them. Authora always refuses the 10,000 most common passwords, from a list that comes with it. The much larger check against *Pwned Passwords* is optional (`Authora:Passwords:BreachCheck:Enabled`), because it needs a request to another service:
 
-- **The password stays here.** Authora sends only the first 5 of the 40 hex characters of its SHA-1 hash (k-anonymity). The service answers with every known hash that starts with them, and Authora compares the rest itself. Padding hides the size of the answer from someone who watches the network. The service learns the IP address of the server and that someone chose a password, not who. To keep even that inside your network, run a mirror and set `Endpoint`.
-- **It fails open.** If the service is slow, unreachable or answers with something unexpected, the password is accepted and a warning is logged (event 9006, metric `authora.password.breach_checks` with `failed`). Otherwise an outage elsewhere would stop Users from changing a password, also one they change because it leaked. The length and the common passwords are checked either way. A wrong `Endpoint` would look the same as an outage, so Authora also requests one range at startup and logs an error (event 9007) if that fails.
-- **Strangers cannot trigger it.** The check runs only after the link of the email, the current password or the administrator's Permission was verified. A refused password does not use up the link.
+- **The password stays here.** Authora sends only the first 5 of the 40 hex characters of its SHA-1 hash (k-anonymity). The service answers with every known hash that starts with them, and Authora compares the rest itself. Padding hides the size of the answer from someone who watches the network. The service learns the IP address of the server and that someone chose a password, not who.
+- **It fails open.** If the service is slow, unreachable or answers with something unexpected, the password is accepted and a warning is logged (event 9006, metric `authora.password.breach_checks` with `failed`). Otherwise an outage elsewhere would stop Users from changing a password, also one they change because it leaked. The length and the common passwords are checked either way. A firewall that blocks the service would look the same as an outage, so Authora also requests one range at startup and logs an error (event 9007) if that fails.
+- **Strangers cannot trigger it.** The check runs only after the link of the email, the current password or the administrator's role was verified. A refused password does not use up the link.
 
 Existing passwords are not checked at sign-in.
 
@@ -114,7 +114,7 @@ The provider counts as the first factor, in place of the password. A User who en
 
 The flow is bound to the browser with `state`, a `nonce` and PKCE, kept in an encrypted, ten-minute, single-use cookie; the ID Token must be signed by a key of the provider and name the expected Issuer, Client and `nonce`. An account is identified by the provider's `sub`, never by its Email, so a provider that lets someone register any address cannot take over a User with that address (see [An Email never links an account](#an-email-never-links-an-account)). On the account page, accounts are only linked by a signed-in User with a recent authentication, and the response must arrive in the same Session, so a forged link response cannot attach an attacker's account to a victim. The Client Secret Authora got from the provider cannot be hashed, because it must be sent to the provider; it is encrypted with the Data Protection keys and never returned.
 
-`identity-providers.manage` is checked like the other rights that hand out rights. Default Groups give their Roles to everyone who signs up, so making a Group a default Group needs all Permissions of its Roles, as adding a member does, and only an administrator can choose a Group with API Roles, because the caller could sign up through the provider themselves. An account is identified by `sub`, which is only unique within its Issuer, so while accounts are linked through a provider, only an administrator can change its Issuer: whoever controls the new Issuer could otherwise sign in as those Users. Whoever holds the Permission can still let anyone with an account at a provider sign up, without rights unless a default Group grants them, so give it with care. Signing out of Authora does not sign the User out of the provider.
+Only an administrator can manage providers. Choose the settings with care: default Groups give their API Roles to everyone who signs up, and with sign-up on, anyone with an account at the provider gets a User, limited only by the allowed email domains. An account is identified by `sub`, which is only unique within its Issuer, so change the Issuer of a provider with linked accounts only to a new address of the same provider: whoever controls the new Issuer could otherwise sign in as those Users. Signing out of Authora does not sign the User out of the provider.
 
 ### An Email never links an account
 
@@ -141,20 +141,20 @@ Two links for the same address create one User at most: confirming holds a lock 
 A reset link is only as safe as the User's mailbox: whoever can read it can set a new password. Authora limits what such a link is worth and what the "Forgot password?" form gives away:
 
 - The form answers every address the same way and only queues the request: looking up the address, issuing the link and sending the email happen in the background, so the response time does not depend on whether an account exists. The address of an unknown account is neither logged nor recorded in the audit log.
-- The link carries a random 256-bit token, stored only as its hash. It works once, for 30 minutes by default, only for the newest link of the User and only while the User still has the address it was sent to and has not changed the password since (any rotation of the security stamp, such as a password change, a password set by an administrator, deactivation or "sign out everywhere", ends all open links). Opening it does not use it up, so mail scanners that follow links cannot break it.
+- The link carries a random 256-bit token, stored only as its hash. It works once, for 30 minutes, only for the newest link of the User and only while the User still has the address it was sent to and has not changed the password since (any rotation of the security stamp, such as a password change, a password set by an administrator, deactivation or "sign out everywhere", ends all open links). Opening it does not use it up, so mail scanners that follow links cannot break it.
 - A reset revokes every Session and every token of the User, so someone who knew the old password is locked out at once, and the User gets an email about it. It also ends a lockout: proving control of the mailbox is a stronger check than waiting.
 - A reset never signs the User in and never replaces a second factor: afterwards, the User signs in with the new password and, if enrolled, the second factor.
 - Abuse is bounded twice: per IP address (5 submissions per minute) and per address (3 links per hour), so the form cannot be used to flood a mailbox or probe many accounts quickly.
-- Administrators can send a link instead of setting a password, so they never learn it. Sending one needs `users.set-password` and follows the rule that nobody acts on a User with more rights than their own.
+- Administrators can send a link instead of setting a password, so they never learn it.
 
 ### A verified Email is a promise to applications
 
 Applications use `email_verified` to decide whether an Email belongs to the User, e.g. to link an Authora account to an existing one with the same address. A wrong `true` would let someone take over such an account, so Authora only sets it on proof and drops it when the proof no longer applies:
 
-- The proof is a verification link with the same kind of token as a reset link: random, stored only as its hash, single use, valid for 24 hours by default, replaced by newer links, and only valid while the User still has the address it was sent to and the same security stamp. Opening it only shows a button, so mail scanners do not use it up.
+- The proof is a verification link with the same kind of token as a reset link: random, stored only as its hash, single use, valid for 24 hours, replaced by newer links, and only valid while the User still has the address it was sent to and the same security stamp. Opening it only shows a button, so mail scanners do not use it up.
 - Changing the Email to a different address resets the verification, so `email_verified` always refers to the current address. Upper and lower case are not a different address, because Authora compares Emails without case.
 - No sign-in is needed to confirm: the link itself proves control of the mailbox, which is all the claim states.
-- Administrators can mark an address as verified without a link. That needs `users.update`, follows the rule that nobody acts on a User with more rights than their own, and is recorded as `user.email-marked-verified`.
+- Administrators can mark an address as verified without a link. That is recorded as `user.email-marked-verified`.
 
 ### First-party Clients
 
@@ -162,16 +162,16 @@ Third-party Clients ask for consent the first time and for every Scope the User 
 
 Skipping consent is powerful: a first-party Client gets any allowed Scope for any signed-in User who opens a link. So:
 
-- marking a Client as first-party needs its own Permission, `clients.manage-first-party`, which only `admin` has by default; treat it as equivalent to `admin`, because whoever can make a Client of their own first-party collects the codes of any signed-in User, administrators included;
-- while a Client is first-party, no Redirect URI and no Scope can be added to it. Otherwise anyone with the ordinary `clients.update` Permission could add their own Redirect URI to the admin interface's Client and collect the codes of every administrator who clicks a link. For the same reason, `clients.update` cannot lower its other protections either: no Post-logout Redirect URI can be added (it would make the logout of the admin interface, whose Client Id is public, an open redirect on Authora's origin), PKCE cannot be made optional, and `client_credentials` cannot be newly allowed.
+- only an administrator can mark a Client as first-party, because whoever can do so for a Client of their own collects the codes of any signed-in User;
+- while a Client is first-party, no Redirect URI and no Scope can be added to it. Otherwise one careless or malicious change could send the codes of every administrator who clicks a link to someone else. For the same reason, its other protections cannot be lowered either: no Post-logout Redirect URI can be added (it would make the logout of the admin interface, whose Client Id is public, an open redirect on Authora's origin), PKCE cannot be made optional, and `client_credentials` cannot be newly allowed.
 
-### Nobody grants more than they hold
+### Only two admin roles
 
-Permissions are meant to be delegated: a help desk Role may reset passwords without being able to manage Clients. Delegation is only safe if a Permission cannot be turned into more rights. Without a check, `users.assign-roles` could assign `admin` to its holder, `roles.grant-permissions` could extend its holder's own Role, and `users.set-password` could set the password of an administrator and then sign in as them.
+A User is a Viewer, an administrator or neither. Finer rights look safer, but they are easy to get wrong: someone who may set passwords could set the password of an administrator and sign in as them, and someone who may edit Roles could extend their own. With two roles there is nothing to combine: whoever is not an administrator changes nothing.
 
-So every change that gives out rights or acts on a User is also checked against the caller's own effective Permissions: a caller who is not an administrator can only give out Permissions they hold, and can only act on Users whose Permissions are a subset of their own. Only an administrator assigns `admin` or acts on an administrator. API Roles carry no Permissions to compare, so their own rule is that nobody except an administrator gives them to themselves, directly or through a Group; their Permissions, `users.assign-api-roles` and `groups.assign-api-roles`, are separate from those for Authora's Roles. The check lives in the Core services, not the controllers, holds a database lock until the change is saved, and records denied attempts in the audit log. See [Admin API](../reference/admin-api.md#nobody-grants-more-than-they-hold).
+The rule depends on the HTTP method and applies to the whole admin API, not to single endpoints: `GET` needs a role, everything else needs Administrator. A new endpoint that nobody thought about is therefore closed to Viewers if it changes something. The role is read from the database on every request, so removing it works at once, also for tokens issued before. Changes that act on a User or give out rights check it again under the lock that every change of an admin role takes, so an administrator who loses the role during a slow request, e.g. while a password is checked for breaches, cannot finish it. See [Admin API](../reference/admin-api.md#admin-roles).
 
-`clients.manage-first-party` is the exception the rule cannot catch: it gives out no Permission, but lets its holder skip consent for a Client they control (see above), so it is equivalent to `admin`. Only an administrator can therefore give it out, even if the caller holds it; the same applies to `sign-in-policy.update`, which decides how everyone signs in, and to `registration.update`, which decides who can get an account.
+Viewers see personal data: the Users, their Sessions with IP addresses, and the audit log. Give the role only to people who may see them.
 
 ### Two authentication schemes, kept apart
 
@@ -183,7 +183,7 @@ Strict Content Security Policies with no inline scripts, `__Host-` cookies with 
 
 ### Keys are published before they sign and after they stop
 
-A token is only as trustworthy as the key that signed it, and an application can only check it with a key it knows. Authora publishes a new key days before it signs and keeps a retired key published until every token it signed has expired, so a rotation never breaks a sign-in. Rotations are frequent (every 90 days by default), which limits what a leaked key is worth, and an emergency revocation removes a key from the JWKS at once. The private keys are encrypted with the Data Protection keys, so a copy of the database alone cannot sign; losing the Data Protection keys only costs a new key, not access. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
+A token is only as trustworthy as the key that signed it, and an application can only check it with a key it knows. Authora publishes a new key days before it signs and keeps a retired key published until every token it signed has expired, so a rotation never breaks a sign-in. Rotations are frequent (every 90 days), which limits what a leaked key is worth, and an emergency revocation removes a key from the JWKS at once. The private keys are encrypted with the Data Protection keys, so a copy of the database alone cannot sign; losing the Data Protection keys only costs a new key, not access. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
 
 ### An audit log that cannot be quietly changed
 
@@ -194,7 +194,7 @@ Every change is recorded in the same transaction as the change itself, and event
 - Multi-factor authentication is required for administrators by default, but not for other Users. Require it for [everyone](../how-to/configure-sign-in.md) or for single Clients, see [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md); other applications can check `acr` and `amr` in the ID Token. TOTP codes can still be phished in real time by a proxy that relays them at once; passkeys cannot, because the browser only uses them on Authora's own origin. The recovery codes of Users with passkeys can be phished too, but a sign-in with one does not reach the level `phr`. With email delivery configured, the mailbox is a second way in through the password reset: protect it as well as the password, or turn the self-service reset off (`Authora:PasswordReset:SelfServiceEnabled`).
 - Codes sent by email can be phished, and are only as safe as the mailbox. They never count as a second factor.
 - Reset requests from the sign-in page and the emails sent in the background are kept in memory and lost if the server stops before they are handled; the User asks again.
-- A back-channel logout that cannot be delivered within `Authora:BackchannelLogout:MaxAge` is given up (audit event `client.backchannel-logout-failed`); the application keeps its own session until it ends. Its tokens are revoked either way.
+- A back-channel logout that cannot be delivered within a day is given up (audit event `client.backchannel-logout-failed`); the application keeps its own session until it ends. Its tokens are revoked either way.
 - `prompt=login` and `max_age` travel through the browser and can be stripped. Clients that need a recent sign-in must check `auth_time` themselves.
 - A script running on the admin interface could act as the signed-in administrator while the page is open, like on any web application. The Content Security Policy is what keeps such scripts out.
 - Someone with write access to the database can change audit events in the few seconds before they are sealed, or rebuild the whole chain. Only the checkpoints in a separate log system reveal a rebuilt chain.

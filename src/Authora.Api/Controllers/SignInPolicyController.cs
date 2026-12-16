@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Api.Authorization;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.SignInPolicies.Get;
 using Authora.Core.Application.SignInPolicies.Preview;
 using Authora.Core.Application.SignInPolicies.Update;
@@ -20,7 +19,7 @@ namespace Authora.Api.Controllers;
 /// <param name="updateSignInPolicyService">The Service to change the policy.</param>
 /// <param name="previewSignInPolicyService">The Service to see the effect of a change.</param>
 /// <response code="401">The Access Token is missing, invalid or expired.</response>
-/// <response code="403">The Access Token lacks the Scope authora.admin, or the User lacks the Permission.</response>
+/// <response code="403">The Access Token lacks the Scope authora.admin, or the User lacks the admin role.</response>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
 [Route("api/sign-in-policy")]
@@ -40,7 +39,6 @@ public sealed class SignInPolicyController(
     [HttpGet]
     [ProducesResponseType<SignInPolicyResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SignInPolicy.Read)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         return Ok(await getSignInPolicyService.ExecuteAsync(cancellationToken));
@@ -62,7 +60,6 @@ public sealed class SignInPolicyController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SignInPolicy.Update)]
     public async Task<IActionResult> Update(UpdateSignInPolicyRequest request, CancellationToken cancellationToken)
     {
         await updateSignInPolicyService.ExecuteAsync(request, cancellationToken);
@@ -84,7 +81,6 @@ public sealed class SignInPolicyController(
     [ProducesResponseType<PreviewSignInPolicyResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.SignInPolicy.Read)]
     public async Task<IActionResult> Preview(UpdateSignInPolicyRequest request, CancellationToken cancellationToken)
     {
         return Ok(await previewSignInPolicyService.ExecuteAsync(request, cancellationToken));

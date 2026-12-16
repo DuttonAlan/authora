@@ -20,15 +20,15 @@ namespace Authora.Core.Application.Users.Update;
 ///     instead, because the one sent to the old address stops working.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to update a User.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="emailVerificationSender">Sends a link to confirm a new Email.</param>
 /// <param name="invitationSender">Sends an invited User a new invitation.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 public sealed class UpdateUserService(
     IUserRepository userRepository,
-    PrivilegeGuard privilegeGuard,
     EmailVerificationSender emailVerificationSender,
     InvitationSender invitationSender,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog)
 {
     /// <summary>
@@ -41,7 +41,7 @@ public sealed class UpdateUserService(
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the new Email is already used by another User.</exception>
     /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is empty, only whitespace, too long, or the Email is not valid.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task<UpdateUserResponse?> ExecuteAsync(
         Guid id,
         UpdateUserRequest request,
@@ -52,7 +52,7 @@ public sealed class UpdateUserService(
         EmailMessage? invitation = null;
         bool needsInvitation;
 
-        await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
+        await using (var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken))
         {
             user = await userRepository.GetUserById(id, cancellationToken)
                 ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -66,11 +66,6 @@ public sealed class UpdateUserService(
                 request.LastName is null ? null : "Last Name"
             ];
             var sentFields = fields.OfType<string>().ToList();
-
-            await privilegeGuard.EnsureCanActOnUserAsync(
-                user.Id,
-                AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged: false)),
-                cancellationToken);
 
             var emailChanged = false;
 

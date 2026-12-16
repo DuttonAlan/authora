@@ -38,14 +38,4 @@ public sealed class BootstrapAdministratorOptions
     ///     Initial password of the administrator. Required if <see cref="Email"/> is set.
     /// </summary>
     public string? Password { get; set; }
-
-    /// <summary>
-    ///     First Name of the administrator. Defaults to "Authora".
-    /// </summary>
-    public string FirstName { get; set; } = "Authora";
-
-    /// <summary>
-    ///     Last Name of the administrator. Defaults to "Administrator".
-    /// </summary>
-    public string LastName { get; set; } = "Administrator";
 }

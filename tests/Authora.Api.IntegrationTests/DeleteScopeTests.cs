@@ -62,7 +62,7 @@ public sealed class DeleteScopeTests(AuthoraApiFactory factory) : IClassFixture<
 
     private async Task<HttpResponseMessage> DeleteAsync(Guid scopeId, bool force)
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Scopes.Delete);
+        var userId = await factory.CreateUserAsync(AdminRole.Administrator);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/scopes/{scopeId}?force={force}");

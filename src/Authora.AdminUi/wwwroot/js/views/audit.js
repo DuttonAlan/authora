@@ -13,7 +13,6 @@ const areas = [
     { value: 'account', label: 'Sign-in and account' },
     { value: 'user', label: 'Users' },
     { value: 'group', label: 'Groups' },
-    { value: 'role', label: 'Roles' },
     { value: 'client', label: 'Clients' },
     { value: 'scope', label: 'Scopes' },
     { value: 'oauth', label: 'Attacks on tokens' },
@@ -26,8 +25,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-// User attributes and the texts of the emails could be changed up to version 0.7; the events stay in the log.
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'user-attribute', 'email-template'];
+const targetTypes = ['', 'user', 'group', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];
@@ -38,19 +36,6 @@ const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function list(context) {
-    // Verifying the chain needs only 'audit.verify', and exporting only 'audit.export', so that page works without the events.
-    if (!context.can('audit.read')) {
-        const verification = h('div', { 'aria-live': 'polite' });
-
-        return h('div', { class: 'stack' },
-            pageHeader('Audit log', 'Check that no sealed event was changed, deleted or inserted.',
-                context.can('audit.export') ? button('Export', () => openExport({ type: '', from: '', to: '' })) : null,
-                context.can('audit.verify') ? verifyButton(verification) : null),
-            verification,
-            h('section', { class: 'panel' },
-                h('p', { class: 'empty', text: "You need the Permission 'audit.read' to see the events." })));
-    }
-
     const filters = Object.fromEntries(filterNames.map(name => [name, context.parameters.get(name) ?? '']));
     const page = Number(context.parameters.get('page') ?? '1');
 
@@ -120,12 +105,12 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Audit log', 'Sign-ins and changes, newest first. Times are shown in your time zone.',
-            context.can('audit.export') ? button('Export', () => openExport(filters)) : null,
-            context.can('audit.verify') ? verifyButton(verification) : null),
+            button('Export', () => openExport(filters)),
+            verifyButton(verification)),
         verification,
         h('section', { class: 'panel' },
             formElement,
-            chain(context, result.items, { empty: 'No events match the filters.' }),
+            chain(result.items, { empty: 'No events match the filters.' }),
             pager(page, pageSize, result.total, next => show(filters, next))));
 }
 
@@ -214,14 +199,13 @@ function verificationBanner(result) {
 
 /**
  * Audit events as a chain, grouped by day: the log is sealed into a hash chain, and every event is one link.
- * @param {object} context The context of the view.
  * @param {Array<object>} events The events, newest first.
  * @param {object} [options] Options.
  * @param {string} [options.empty] The text when there are no events.
  * @param {boolean} [options.compact] Leaves out IP addresses and details.
  * @returns {HTMLElement} The chain.
  */
-export function chain(context, events, { empty = 'No events.', compact = false } = {}) {
+export function chain(events, { empty = 'No events.', compact = false } = {}) {
     if (events.length === 0) {
         return h('p', { class: 'empty', text: empty });
     }
@@ -235,10 +219,10 @@ export function chain(context, events, { empty = 'No events.', compact = false }
 
     return h('div', { class: compact ? 'chain compact' : 'chain' }, [...days.entries()].map(([day, items]) => h('section', { class: 'chain-day' },
         h('h3', { class: 'chain-date', text: day }),
-        h('ol', { class: 'chain-links' }, items.map(event => link(context, event, compact))))));
+        h('ol', { class: 'chain-links' }, items.map(event => link(event, compact))))));
 }
 
-function link(context, event, compact) {
+function link(event, compact) {
     const failed = event.outcome !== 'Succeeded';
     const time = new Date(event.occurredAt);
 
@@ -250,8 +234,8 @@ function link(context, event, compact) {
                 failed ? badge(event.outcome, 'bad') : h('span', { class: 'visually-hidden', text: event.outcome }),
                 h('time', { class: 'chain-time', datetime: time.toISOString(), title: time.toLocaleString(), text: time.toLocaleTimeString() })),
             h('div', { class: 'chain-meta' },
-                actor(context, event),
-                target(context, event),
+                actor(event),
+                target(event),
                 !compact && event.ipAddress ? h('span', { class: 'mono', text: event.ipAddress }) : null),
             !compact && event.details ? h('p', { class: 'chain-details', text: event.details }) : null));
 }
@@ -271,12 +255,12 @@ function dayLabel(date) {
     return date.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-function actor(context, event) {
+function actor(event) {
     const parts = [];
 
     if (event.actorUserId) {
         const label = event.actorEmail ?? event.actorUserId;
-        parts.push(context.can('users.read') ? h('a', { href: `#/users/${event.actorUserId}` }, label) : h('span', { text: label }));
+        parts.push(h('a', { href: `#/users/${event.actorUserId}` }, label));
     }
 
     if (event.actorClientId) {
@@ -287,10 +271,9 @@ function actor(context, event) {
         parts.length > 0 ? parts : h('span', { class: 'muted', text: event.ipAddress ? 'Not signed in' : 'Authora' }));
 }
 
-const targetPages = { user: 'users', group: 'groups', role: 'roles', client: 'clients', scope: 'scopes' };
-const targetPermissions = { user: 'users.read', group: 'groups.read', role: 'roles.read', client: 'clients.read', scope: 'scopes.read' };
+const targetPages = { user: 'users', group: 'groups', client: 'clients', scope: 'scopes' };
 
-function target(context, event) {
+function target(event) {
     if (!event.targetType) {
         return null;
     }
@@ -298,7 +281,7 @@ function target(context, event) {
     const label = `${event.targetType} ${shortId(event.targetId)}`;
     const page = targetPages[event.targetType];
 
-    return page && context.can(targetPermissions[event.targetType])
+    return page
         ? h('a', { href: `#/${page}/${event.targetId}`, class: 'mono', title: event.targetId }, '→ ', label)
         : h('span', { class: 'mono', title: event.targetId ?? null, text: `→ ${label}` });
 }

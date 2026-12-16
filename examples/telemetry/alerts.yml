@@ -39,8 +39,8 @@ groups:
         annotations:
           summary: A back-channel logout notification was given up.
 
-      # The hash chain of the audit log falls behind: normally the backlog is sealed every few seconds
-      # (Authora:Audit:SealInterval). max, because every instance reports the same database-wide value.
+      # The hash chain of the audit log falls behind: normally the backlog is sealed every few
+      # seconds. max, because every instance reports the same database-wide value.
       - alert: AuthoraUnsealedAuditBacklog
         expr: max(authora_audit_unsealed_events) > 1000
         for: 10m

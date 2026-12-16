@@ -1,6 +1,6 @@
 # Require multi-factor authentication
 
-This guide shows how to make your Users, above all your administrators, sign in with a second factor in addition to their password, an authenticator app or a passkey: by requiring it for administrators, for single applications, or by letting an application ask for it. It also shows how to check who has set it up and how to help someone who lost their phone or security key. Each admin task names the Permission it needs; the `admin` Role has all of them.
+This guide shows how to make your Users, above all your administrators, sign in with a second factor in addition to their password, an authenticator app or a passkey: by requiring it for administrators, for single applications, or by letting an application ask for it. It also shows how to check who has set it up and how to help someone who lost their phone or security key. All admin tasks need the admin role **Administrator**; a **Viewer** can look everything up.
 
 ## Before you start
 
@@ -18,9 +18,9 @@ The secrets of authenticator apps are encrypted with the ASP.NET Core Data Prote
 
 ## Ask Users to set up an authenticator app
 
-Send your Users the link to their account page on Authora, e.g. `https://auth.example.com/account/security`. No Permission is needed. There they choose **Set up an authenticator app** and:
+Send your Users the link to their account page on Authora, e.g. `https://auth.example.com/account/security`. There they choose **Set up an authenticator app** and:
 
-1. Sign in again if they signed in more than 10 minutes ago (`Authora:SignIn:RecentAuthenticationWindow`).
+1. Sign in again if they signed in more than 10 minutes ago.
 2. Scan the QR code with an authenticator app, e.g. the one built into their password manager, or type in the key shown below it.
 3. Enter the code the app shows and select **Turn on**.
 4. Save the 10 recovery codes shown next, e.g. in their password manager. They are shown only once.
@@ -47,17 +47,17 @@ A Session signed in with a passkey records `hwk` (a device-bound passkey, e.g. o
 
 ## Require it for administrators
 
-This is on by default (`Authora:Mfa:RequireForAdministrators`, see [Configuration](../reference/configuration.md#multi-factor-authentication)) for every User who holds a Permission of the admin API (any Role with a Permission, not only `admin`):
+This is on by default (`Authora:Mfa:RequireForAdministrators`, see [Configuration](../reference/configuration.md#multi-factor-authentication)) for every User with an admin role, Administrator or Viewer:
 
 - An administrator without a second factor is sent to set up an authenticator app (or add a passkey instead) right after entering their password, so nobody is locked out, the bootstrap administrator included. They then complete it once more to open the admin interface.
 - An administrator whose Session has the password only, e.g. because it started before they set up the app, completes a second factor before the admin interface (or any Client asking for `authora.admin`) gets a code.
 - The admin API rejects Access Tokens of these Users that were issued for a sign-in with the password only, whichever Client holds them, with `403` and `insufficient_user_authentication`. The admin interface then sends the User through the sign-in again. Scripts that call the API as an administrator need a token from a sign-in with two factors.
 
-Users without any Permission are not affected.
+Users without an admin role are not affected.
 
 ## Require it for an application
 
-For an application that handles sensitive data, require a second factor for everyone who uses it (`clients.update`): open the Client in the admin interface and select **Require MFA**, or call:
+For an application that handles sensitive data, require a second factor for everyone who uses it: open the Client in the admin interface and select **Require MFA**, or call:
 
 ```sh
 curl -X PUT -H "Authorization: Bearer $TOKEN" "https://auth.example.com/api/clients/$CLIENT_ID/mfa-required"
@@ -79,8 +79,8 @@ For a phishing-resistant sign-in, ask for `acr_values=phr`: a User with a passke
 
 ## Check who has set it up
 
-- **One User:** open the User in the admin interface (`users.read`). The panel **Two-step verification** shows whether the authenticator app is on, when a code was last used, how many recovery codes are left, and each passkey with its name, whether it is synced, and when it was added and last used. The API returns the same from `GET /api/users/{id}/mfa`, see [Admin API](../reference/admin-api.md#users).
-- **Everyone who set it up recently:** search the audit log (`audit.read`) for the type `mfa.enrolled` (authenticator apps) or `passkey.registered` (passkeys):
+- **One User:** open the User in the admin interface. The panel **Two-step verification** shows whether the authenticator app is on, when a code was last used, how many recovery codes are left, and each passkey with its name, whether it is synced, and when it was added and last used. The API returns the same from `GET /api/users/{id}/mfa`, see [Admin API](../reference/admin-api.md#users).
+- **Everyone who set it up recently:** search the audit log for the type `mfa.enrolled` (authenticator apps) or `passkey.registered` (passkeys):
 
   ```sh
   curl -H "Authorization: Bearer $TOKEN" "https://auth.example.com/api/audit-events?type=mfa.enrolled&from=2026-11-01T00:00:00Z"
@@ -91,14 +91,14 @@ For a phishing-resistant sign-in, ask for `acr_values=phr`: a User with a passke
 ## Help a User who lost their phone
 
 1. **The User still has recovery codes:** they enter one instead of the code or passkey on the second step of the sign-in. Each code works once. Afterwards they remove the old app on their account page (with another recovery code) and set up the new phone, or generate a fresh set of codes under **Recovery codes** if they keep the app (a sign-in with a recovery code counts as having the app).
-2. **The User has no recovery code left:** reset their multi-factor authentication (`users.reset-mfa`). Open the User → **Two-step verification** → **Reset two-step verification**, or call:
+2. **The User has no recovery code left:** reset their multi-factor authentication. Open the User → **Two-step verification** → **Reset two-step verification**, or call:
 
    ```sh
    curl -X DELETE -H "Authorization: Bearer $TOKEN" "https://auth.example.com/api/users/$USER_ID/mfa"
    ```
 
    This removes the app, the recovery codes and all passkeys and signs the User out everywhere. They then sign in with the password alone and set up the new phone.
-3. **The User lost a security key or a device with a passkey, but has another second factor:** they remove the lost passkey themselves under **Passkeys** after signing in with the other one. If they cannot, remove just that passkey (`users.reset-mfa`): open the User → **Two-step verification** → **Remove** next to the passkey, or call:
+3. **The User lost a security key or a device with a passkey, but has another second factor:** they remove the lost passkey themselves under **Passkeys** after signing in with the other one. If they cannot, remove just that passkey: open the User → **Two-step verification** → **Remove** next to the passkey, or call:
 
    ```sh
    curl -X DELETE -H "Authorization: Bearer $TOKEN" "https://auth.example.com/api/users/$USER_ID/passkeys/$PASSKEY_ID"
@@ -106,7 +106,7 @@ For a phishing-resistant sign-in, ask for `acr_values=phr`: a User with a passke
 
    Their other passkeys and the authenticator app stay; the User is signed out everywhere. If the lost passkey was their only second factor, reset as in step 2.
 
-Before you reset, make sure the request really comes from the User, e.g. by calling them back on a number you already know: a reset removes the protection the second factor gives. Only administrators can reset an administrator, and nobody can reset a User who has more rights than they do, see [Nobody grants more than they hold](../reference/admin-api.md#nobody-grants-more-than-they-hold).
+Before you reset, make sure the request really comes from the User, e.g. by calling them back on a number you already know: a reset removes the protection the second factor gives. Only administrators can reset it.
 
 ## Recover the only administrator
 
@@ -118,9 +118,9 @@ docker exec authora dotnet Authora.Api.dll recover-admin admin@example.com
 
 With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll recover-admin admin@example.com`; from source, `dotnet run --project src/Authora.Api --launch-profile https -- recover-admin admin@example.com`.
 
-The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes (`Authora:PasswordReset:LinkLifetime`), and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
+The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes, and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
 
-It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: give a second person the `admin` Role.
+It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: make a second person an administrator.
 
 ## Watch for warning signs
 

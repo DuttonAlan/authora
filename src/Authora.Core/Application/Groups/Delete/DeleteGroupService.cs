@@ -21,7 +21,7 @@ public sealed class DeleteGroupService(
     ILogger<DeleteGroupService> logger)
 {
     /// <summary>
-    ///     Deletes a Group based on the Id. All memberships end, so the members lose the Roles of the Group
+    ///     Deletes a Group based on the Id. All memberships end, so the members lose the API Roles of the Group
     ///     unless they have them directly or through another Group. Does nothing if the Group does not exist.
     /// </summary>
     /// <param name="id">Id of the Group.</param>

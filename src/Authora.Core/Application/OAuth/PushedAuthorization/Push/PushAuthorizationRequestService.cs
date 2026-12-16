@@ -9,7 +9,6 @@ using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.OAuth.PushedAuthorization.Push;
 
@@ -29,7 +28,6 @@ namespace Authora.Core.Application.OAuth.PushedAuthorization.Push;
 /// <param name="secretGenerator">The generator for the random part of the <c>request_uri</c>.</param>
 /// <param name="secretHasher">The hasher for the stored <c>request_uri</c>.</param>
 /// <param name="timeProvider">The TimeProvider for the creation time and expiry.</param>
-/// <param name="options">The OAuth settings with the lifetime of the reference.</param>
 /// <param name="logger">The Logger to record stored and rejected requests.</param>
 public sealed class PushAuthorizationRequestService(
     ClientAuthenticator clientAuthenticator,
@@ -39,7 +37,6 @@ public sealed class PushAuthorizationRequestService(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
-    IOptions<OAuthOptions> options,
     ILogger<PushAuthorizationRequestService> logger)
 {
     /// <summary>
@@ -114,7 +111,7 @@ public sealed class PushAuthorizationRequestService(
             throw new OAuthException(result.Error, result.ErrorDescription);
         }
 
-        var lifetime = options.Value.PushedAuthorizationRequestLifetime;
+        var lifetime = OAuthOptions.PushedAuthorizationRequestLifetime;
         var requestUri = PushedAuthorizationRequest.RequestUriPrefix + secretGenerator.Generate();
 
         var pushedRequest = PushedAuthorizationRequest.Create(

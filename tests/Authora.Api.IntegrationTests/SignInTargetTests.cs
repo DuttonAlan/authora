@@ -2,15 +2,23 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Entities;
+
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that the sign-in page names the application the User signs in to, and only from what an administrator
+///     Checks that the sign-in page names the application the User signs in to once this is turned on, and only from what an administrator
 ///     configured, so a crafted link cannot name another application.
 /// </summary>
 public sealed class SignInTargetTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
+
+    [Fact]
+    public void NamingTheApplication_IsOffByDefault()
+    {
+        Assert.False(Branding.CreateDefault().ShowSignInTarget);
+    }
 
     [Fact]
     public async Task SignInPage_ForAuthorizationRequest_NamesClientAndOrigin()
@@ -69,6 +77,8 @@ public sealed class SignInTargetTests(AuthoraApiFactory factory) : IClassFixture
 
     private async Task<string> GetSignInPageAsync(string returnUrl)
     {
+        await factory.ShowSignInTargetAsync();
+
         return await _client.GetStringAsync(
             $"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}",
             TestContext.Current.CancellationToken);

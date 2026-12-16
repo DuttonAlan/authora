@@ -8,7 +8,6 @@ using Authora.Api.Authentication;
 using Authora.Core.Application.Account;
 
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Authorization;
 
@@ -20,9 +19,8 @@ namespace Authora.Api.Authorization;
 ///     A User who fails it is sent to the sign-in page by <see cref="SessionAuthenticationHandler"/> and back
 ///     afterwards; signing in again starts a new Session with a new authentication time.
 /// </remarks>
-/// <param name="options">The sign-in settings with the window.</param>
 /// <param name="timeProvider">The clock.</param>
-public sealed class RecentAuthenticationHandler(IOptions<SignInOptions> options, TimeProvider timeProvider)
+public sealed class RecentAuthenticationHandler(TimeProvider timeProvider)
     : AuthorizationHandler<RecentAuthenticationRequirement>
 {
     /// <inheritdoc/>
@@ -39,7 +37,7 @@ public sealed class RecentAuthenticationHandler(IOptions<SignInOptions> options,
         {
             var authenticatedAt = DateTimeOffset.FromUnixTimeSeconds(seconds);
 
-            if (timeProvider.GetUtcNow() - authenticatedAt <= options.Value.RecentAuthenticationWindow)
+            if (timeProvider.GetUtcNow() - authenticatedAt <= SignInOptions.RecentAuthenticationWindow)
             {
                 context.Succeed(requirement);
             }

@@ -113,7 +113,7 @@ public sealed class FirstStepCompleter(
             user,
             methods,
             now,
-            options.Value.PendingSignInLifetime);
+            SignInOptions.PendingSignInLifetime);
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Account.SignInPending,

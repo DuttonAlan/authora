@@ -70,7 +70,7 @@ public sealed class EmailVerificationSender(
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        var lifetime = options.Value.LinkLifetime;
+        var lifetime = EmailVerificationOptions.LinkLifetime;
         var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.EmailVerification, lifetime, cancellationToken);
 
         return await emailComposer.ComposeAsync(EmailContents.EmailVerification(user, EmailVerificationLink.Create(oauthOptions.Value.Issuer, token), lifetime), cancellationToken);

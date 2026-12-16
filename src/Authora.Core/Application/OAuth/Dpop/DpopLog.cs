@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace Authora.Core.Application.OAuth.Dpop;
 
 /// <summary>
-///     Log messages of DPoP (RFC 9449). Keys appear only as their public thumbprint; proofs and nonces never.
+///     Log messages of DPoP (RFC 9449). Keys appear only as their public thumbprint; proofs never.
 /// </summary>
 internal static partial class DpopLog
 {
@@ -19,9 +19,6 @@ internal static partial class DpopLog
 
     [LoggerMessage(EventId = 22003, Level = LogLevel.Warning, Message = "The DPoP proof of Client {ClientId} was signed by key {JwkThumbprint}, but the {Binding} is bound to key {BoundJwkThumbprint}.")]
     public static partial void DpopKeyMismatch(this ILogger logger, Guid clientId, string? jwkThumbprint, string binding, string boundJwkThumbprint);
-
-    [LoggerMessage(EventId = 22004, Level = LogLevel.Information, Message = "The DPoP proof for Client {ClientId} at {Method} {Path} had no valid nonce. A new nonce was sent.")]
-    public static partial void DpopNonceRequired(this ILogger logger, Guid clientId, string method, string path);
 
     [LoggerMessage(EventId = 22005, Level = LogLevel.Information, Message = "Access Token {AccessTokenId} of Client {ClientId} was rejected: {Reason}")]
     public static partial void BoundAccessTokenRejected(this ILogger logger, Guid accessTokenId, Guid clientId, string reason);

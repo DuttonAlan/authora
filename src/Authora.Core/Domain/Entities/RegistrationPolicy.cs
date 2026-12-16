@@ -9,8 +9,7 @@ namespace Authora.Core.Domain.Entities;
 ///     Users can delete it again. There is at most one; without it, the defaults apply (registration off, deletion on).
 /// </summary>
 /// <remarks>
-///     Kept apart from the <see cref="SignInPolicy"/>: that policy is replaced as a whole, and registration has
-///     Permissions of its own. Whether email delivery is configured, which registration needs, is checked by the
+///     Kept apart from the <see cref="SignInPolicy"/>: that policy is replaced as a whole. Whether email delivery is configured, which registration needs, is checked by the
 ///     services, not here.
 /// </remarks>
 public sealed class RegistrationPolicy
@@ -35,9 +34,8 @@ public sealed class RegistrationPolicy
     public bool Enabled { get; private set; }
 
     /// <summary>
-    ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. Defaults to on
-    ///     for a new installation; the upgrade of an installation that has Users saves a policy with it off. Applies to
-    ///     every User, also those an administrator created; administrators can delete Users either way.
+    ///     Whether signed-in Users can delete their own account at <c>/account/delete</c>. On by default.
+    ///     Applies to every User, also those an administrator created; administrators can delete Users either way.
     /// </summary>
     public bool AllowAccountDeletion { get; private set; } = true;
 

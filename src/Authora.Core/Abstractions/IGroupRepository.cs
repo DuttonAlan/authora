@@ -34,7 +34,7 @@ public interface IGroupRepository
     public Task<Group?> GetGroupById(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get all Groups ordered by their Name, without their Roles.
+    ///     Get all Groups ordered by their Name, without their API Roles.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>All Groups.</returns>
@@ -69,21 +69,12 @@ public interface IGroupRepository
     public Task<int> CountMembers(Guid groupId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Deletes a Group. All memberships end, so the members lose the Roles of the Group.
+    ///     Deletes a Group. All memberships end, so the members lose the API Roles of the Group.
     /// </summary>
     /// <param name="group">The tracked Group to delete.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the Group is deleted.</returns>
     public Task DeleteGroup(Group group, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    ///     Checks in the database whether a Group has a Role, ignoring unsaved changes.
-    /// </summary>
-    /// <param name="groupId">Id of the Group.</param>
-    /// <param name="roleId">Id of the Role.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>True if the Role is assigned to the Group.</returns>
-    public Task<bool> HasRole(Guid groupId, Guid roleId, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Checks in the database whether a User is a member of a Group, ignoring unsaved changes.
@@ -117,6 +108,6 @@ public interface IGroupRepository
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the changes are saved.</returns>
-    /// <exception cref="Application.Exceptions.ConflictException">Thrown when a concurrent request made a conflicting change, e.g. assigned the same Role first.</exception>
+    /// <exception cref="Application.Exceptions.ConflictException">Thrown when a concurrent request made a conflicting change, e.g. assigned the same API Role first.</exception>
     public Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

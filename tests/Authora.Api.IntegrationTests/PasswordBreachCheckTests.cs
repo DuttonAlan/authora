@@ -13,7 +13,6 @@ using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
-using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Registration;
 using Authora.Core.Application.Users.SetPassword;
@@ -41,8 +40,6 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
 {
     private const string Password = "correct-horse-battery-staple";
 
-    private const string Endpoint = "https://mirror.example.com/range/";
-
     private readonly AuthoraApiFactory _factory;
 
     private readonly WebApplicationFactory<Program> _host;
@@ -56,7 +53,7 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
         ArgumentNullException.ThrowIfNull(factory);
 
         _factory = factory;
-        _host = CreateHost(minimumBreachCount: 1);
+        _host = CreateHost();
         _client = CreateClient(_host);
     }
 
@@ -90,25 +87,35 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     }
 
     [Fact]
-    public async Task SetPassword_OfAUserTheCallerMayNotActOn_IsDeniedAndRecordedWithoutACheck()
+    public async Task SetPassword_AsViewer_IsForbiddenWithoutACheck()
     {
-        var callerId = await _factory.CreateUserAsync(PermissionNames.Users.SetPassword);
-        var administratorId = await _factory.CreateAdministratorAsync();
+        var viewerId = await _factory.CreateUserAsync(AdminRole.Viewer);
         var breached = NewBreachedPassword();
 
-        using var response = await SendAsync(callerId, HttpMethod.Put, $"/api/users/{administratorId}/password", new { password = breached });
+        using var response = await SendAsync(viewerId, HttpMethod.Put, $"/api/users/{await _factory.CreateUserAsync()}/password", new { password = breached });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(_factory.PwnedPasswords.RequestsFor(breached));
+    }
 
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var target = administratorId.ToString();
-        var auditEvent = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.SingleAsync(
-            auditEvent => auditEvent.Type == AuditEventTypes.Users.PasswordSet && auditEvent.TargetId == target,
-            Cancellation);
+    [Fact]
+    public async Task SetPassword_ByAnAdministratorWhoLosesTheRoleDuringTheCheck_IsForbidden()
+    {
+        var callerId = await _factory.CreateAdministratorAsync();
+        var (userId, _) = await _factory.CreateUserWithPasswordAsync(Password);
+        var password = NewPassword();
+        _factory.PwnedPasswords.Respond(password, async _ =>
+        {
+            await _factory.SetRoleAsync(callerId, role: null);
 
-        Assert.Equal(AuditOutcome.Failed, auditEvent.Outcome);
-        Assert.Equal(callerId, auditEvent.ActorUserId);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{new string('0', 35)}:12") };
+        });
+
+        using var response = await SendAsync(callerId, HttpMethod.Put, $"/api/users/{userId}/password", new { password });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Single(_factory.PwnedPasswords.RequestsFor(password));
+        Assert.True(await HasPasswordAsync(userId, Password));
     }
 
     [Fact]
@@ -234,12 +241,12 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
 
         var request = Assert.Single(_factory.PwnedPasswords.RequestsFor(password));
         Assert.Equal(HttpMethod.Get, request.Method);
-        Assert.Equal(new Uri(Endpoint + FakePwnedPasswords.Hash(password)[..5]), request.RequestUri);
+        Assert.Equal(new Uri($"{BreachCheckOptions.Endpoint}/" + FakePwnedPasswords.Hash(password)[..5]), request.RequestUri);
         Assert.Equal("true", Assert.Single(request.Headers.GetValues("Add-Padding")));
         Assert.Null(request.Content);
 
         // Neither the URL of the request nor any part of the hash is logged.
-        Assert.DoesNotContain(_logs.Messages, message => message.Contains("mirror.example.com", StringComparison.Ordinal));
+        Assert.DoesNotContain(_logs.Messages, message => message.Contains("pwnedpasswords.com", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -249,19 +256,6 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
         _factory.PwnedPasswords.Add(password, count: 0);
 
         Assert.False(await IsBreachedAsync(_host, password));
-    }
-
-    [Fact]
-    public async Task MinimumBreachCount_AllowsPasswordsSeenLessOften()
-    {
-        await using var host = CreateHost(minimumBreachCount: 10);
-        var rare = NewPassword();
-        var frequent = NewPassword();
-        _factory.PwnedPasswords.Add(rare, count: 9);
-        _factory.PwnedPasswords.Add(frequent, count: 10);
-
-        Assert.False(await IsBreachedAsync(host, rare));
-        Assert.True(await IsBreachedAsync(host, frequent));
     }
 
     [Theory]
@@ -312,17 +306,23 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     [Fact]
     public async Task Startup_LogsAnError_IfTheServiceDoesNotAnswer()
     {
-        // Another path than that of the other tests, like a typo in the setting.
-        const string Wrong = "https://mirror.example.com/wrong/";
         using var logs = new CollectingLoggerProvider();
-        _factory.PwnedPasswords.RespondToPath("/wrong/", () => new HttpResponseMessage(HttpStatusCode.NotFound));
+        _factory.PwnedPasswords.ProbeResponse = () => new HttpResponseMessage(HttpStatusCode.NotFound);
 
-        await using var host = CreateHost(minimumBreachCount: 1, Wrong, logs);
-        _ = host.Services;
+        await using var host = CreateHost(logs);
+        string message;
 
-        var message = await WaitForProbeMessageAsync(logs);
+        try
+        {
+            _ = host.Services;
+            message = await WaitForProbeMessageAsync(logs);
+        }
+        finally
+        {
+            _factory.PwnedPasswords.ProbeResponse = null;
+        }
 
-        Assert.Contains(Wrong, message, StringComparison.Ordinal);
+        Assert.Contains(BreachCheckOptions.Endpoint, message, StringComparison.Ordinal);
         Assert.Contains("HTTP 404", message, StringComparison.Ordinal);
 
         // Authora runs all the same.
@@ -334,13 +334,15 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
     [Fact]
     public async Task Startup_RequestsOneRange_AndLogsNothing_IfTheServiceAnswers()
     {
-        const string Right = "https://mirror.example.com/probed/";
+        // The host of every test of this class probes too.
+        await ProbeAsync(_host);
+        var before = _factory.PwnedPasswords.Probes;
         using var logs = new CollectingLoggerProvider();
-        await using var host = CreateHost(minimumBreachCount: 1, Right, logs);
+        await using var host = CreateHost(logs);
 
-        await host.Services.GetServices<IHostedService>().OfType<BreachCheckProbeService>().Single().ExecuteTask!;
+        await ProbeAsync(host);
 
-        Assert.Equal("/probed/00000", Assert.Single(_factory.PwnedPasswords.RequestsTo("/probed/")).RequestUri!.AbsolutePath);
+        Assert.Equal(before + 1, _factory.PwnedPasswords.Probes);
         Assert.DoesNotContain(logs.Messages, message => message.Contains(ProbeMessage, StringComparison.Ordinal));
     }
 
@@ -351,30 +353,6 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
 
         Assert.False(await IsBreachedAsync(_factory, password));
         Assert.Empty(_factory.PwnedPasswords.RequestsFor(password));
-    }
-
-    [Theory]
-    [InlineData("http://api.example.com/range", 3, 1)]
-    [InlineData("not-a-url", 3, 1)]
-    [InlineData("https://user:secret@api.example.com/range", 3, 1)]
-    [InlineData("https://api.example.com/range?prefix=", 3, 1)]
-    [InlineData("https://api.example.com/range#", 3, 1)]
-    [InlineData("https://api.example.com/range", 0, 1)]
-    [InlineData("https://api.example.com/range", 11, 1)]
-    [InlineData("https://api.example.com/range", 3, 0)]
-    [InlineData("https://api.example.com/range", 3, BreachCheckOptions.MaxMinimumBreachCount + 1)]
-    public void InvalidSettings_AreRefused(string endpoint, int timeoutSeconds, int minimumBreachCount)
-    {
-        var validator = new BreachCheckOptionsValidator();
-
-        Assert.True(validator.Validate(null, new BreachCheckOptions()).Succeeded);
-        Assert.True(validator.Validate(null, new BreachCheckOptions { MinimumBreachCount = BreachCheckOptions.MaxMinimumBreachCount }).Succeeded);
-        Assert.True(validator.Validate(null, new BreachCheckOptions
-        {
-            Endpoint = endpoint,
-            Timeout = TimeSpan.FromSeconds(timeoutSeconds),
-            MinimumBreachCount = minimumBreachCount
-        }).Failed);
     }
 
     [GeneratedRegex("token=(?<token>[^\\s&\"]+)")]
@@ -430,6 +408,9 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
 
     private const string ProbeMessage = "known data breaches does not work";
 
+    private static Task ProbeAsync(WebApplicationFactory<Program> host)
+        => host.Services.GetServices<IHostedService>().OfType<BreachCheckProbeService>().Single().ExecuteTask!;
+
     private static async Task<string> WaitForProbeMessageAsync(CollectingLoggerProvider logs)
     {
         while (true)
@@ -443,12 +424,9 @@ public sealed partial class PasswordBreachCheckTests : IClassFixture<AuthoraApiF
         }
     }
 
-    private WebApplicationFactory<Program> CreateHost(int minimumBreachCount, string endpoint = Endpoint, CollectingLoggerProvider? logs = null) => _factory.WithWebHostBuilder(builder =>
+    private WebApplicationFactory<Program> CreateHost(CollectingLoggerProvider? logs = null) => _factory.WithWebHostBuilder(builder =>
     {
         builder.UseSetting("Authora:Passwords:BreachCheck:Enabled", "true");
-        builder.UseSetting("Authora:Passwords:BreachCheck:Endpoint", endpoint);
-        builder.UseSetting("Authora:Passwords:BreachCheck:Timeout", "00:00:01");
-        builder.UseSetting("Authora:Passwords:BreachCheck:MinimumBreachCount", $"{minimumBreachCount}");
         builder.ConfigureLogging(logging => logging.AddProvider(logs ?? _logs));
     });
 

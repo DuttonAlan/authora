@@ -1,5 +1,6 @@
-# The previous release of Authora and the one built from this repository, one after the other on the same database.
-# Start it through run.sh, which sets the images and creates the keys in .work/.
+# The previous release of Authora, if it can be upgraded, and the one built from this repository, one after the other
+# on the same database.
+# Start it through run.sh, which sets the images and creates the certificate in .work/.
 
 name: authora-upgrade
 
@@ -32,9 +33,6 @@ services:
       # The restricted user of docs/how-to/deploy-to-production.md, see grants.sql.
       ConnectionStrings__Database: Host=db;Database=authora;Username=authora_app;Password=upgrade
       Authora__OAuth__Issuer: https://authora:9443
-      # Passed on only if run.sh exports them: the key file of the previous release, which this version only publishes.
-      Authora__Oidc__SigningKeyPath:
-      Authora__Oidc__AdditionalKeyPaths__0:
       Authora__Bootstrap__Administrator__Email: admin@example.com
       Authora__Bootstrap__Administrator__Password: ${ADMIN_PASSWORD:-}
       # check.py signs in as the administrator with the password only, and often from one IP address.

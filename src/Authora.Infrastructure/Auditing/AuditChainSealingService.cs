@@ -7,28 +7,25 @@ using Authora.Core.Application.Audit.Chain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Infrastructure.Auditing;
 
 /// <summary>
-///     Runs the <see cref="AuditChainSealer"/> every <see cref="AuditChainOptions.SealInterval"/>, starting one
+///     Runs the <see cref="AuditChainSealer"/> every <see cref="AuditChainSchedule.SealInterval"/>, starting one
 ///     interval after startup.
 /// </summary>
 /// <param name="scopeFactory">Creates a scope with its own DbContext per run.</param>
-/// <param name="options">The interval.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The Logger to record failed runs.</param>
 public sealed class AuditChainSealingService(
     IServiceScopeFactory scopeFactory,
-    IOptions<AuditChainOptions> options,
     TimeProvider timeProvider,
     ILogger<AuditChainSealingService> logger) : BackgroundService
 {
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(options.Value.SealInterval, timeProvider);
+        using var timer = new PeriodicTimer(AuditChainSchedule.SealInterval, timeProvider);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {

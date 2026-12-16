@@ -364,9 +364,9 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
     }
 
     [Fact]
-    public async Task Administrator_WithoutPermission_IsForbidden()
+    public async Task Viewer_IsForbidden()
     {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var callerId = await factory.CreateUserAsync(AdminRole.Viewer);
         var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
 
@@ -377,19 +377,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
         Assert.Empty(factory.EmailSender.SentTo(email));
         Assert.False((await GetUserAsync(userId)).IsEmailVerified);
-    }
-
-    [Fact]
-    public async Task Administrator_CannotMarkAnAdministratorVerified_WithoutBeingOne()
-    {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Update);
-        var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
-        var administratorId = await factory.CreateAdministratorAsync();
-
-        using var mark = await MarkVerifiedAsync(callerToken, administratorId);
-
-        Assert.Equal(HttpStatusCode.Forbidden, mark.StatusCode);
-        Assert.False((await GetUserAsync(administratorId)).IsEmailVerified);
     }
 
     [Fact]
@@ -418,18 +405,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         var link = EmailVerificationLink.Create("https://auth.example.com/base", "a+b/c");
 
         Assert.Equal("https://auth.example.com/base/account/verify-email?token=a%2Bb%2Fc", link.AbsoluteUri);
-    }
-
-    [Theory]
-    [InlineData("00:00:30", false)]
-    [InlineData("00:01:00", true)]
-    [InlineData("1.00:00:00", true)]
-    [InlineData("1.00:00:01", false)]
-    public void OptionsValidator_LimitsTheLinkLifetime(string lifetime, bool valid)
-    {
-        var options = new EmailVerificationOptions { LinkLifetime = TimeSpan.Parse(lifetime, System.Globalization.CultureInfo.InvariantCulture) };
-
-        Assert.Equal(valid, new EmailVerificationOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [GeneratedRegex(@"https://\S+/account/verify-email\?token=(?<token>[^\s""&<]+)")]

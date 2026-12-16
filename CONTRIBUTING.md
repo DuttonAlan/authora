@@ -33,7 +33,7 @@ Run a single test class or method:
 
 ```sh
 dotnet test --project tests/Authora.Api.IntegrationTests --filter-class "*IdTokenTests"
-dotnet test --project tests/Authora.Api.IntegrationTests --filter-method "*Details_WithPermission_ReturnsChecks"
+dotnet test --project tests/Authora.Api.IntegrationTests --filter-method "*Details_AsViewer_ReturnsChecks"
 ```
 
 There is no separate lint step. Analyzers and the `.editorconfig` style rules run during the build, and **warnings are errors**, so a clean build means the style is right.
@@ -77,7 +77,7 @@ Dependencies point inward only: `Api → Core ← Infrastructure`. [Architecture
 - Admin API errors: throw `NotFoundException`, `ConflictException` or `DomainValidationException`. `InvalidOperationException` and `ArgumentException` mean a bug and become `500`.
 - OAuth endpoints throw `OAuthException` with codes from `OAuthErrors`.
 - Every state-changing use case records an audit event through `IAuditLog`.
-- New admin actions need a Permission: add it to `PermissionNames`; seeding and policies follow automatically.
+- Admin controllers have the policy `AdminApi`: Viewers may send `GET` requests, only administrators the rest. So a `GET` must never change anything.
 
 **Database**
 

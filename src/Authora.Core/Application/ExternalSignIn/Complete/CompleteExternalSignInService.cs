@@ -482,7 +482,7 @@ public sealed class CompleteExternalSignInService(
             user,
             [AuthenticationMethods.Federated],
             now,
-            signInOptions.Value.PendingSignInLifetime);
+            SignInOptions.PendingSignInLifetime);
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Account.SignInPending,

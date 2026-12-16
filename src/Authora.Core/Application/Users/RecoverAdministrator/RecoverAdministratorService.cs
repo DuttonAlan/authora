@@ -24,7 +24,7 @@ namespace Authora.Core.Application.Users.RecoverAdministrator;
 ///     or password when no other administrator can help.
 /// </summary>
 /// <remarks>
-///     It checks no Permission, because whoever runs commands on the server controls Authora anyway. Never call it from
+///     It checks no admin role, because whoever runs commands on the server controls Authora anyway. Never call it from
 ///     a request.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load and save the administrator.</param>
@@ -34,7 +34,6 @@ namespace Authora.Core.Application.Users.RecoverAdministrator;
 /// <param name="sessionRevoker">Ends the Sessions and revokes their Grants.</param>
 /// <param name="emailTokenIssuer">The issuer of the one-time token in the link.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation and the expiry of the link.</param>
-/// <param name="passwordResetOptions">The settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The settings with the Issuer, the base of the link.</param>
 /// <param name="auditLog">The audit log to record the recovery.</param>
 /// <param name="logger">The Logger to record the recovery.</param>
@@ -48,7 +47,6 @@ public sealed class RecoverAdministratorService(
     EmailTokenIssuer emailTokenIssuer,
     ISignInPolicyRepository policyRepository,
     TimeProvider timeProvider,
-    IOptions<PasswordResetOptions> passwordResetOptions,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<RecoverAdministratorService> logger)
@@ -66,7 +64,7 @@ public sealed class RecoverAdministratorService(
     {
         ArgumentNullException.ThrowIfNull(email);
 
-        // The lock of every change of rights, so the User cannot lose the administrator Role meanwhile.
+        // The lock of every change of an admin role, so the User cannot lose theirs meanwhile.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         var found = await userRepository.GetUserByNormalizedEmail(User.Normalize(email), cancellationToken);
@@ -77,7 +75,7 @@ public sealed class RecoverAdministratorService(
             throw new NotFoundException("No User has this Email.");
         }
 
-        if (!user.Roles.Any(role => role.IsAdministrator))
+        if (user.Role != AdminRole.Administrator)
         {
             throw new ConflictException("The User is not an administrator. An administrator can help them in the admin interface.");
         }
@@ -100,18 +98,13 @@ public sealed class RecoverAdministratorService(
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.System.AdministratorRecovered, user.Id, removed ?? "No second factor to remove"));
 
-        // The link sets a password, so it must be enough to sign in, also if emails do not arrive.
+        // The link sets a password, so Users must be able to sign in with one.
         var policy = await policyRepository.GetForUpdate(cancellationToken);
-        var policyChanged = !policy.PasswordEnabled || policy.EmailCodeAfterPassword;
+        var policyChanged = !policy.PasswordEnabled;
 
         if (policyChanged)
         {
-            policy.Update(
-                passwordEnabled: true,
-                policy.EmailCodeEnabled,
-                policy.PasskeyEnabled,
-                policy.RequireMfa,
-                emailCodeAfterPassword: false);
+            policy.Update(passwordEnabled: true, policy.EmailCodeEnabled, policy.PasskeyEnabled, policy.RequireMfa);
             auditLog.Record(AuditEntry.ForSignInPolicy(AuditEventTypes.SignInPolicy.Updated, $"By recover-admin. {policy.Describe()}"));
             logger.SignInPolicyRecovered(policy.Describe());
         }
@@ -119,7 +112,7 @@ public sealed class RecoverAdministratorService(
         await userRepository.SaveChangesAsync(cancellationToken);
 
         // After the new security stamp, which the token is bound to.
-        var lifetime = passwordResetOptions.Value.LinkLifetime;
+        var lifetime = PasswordResetOptions.LinkLifetime;
         var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, lifetime, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -135,7 +128,7 @@ public sealed class RecoverAdministratorService(
 /// </summary>
 /// <param name="Link">The link. It works once.</param>
 /// <param name="ExpiresAt">When the link expires (UTC).</param>
-/// <param name="SignInPolicyChanged">Whether password sign-in was turned on, or the code by email after it off, for everyone.</param>
+/// <param name="SignInPolicyChanged">Whether password sign-in was turned on for everyone.</param>
 public sealed record RecoverAdministratorResponse(Uri Link, DateTime ExpiresAt, bool SignInPolicyChanged = false)
 {
     /// <summary>

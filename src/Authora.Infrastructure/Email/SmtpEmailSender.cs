@@ -61,7 +61,7 @@ public sealed class SmtpEmailSender(
         using var mimeMessage = CreateMimeMessage(message, settings.SenderName, senderAddress, messageId);
         using var client = new SmtpClient();
 
-        client.Timeout = (int)settings.Timeout.TotalMilliseconds;
+        client.Timeout = (int)EmailOptions.Timeout.TotalMilliseconds;
 
         if (_trustedCertificate.Value is { } trusted)
         {
@@ -71,7 +71,7 @@ public sealed class SmtpEmailSender(
 
         // Covers connecting too, which the Timeout of the client does not.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(settings.Timeout);
+        timeout.CancelAfter(EmailOptions.Timeout);
 
         try
         {

@@ -66,10 +66,9 @@ How Authora applies it:
 - **Refresh Tokens of Public Clients are bound too.** An SPA or native app cannot keep a Secret, so its Refresh Token was the most valuable thing to steal; bound to the key, it needs a proof on every refresh. A Confidential Client already proves itself with its Secret on refresh, so its Refresh Token stays unbound.
 - **Codes can be bound before they exist.** `dpop_jkt` in the authorization request, or a proof when pushing it, binds the Authorization Code, which travels through the browser, to the key that will redeem it.
 - **Replays are caught across instances.** The Id of each accepted proof is recorded in the database, not in memory, with a unique constraint: a proof replayed to another instance behind the load balancer fails as well. The records are deleted once the proof would be too old anyway.
-- **Nonces are stateless.** With server nonces turned on, a nonce is the current time window, protected with the Data Protection keys every instance shares, so no instance has to remember the nonces it issued.
 - **The admin interface stays on Bearer.** Its tokens never leave the server (they sit in an encrypted cookie), so a key would protect nothing a browser could steal.
 
-DPoP does not protect against an attacker who controls the application itself: malware that can ask the key to sign can make proofs, though not ahead of time when nonces are required. It complements, rather than replaces, short lifetimes and revocation.
+DPoP does not protect against an attacker who controls the application itself: malware that can ask the key to sign can make proofs. It complements, rather than replaces, short lifetimes and revocation.
 
 ## Only hashes are stored
 
@@ -122,12 +121,12 @@ Authora [rotates its keys itself](../how-to/rotate-signing-keys.md). Every key g
 
 | State | Published in the JWKS | Signs | How long |
 |---|---|---|---|
-| Next | Yes | No | At least `PublishLead` (2 days): longer than any JWKS cache. |
-| Active | Yes | Yes, the only one | `RotationInterval` (90 days). |
-| Retired | Yes | No | `RetainFor` (2 days): longer than the longest token it signed (a JWT Access Token, up to a day) plus the JWKS cache. |
+| Next | Yes | No | 2 days: longer than any JWKS cache. |
+| Active | Yes | Yes, the only one | 90 days. |
+| Retired | Yes | No | 2 days: longer than the longest token it signed (a JWT Access Token, up to a day) plus the JWKS cache. |
 | Removed | No | No | Its private key is deleted; the public key stays for the audit trail. |
 
-Which key is active is decided by the time alone: of the published keys whose activation has passed, the newest. Every instance reads the keys every `KeyReloadInterval` and decides the same way, so all instances switch together without a leader; one that switches a little later signs with a key that is still published. Revoking a key skips the waiting: it leaves the JWKS at once, so tokens it signed stop validating, and the replacement signs without a lead time.
+Which key is active is decided by the time alone: of the published keys whose activation has passed, the newest. Every instance reads the keys every minute and decides the same way, so all instances switch together without a leader; one that switches a little later signs with a key that is still published. Revoking a key skips the waiting: it leaves the JWKS at once, so tokens it signed stop validating, and the replacement signs without a lead time.
 
 ## Sessions
 
@@ -174,7 +173,7 @@ flowchart LR
 ```
 
 - The pending sign-in is a database row in the `auth` schema; the browser holds its random token in a cookie of its own (`__Host-authora_pending_sign_in`, `SameSite=Strict`), never in the Session cookie. Until the second factor is done, the browser is not signed in, and an existing Session of the browser stays as it was.
-- It lasts 5 minutes (`Authora:SignIn:PendingSignInLifetime`), can be completed only once (an atomic update decides between concurrent requests), and only while the User has the security stamp it started with: a password reset, a deactivation or "sign out everywhere" in between ends it. The cleanup deletes it once it has expired.
+- It lasts 5 minutes, can be completed only once (an atomic update decides between concurrent requests), and only while the User has the security stamp it started with: a password reset, a deactivation or "sign out everywhere" in between ends it. The cleanup deletes it once it has expired.
 - A wrong second factor counts towards the same lockout as a wrong password. A correct password does not reset the failed attempts while a second factor is pending, so knowing the password does not allow guessing the second factor endlessly; only a complete sign-in resets them.
 - A password reset by email sets the password and nothing else: it never signs in and never skips the second factor.
 
@@ -186,7 +185,7 @@ Each Session records **how** the User authenticated, as Authentication Method Re
 
 A *step-up* adds a factor to an existing Session, e.g. when an application asks for a stronger sign-in: the User completes the factor at `/account/step-up`, and the Session records the additional method and the new authentication time. Like every sign-in, it then gets a **new Session token**, so a token that was copied before the step-up does not gain its strength. The absolute lifetime of the Session does not change.
 
-Sensitive account changes, such as enrolling or removing a factor, require a *recent* authentication: one within `Authora:SignIn:RecentAuthenticationWindow` (10 minutes by default). Otherwise the User is asked to sign in again, which starts a new Session with a new authentication time.
+Sensitive account changes, such as enrolling or removing a factor, require a *recent* authentication: one within the last 10 minutes. Otherwise the User is asked to sign in again, which starts a new Session with a new authentication time.
 
 ### Authenticator app and recovery codes
 
@@ -196,7 +195,7 @@ Users set up an authenticator app themselves at `/account/security/authenticator
 - **A code works once.** Each accepted code records its time step in a single atomic update; the same code, or one of an earlier step, is rejected afterwards. A code that was read over someone's shoulder or phished is worth nothing once the User has used it.
 - **Recovery codes are the fallback.** Ten random 80-bit codes are shown once, stored only as SHA-256 hashes, and each works once. They stand in for the app or a lost passkey, so a sign-in with one also records `otp`, and its use is audited separately (`mfa.recovery-code-used`). New codes can only be generated in a Session that completed a second factor, so a Session signed in with the password alone, e.g. from before the setup, cannot obtain codes and use one to remove the app.
 - **Removing the app is a sensitive change.** It needs a recent authentication *and* a current code or recovery code, and it ends every other Session and Grant of the User, like a password change. A taken-over Session alone therefore cannot turn the second factor off, and wrong codes count towards the lockout.
-- **Administrators can reset it** (`users.reset-mfa`), which ends all Sessions and Grants of the User. Like every action on a User, it follows the rule that nobody acts on a User with more rights than their own, so only an administrator can reset an administrator.
+- **Administrators can reset it**, which ends all Sessions and Grants of the User.
 
 ### Passkeys
 

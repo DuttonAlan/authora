@@ -12,9 +12,6 @@ public static class AuditTargetTypes
     /// <summary>A User, by its Id.</summary>
     public const string User = "user";
 
-    /// <summary>A Role, by its Id.</summary>
-    public const string Role = "role";
-
     /// <summary>A Group, by its Id.</summary>
     public const string Group = "group";
 

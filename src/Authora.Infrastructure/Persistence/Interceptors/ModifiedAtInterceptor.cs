@@ -15,8 +15,8 @@ namespace Authora.Infrastructure.Persistence.Interceptors;
 /// <remarks>
 ///     An entity counts as changed if its own row is modified, or if a row it navigates to as a collection is added,
 ///     modified or deleted. This covers the children of an aggregate (e.g. <c>Client.Secrets</c> and the owned
-///     <c>Client.RedirectUris</c>) and its many-to-many links (e.g. <c>User.Roles</c>).
-///     Only the side that has the navigation is changed: assigning a Role changes the User, not the Role.
+///     <c>Client.RedirectUris</c>) and its many-to-many links (e.g. <c>User.Groups</c>).
+///     Only the side that has the navigation is changed: joining a Group changes the User, not the Group.
 /// </remarks>
 /// <param name="timeProvider">The TimeProvider to get the current time.</param>
 public sealed class ModifiedAtInterceptor(TimeProvider timeProvider) : SaveChangesInterceptor
@@ -105,12 +105,12 @@ public sealed class ModifiedAtInterceptor(TimeProvider timeProvider) : SaveChang
     /// <summary>
     ///     Checks whether the principal of the foreign key navigates to the dependent rows as part of itself:
     ///     either through a collection navigation (e.g. <c>Client.Secrets</c>, owned <c>Client.RedirectUris</c>)
-    ///     or through a many-to-many skip navigation (e.g. <c>User.Roles</c> via <c>user_roles</c>).
+    ///     or through a many-to-many skip navigation (e.g. <c>User.Groups</c> via <c>group_members</c>).
     /// </summary>
     /// <remarks>
     ///     EF Core also creates a skip navigation without a CLR member for the side that has no navigation
-    ///     (e.g. from Role back to its Users). Such shadow navigations are ignored, so that assigning a Role does
-    ///     not change the Role.
+    ///     (e.g. from Group back to its Users). Such shadow navigations are ignored, so that joining a Group does
+    ///     not change the Group.
     /// </remarks>
     private static bool IsCollectionOfPrincipal(IReadOnlyForeignKey foreignKey)
     {

@@ -2,7 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Abstractions;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Dpop;
 
@@ -26,11 +25,6 @@ internal static class ResourceAuthorization
     ///     The scheme of DPoP-bound tokens, and the name of the header with the proof (RFC 9449).
     /// </summary>
     public const string DpopScheme = "DPoP";
-
-    /// <summary>
-    ///     The header with a server nonce (RFC 9449, Section 8).
-    /// </summary>
-    public const string DpopNonceHeader = "DPoP-Nonce";
 
     /// <summary>
     ///     The challenge of the DPoP scheme without an error, naming the accepted algorithms (RFC 9449, Section 7.1).
@@ -98,8 +92,7 @@ internal static class ResourceAuthorization
 
     /// <summary>
     ///     Adds the challenge for a rejected token or proof: under the DPoP scheme for errors of the proof and for
-    ///     tokens sent with that scheme, under the Bearer scheme otherwise. With <see cref="OAuthErrors.UseDpopNonce"/>,
-    ///     the <c>DPoP-Nonce</c> header carries a new nonce.
+    ///     tokens sent with that scheme, under the Bearer scheme otherwise.
     /// </summary>
     /// <param name="context">The HttpContext of the request.</param>
     /// <param name="isDpop">Whether the token was sent with the DPoP scheme.</param>
@@ -108,7 +101,7 @@ internal static class ResourceAuthorization
     /// <param name="parameters">Further parameters of the challenge, e.g. <c>scope="openid"</c>, or null.</param>
     public static void AppendErrorChallenge(HttpContext context, bool isDpop, string error, string? description, string? parameters = null)
     {
-        var dpop = isDpop || error is OAuthErrors.InvalidDpopProof or OAuthErrors.UseDpopNonce;
+        var dpop = isDpop || error == OAuthErrors.InvalidDpopProof;
 
         var challenge = $"{(dpop ? DpopScheme : BearerScheme)} error=\"{error}\"";
 
@@ -128,22 +121,5 @@ internal static class ResourceAuthorization
         }
 
         context.Response.Headers.Append(HeaderNames.WWWAuthenticate, challenge);
-
-        if (error == OAuthErrors.UseDpopNonce)
-        {
-            AppendNonce(context);
-        }
-    }
-
-    /// <summary>
-    ///     Adds the current server nonce in the <c>DPoP-Nonce</c> header.
-    /// </summary>
-    /// <param name="context">The HttpContext of the request.</param>
-    public static void AppendNonce(HttpContext context)
-    {
-        var nonceIssuer = context.RequestServices.GetRequiredService<IDpopNonceIssuer>();
-        var timeProvider = context.RequestServices.GetRequiredService<TimeProvider>();
-
-        context.Response.Headers[DpopNonceHeader] = nonceIssuer.GetCurrent(timeProvider.GetUtcNow().UtcDateTime);
     }
 }

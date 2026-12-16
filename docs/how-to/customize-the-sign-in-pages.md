@@ -2,7 +2,7 @@
 
 Users see Authora's pages when they sign in, confirm a second factor, allow an application access, sign out and manage their account. This guide shows how to give these pages your product name, logo and colors, and how each application appears on them. There is one appearance for the whole server.
 
-You need the Permission `branding.update` (to look only: `branding.read`), and `clients.update` for the applications. The `admin` Role has all of them.
+You need the admin role **Administrator**.
 
 ## 1. Open the settings
 
@@ -14,18 +14,16 @@ In the admin interface, open **Appearance**. The preview on the right shows the 
 |---|---|
 | Organization or product name | Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company, at most 60 characters. "Powered by Authora" stays at the bottom of every page. |
 | Accent color | Buttons, links and focus rings. |
-| Greys | The tone of backgrounds, lines and secondary text: warm, neutral or cool. |
-| Corners | Sharp, rounded or round. |
 | Light or dark | Follow the system of each User, or always light or always dark. |
 
 The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
 
-Under **Application on the sign-in page**, choose whether the sign-in and two-step verification pages name the application a User comes from, see [step 4](#_4-present-your-applications). Turn it off if all your applications look the same to your Users, e.g. a company portal. The consent screen names the application anyway, because the User decides there whom to give access.
+Under **Application on the sign-in page**, choose whether the sign-in and two-step verification pages name the application a User comes from, see [step 4](#_4-present-your-applications). It is off by default. Turn it on if your Users should see which application they sign in to. The consent screen always names the application, because the User decides there whom to give access.
 Under **Links at the bottom of every page**, add your privacy policy, terms of use and where Users get help. They must be HTTPS links; help may also be a `mailto:` address. Empty fields are not shown.
 
 Select **Save**. The pages of this instance show the change at once. With several instances, the others load it within 30 seconds.
 
-The admin interface takes over the accent color and the greys, so it looks like the account pages. It keeps its own corners and always follows the system's light or dark appearance.
+The admin interface takes over the accent color, so it looks like the account pages. It always follows the system's light or dark appearance.
 
 ## 3. Add a logo
 
@@ -35,7 +33,7 @@ SVG is not accepted, because an SVG file can contain scripts. Authora serves the
 
 ## 4. Present your applications
 
-When a User comes from an application, the sign-in and two-step verification pages say which one: a tile with its logo, "Continue to Notes App" and the address they return to. Without a logo, the tile shows the first letter of the name in the accent color. The consent screen names it too. Turn the tile off under **Application on the sign-in page** (step 2).
+When a User comes from an application, the sign-in and two-step verification pages can say which one. Turn this on under **Application on the sign-in page** (step 2). They then show a tile with its logo, "Continue to Notes App" and the address they return to. Without a logo, the tile shows the first letter of the name in the accent color. The consent screen always names the application.
 
 To make this recognizable, open the Client in the admin interface (**Applications**) and use the panel **Sign-in page**:
 
@@ -71,7 +69,7 @@ The same settings are available through the [admin API](../reference/admin-api.m
 curl -X PUT https://auth.example.com/api/branding \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"productName": "Acme Login", "accentColor": "#1d4ed8", "neutralTone": "Cool", "cornerStyle": "Rounded", "colorScheme": "System", "privacyUrl": "https://acme.example/privacy", "supportUrl": "mailto:help@acme.example"}'
+  -d '{"productName": "Acme Login", "accentColor": "#1d4ed8", "colorScheme": "System", "privacyUrl": "https://acme.example/privacy", "supportUrl": "mailto:help@acme.example"}'
 
 curl -X PUT https://auth.example.com/api/branding/logo \
   -H "Authorization: Bearer $ACCESS_TOKEN" \

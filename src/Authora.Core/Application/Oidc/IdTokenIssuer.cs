@@ -26,12 +26,15 @@ namespace Authora.Core.Application.Oidc;
 /// </remarks>
 /// <param name="signingKeyProvider">The provider of the signing key.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer.</param>
-/// <param name="oidcOptions">The OpenID Connect settings with the lifetime.</param>
 public sealed class IdTokenIssuer(
     ISigningKeyProvider signingKeyProvider,
-    IOptions<OAuthOptions> oauthOptions,
-    IOptions<OidcOptions> oidcOptions)
+    IOptions<OAuthOptions> oauthOptions)
 {
+    /// <summary>
+    ///     Lifetime of ID Tokens. An ID Token is only meant to be validated right after sign-in, not kept as a session.
+    /// </summary>
+    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
+
     /// <summary>
     ///     Creates an ID Token for an exchanged Authorization Code.
     /// </summary>
@@ -60,7 +63,7 @@ public sealed class IdTokenIssuer(
         claims["iss"] = oauthOptions.Value.Issuer;
         claims["aud"] = authorizationCode.ClientId.ToString("D");
         claims["iat"] = ToUnixTime(now);
-        claims["exp"] = ToUnixTime(now + oidcOptions.Value.IdTokenLifetime);
+        claims["exp"] = ToUnixTime(now + Lifetime);
 
         // Always sent, so Clients can enforce max_age themselves, also after Authora skipped it on the way back from
         // the sign-in page.

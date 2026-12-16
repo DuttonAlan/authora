@@ -2,11 +2,15 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Application.Account;
+using Authora.Core.Application.Registration.Request;
+
 namespace Authora.Api.RateLimiting;
 
 /// <summary>
 ///     Settings of the rate limits per client IP address, bound from the section <see cref="SectionName"/>. The
-///     addresses of an IPv6 /64 network share one limit.
+///     addresses of an IPv6 /64 network share one limit. The limits without a public setter are not settings; only tests
+///     change them.
 /// </summary>
 /// <remarks>
 ///     Behind a reverse proxy, configure <c>Authora:ForwardedHeaders</c>, otherwise all requests share the IP address
@@ -46,34 +50,32 @@ public sealed class RateLimitOptions
 
     /// <summary>
     ///     Submissions of the "Forgot password?" form and the reset form together per minute and IP address, against
-    ///     probing addresses, flooding mailboxes and guessing reset links. Defaults to 5. Each address also gets at
-    ///     most <c>Authora:PasswordReset:MaxEmailsPerHour</c> links.
+    ///     probing addresses, flooding mailboxes and guessing reset links. Each address also gets at most
+    ///     <see cref="PasswordResetOptions.MaxEmailsPerHour"/> links per hour.
     /// </summary>
-    public int PasswordResetPermitsPerMinute { get; set; } = 5;
+    public int PasswordResetPermitsPerMinute { get; internal set; } = 5;
 
     /// <summary>
     ///     Requests of signed-in Users for a new email verification link per minute and IP address, against flooding
-    ///     mailboxes. Defaults to 5. Each User also gets at most <c>Authora:EmailVerification:MaxEmailsPerHour</c> links.
+    ///     mailboxes. Each User also gets at most <see cref="EmailVerificationOptions.MaxEmailsPerHour"/> links per hour.
     /// </summary>
-    public int EmailVerificationPermitsPerMinute { get; set; } = 5;
+    public int EmailVerificationPermitsPerMinute { get; internal set; } = 5;
 
     /// <summary>
     ///     Submissions of the registration form and the confirmation form together per minute and IP address, against
-    ///     probing addresses, flooding mailboxes and guessing links. Defaults to 5. Each address also gets at most
-    ///     <c>Authora:Registration:MaxEmailsPerHour</c> registration emails.
+    ///     probing addresses, flooding mailboxes and guessing links. Each address also gets at most
+    ///     <see cref="ProcessRegistrationRequestService.MaxEmailsPerHour"/> registration emails per hour.
     /// </summary>
-    public int RegistrationPermitsPerMinute { get; set; } = 5;
+    public int RegistrationPermitsPerMinute { get; internal set; } = 5;
 
     /// <summary>
     ///     Requests to export the audit log per minute and IP address. Every export reads many events, so this is low.
-    ///     Defaults to 10.
     /// </summary>
-    public int AuditExportPermitsPerMinute { get; set; } = 10;
+    public int AuditExportPermitsPerMinute { get; internal set; } = 10;
 
     /// <summary>
     ///     Downloads of a User's own data at <c>/account/data</c> per minute and User, or per IP address for requests
     ///     without a Session. Every export reads all data of the User, including their audit events, so this is low.
-    ///     Defaults to 3.
     /// </summary>
-    public int DataExportPermitsPerMinute { get; set; } = 3;
+    public int DataExportPermitsPerMinute { get; internal set; } = 3;
 }

@@ -239,11 +239,11 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
 
             Assert.Equal(UserState.Deleted, (await GetUserAsync(administrator)).State);
 
-            await factory.RemoveRolesAsync(other);
+            await factory.SetRoleAsync(other, role: null);
         }
         finally
         {
-            await factory.RemoveRolesAsync(administrator);
+            await factory.SetRoleAsync(administrator, role: null);
         }
     }
 
@@ -308,7 +308,7 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
             await SetAccountDeletionAsync(true);
 
             // Other tests count the administrators.
-            await factory.RemoveRolesAsync(administrator);
+            await factory.SetRoleAsync(administrator, role: null);
         }
     }
 

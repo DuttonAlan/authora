@@ -43,8 +43,6 @@ public sealed class UserRepository(AuthoraContext context) : IUserRepository
     public async Task<User?> GetUserById(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Users
-            .AsSplitQuery()
-            .Include(user => user.Roles)
             .Include(user => user.Groups)
             .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
     }
@@ -57,16 +55,10 @@ public sealed class UserRepository(AuthoraContext context) : IUserRepository
     }
 
     /// <inheritdoc/>
-    public async Task<User?> GetUserWithPermissionsById(Guid id, CancellationToken cancellationToken = default)
+    public async Task<User?> GetUntrackedUserById(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Users
             .AsNoTracking()
-            .AsSplitQuery()
-            .Include(user => user.Roles)
-            .ThenInclude(role => role.Permissions)
-            .Include(user => user.Groups)
-            .ThenInclude(group => group.Roles)
-            .ThenInclude(role => role.Permissions)
             .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
     }
 
@@ -154,17 +146,14 @@ public sealed class UserRepository(AuthoraContext context) : IUserRepository
     }
 
     /// <inheritdoc/>
-    public async Task<int> CountUsersWithRoleWhoCanSignIn(
-        Guid roleId,
-        Guid excludedUserId,
-        CancellationToken cancellationToken = default)
+    public async Task<int> CountAdministratorsWhoCanSignIn(Guid excludedUserId, CancellationToken cancellationToken = default)
     {
         return await context.Users
             .Where(user => user.Id != excludedUserId)
             .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
             // Same rule as User.IsInvitationPending.
             .Where(user => user.PasswordHash != null || user.LastLoginAt != null || user.IsSelfRegistered)
-            .CountAsync(user => user.Roles.Any(role => role.Id == roleId), cancellationToken);
+            .CountAsync(user => user.Role == AdminRole.Administrator, cancellationToken);
     }
 
     /// <inheritdoc/>

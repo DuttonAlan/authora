@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 
 using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
+using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
@@ -20,6 +21,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -142,14 +144,14 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task Endpoints_NeedTheirPermissions()
+    public async Task Endpoints_NeedTheAdminRoles()
     {
         await SetPoliciesAsync(enabled: false);
 
-        var nobody = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Registration.Read), [AdminApiScope.Name]);
+        var nobody = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
         var updater = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Registration.Read, PermissionNames.Registration.Update),
+            await factory.CreateUserAsync(AdminRole.Administrator),
             [AdminApiScope.Name]);
 
         Assert.Equal(HttpStatusCode.Forbidden, await SendForStatusAsync(nobody, HttpMethod.Get, "/api/registration-policy"));
@@ -560,7 +562,8 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     public async Task Request_IsRateLimitedPerIpAddress()
     {
         await SetPoliciesAsync(enabled: true);
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:RegistrationPermitsPerMinute", "1"));
+        await using var limited = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.Configure<RateLimitOptions>(options => options.RegistrationPermitsPerMinute = 1)));
         using var browser = limited.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = AuthoraApiFactory.BaseAddress,
@@ -603,7 +606,7 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         registration.Update(enabled, registration.AllowAccountDeletion);
 
         var signIn = await context.SignInPolicies.SingleOrDefaultAsync(Cancellation) ?? context.Add(SignInPolicy.CreateDefault()).Entity;
-        signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false, emailCodeAfterPassword: false);
+        signIn.Update(password, emailCode, passkeyEnabled: false, requireMfa: false);
 
         await context.SaveChangesAsync(Cancellation);
     }

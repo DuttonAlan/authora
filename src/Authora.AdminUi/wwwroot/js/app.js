@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-// Entry point of the admin interface: signs in, loads the User and their Permissions, and shows the view
+// Entry point of the admin interface: signs in, loads the User and their admin role, and shows the view
 // of the current address (hash routing, e.g. #/users/{id}).
 
 import { api } from './api.js';
@@ -16,7 +16,6 @@ import * as groups from './views/groups.js';
 import * as home from './views/home.js';
 import * as identityProviders from './views/identity-providers.js';
 import * as registration from './views/registration.js';
-import * as roles from './views/roles.js';
 import * as scopes from './views/scopes.js';
 import * as signInPolicy from './views/sign-in-policy.js';
 import * as signingKeys from './views/signing-keys.js';
@@ -26,24 +25,21 @@ const id = '([0-9a-fA-F-]{36})';
 
 const routes = [
     { pattern: /^\/$/, view: home.show },
-    { pattern: /^\/users$/, view: users.list, permission: 'users.read' },
-    { pattern: new RegExp(`^/users/${id}$`), view: users.detail, permission: 'users.read' },
-    { pattern: /^\/roles$/, view: roles.list, permission: 'roles.read' },
-    { pattern: new RegExp(`^/roles/${id}$`), view: roles.detail, permission: 'roles.read' },
-    { pattern: /^\/groups$/, view: groups.list, permission: 'groups.read' },
-    { pattern: new RegExp(`^/groups/${id}$`), view: groups.detail, permission: 'groups.read' },
-    { pattern: /^\/scopes$/, view: scopes.list, permission: 'scopes.read' },
-    { pattern: new RegExp(`^/scopes/${id}$`), view: scopes.detail, permission: 'scopes.read' },
-    { pattern: /^\/clients$/, view: clients.list, permission: 'clients.read' },
-    { pattern: new RegExp(`^/clients/${id}$`), view: clients.detail, permission: 'clients.read' },
-    { pattern: /^\/identity-providers$/, view: identityProviders.list, permission: 'identity-providers.read' },
-    { pattern: new RegExp(`^/identity-providers/${id}$`), view: identityProviders.detail, permission: 'identity-providers.read' },
-    // Users who may only verify the chain or export the events see the page without the events.
-    { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify', 'audit.export'] },
-    { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
-    { pattern: /^\/sign-in-policy$/, view: signInPolicy.show, permission: 'sign-in-policy.read' },
-    { pattern: /^\/registration$/, view: registration.show, permission: 'registration.read' },
-    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
+    { pattern: /^\/users$/, view: users.list },
+    { pattern: new RegExp(`^/users/${id}$`), view: users.detail },
+    { pattern: /^\/groups$/, view: groups.list },
+    { pattern: new RegExp(`^/groups/${id}$`), view: groups.detail },
+    { pattern: /^\/scopes$/, view: scopes.list },
+    { pattern: new RegExp(`^/scopes/${id}$`), view: scopes.detail },
+    { pattern: /^\/clients$/, view: clients.list },
+    { pattern: new RegExp(`^/clients/${id}$`), view: clients.detail },
+    { pattern: /^\/identity-providers$/, view: identityProviders.list },
+    { pattern: new RegExp(`^/identity-providers/${id}$`), view: identityProviders.detail },
+    { pattern: /^\/audit$/, view: audit.list },
+    { pattern: /^\/appearance$/, view: appearance.show },
+    { pattern: /^\/sign-in-policy$/, view: signInPolicy.show },
+    { pattern: /^\/registration$/, view: registration.show },
+    { pattern: /^\/signing-keys$/, view: signingKeys.show }
 ];
 
 // The pages most administrators need in groups, then the rest in a collapsed one.
@@ -51,29 +47,28 @@ const navigation = [
     {
         items: [
             { path: '/', label: 'Overview', icon: 'overview' },
-            { path: '/clients', label: 'Applications', icon: 'clients', permission: 'clients.read' },
-            { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify', 'audit.export'] }
+            { path: '/clients', label: 'Applications', icon: 'clients' },
+            { path: '/audit', label: 'Audit log', icon: 'audit' }
         ]
     },
     {
         label: 'Directory', items: [
-            { path: '/users', label: 'Users', icon: 'users', permission: 'users.read' },
-            { path: '/groups', label: 'Groups', icon: 'groups', permission: 'groups.read' }
+            { path: '/users', label: 'Users', icon: 'users' },
+            { path: '/groups', label: 'Groups', icon: 'groups' }
         ]
     },
     {
         label: 'Settings', items: [
-            { path: '/sign-in-policy', label: 'Sign-in', icon: 'shield', permission: 'sign-in-policy.read' },
-            { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
-            { path: '/registration', label: 'Registration', icon: 'userPlus', permission: 'registration.read' },
-            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' }
+            { path: '/sign-in-policy', label: 'Sign-in', icon: 'shield' },
+            { path: '/identity-providers', label: 'Identity providers', icon: 'signIn' },
+            { path: '/registration', label: 'Registration', icon: 'userPlus' },
+            { path: '/appearance', label: 'Appearance', icon: 'appearance' }
         ]
     },
     {
         label: 'Advanced', collapsed: true, items: [
-            { path: '/roles', label: 'Roles', icon: 'roles', permission: 'roles.read' },
-            { path: '/scopes', label: 'Scopes', icon: 'scopes', permission: 'scopes.read' },
-            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
+            { path: '/scopes', label: 'Scopes', icon: 'scopes' },
+            { path: '/signing-keys', label: 'Signing keys', icon: 'key' }
         ]
     }
 ];
@@ -156,7 +151,8 @@ async function render() {
     const context = {
         me,
         parameters,
-        can: permission => me.permissions.includes(permission),
+        // Viewers see everything; the server refuses their changes itself.
+        canChange: me.role === 'Administrator',
         navigate: target => { window.location.hash = `#${target}`; },
         reload: render
     };
@@ -166,9 +162,8 @@ async function render() {
         return ticket;
     }
 
-    if (!isAllowed(route.permission)) {
-        const names = [route.permission].flat().map(name => `'${name}'`).join(' or ');
-        show(ticket, path, message('No Permission', `You need the Permission ${names} to see this page.`));
+    if (!me.role) {
+        show(ticket, path, message('No admin role', `You are signed in as ${me.email}, but you have no admin role. Ask an administrator to make you a Viewer or an Administrator.`));
         return ticket;
     }
 
@@ -185,11 +180,6 @@ async function render() {
     }
 
     return ticket;
-}
-
-// A route or navigation item needs one Permission, any one of a list, or none.
-function isAllowed(permission) {
-    return !permission || [permission].flat().some(name => me.permissions.includes(name));
 }
 
 // A newer navigation may have started in the meantime; then its content wins.
@@ -229,10 +219,6 @@ function message(title, text, ...actions) {
         h('section', { class: 'panel' }, h('p', { text }), actions.length > 0 ? h('div', { class: 'button-row' }, actions) : null));
 }
 
-function visibleItems(group) {
-    return group.items.filter(item => isAllowed(item.permission));
-}
-
 function sectionOf(path) {
     return navigation.flatMap(group => group.items)
         .find(item => item.path !== '/' && (path === item.path || path.startsWith(`${item.path}/`)));
@@ -242,14 +228,9 @@ function renderNavigation(path) {
     const element = document.getElementById('navigation');
     const current = sectionOf(path)?.path ?? (path === '/' ? '/' : null);
 
-    replace(element, navigation.map(group => {
-        const items = visibleItems(group);
-
-        if (items.length === 0) {
-            return null;
-        }
-
-        const links = h('ul', {}, items.map(item => h('li', {},
+    // Without an admin role, every page would only say so.
+    replace(element, me.role && navigation.map(group => {
+        const links = h('ul', {}, group.items.map(item => h('li', {},
             h('a', { href: `#${item.path}`, class: item.path === current ? 'active' : null, 'aria-current': item.path === current ? 'page' : null },
                 icon(item.icon), h('span', { text: item.label })))));
 
@@ -258,7 +239,7 @@ function renderNavigation(path) {
         }
 
         // Open on its own pages, and otherwise as the User left it: the navigation is built again on every page.
-        const section = h('details', { class: 'nav-group advanced', open: advancedOpen || items.some(item => item.path === current) },
+        const section = h('details', { class: 'nav-group advanced', open: advancedOpen || group.items.some(item => item.path === current) },
             h('summary', {}, icon('chevron'), group.label),
             links);
 

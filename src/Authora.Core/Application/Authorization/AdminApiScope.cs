@@ -9,7 +9,7 @@ namespace Authora.Core.Application.Authorization;
 /// </summary>
 /// <remarks>
 ///     The Scope only says that the User allowed the Client to manage Authora on their behalf. What the User may
-///     actually do is still decided by their Permissions, see <see cref="PermissionEvaluator"/>.
+///     actually do is still decided by their admin role, see <see cref="AdminRoleReader"/>.
 /// </remarks>
 public static class AdminApiScope
 {
@@ -26,5 +26,5 @@ public static class AdminApiScope
     /// <summary>
     ///     Description of the Scope, shown on the consent screen.
     /// </summary>
-    public const string Description = "Manage Users, Roles, Scopes and Clients of Authora with your Permissions.";
+    public const string Description = "Manage Users, Groups, Scopes and Clients of Authora as your admin role allows.";
 }

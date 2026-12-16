@@ -9,7 +9,7 @@ In the admin interface, open **Applications** → **New application** and enter 
 | Your application | Type | Redirect address |
 |---|---|---|
 | Server-side web app (ASP.NET Core, Spring, Django, Node with sessions, …) | **Web app with a server** (a Confidential Client) | e.g. `https://app.example.com/signin-oidc` |
-| Single-page app, mobile or desktop app | **Single-page, mobile or desktop app** (a Public Client) | e.g. `https://app.example.com/callback`, or `http://127.0.0.1:{port}/callback` for desktop apps |
+| Single-page app, mobile or desktop app | **Single-page app** (a Public Client) | e.g. `https://app.example.com/callback`, or `http://127.0.0.1:{port}/callback` for desktop apps |
 
 - The redirect address (Redirect URI) is where Authora sends users back after they signed in. Your library or framework names its path. Redirect URIs must match exactly, including the path and a trailing slash. They must use HTTPS; plain HTTP is only allowed for `127.0.0.1` and `[::1]`.
 - To sign users out of Authora from the application, also enter **Advanced** → **Addresses after signing out** (Post-logout Redirect URIs): where Authora sends the user back, e.g. `https://app.example.com/signout-callback-oidc` for ASP.NET Core. Same rules as Redirect URIs.
@@ -40,9 +40,11 @@ Things libraries sometimes assume that Authora does not do:
 - **No `offline_access` Scope.** A Client gets a Refresh Token whenever its Grant Types include `Refresh Token`.
 - **Refresh does not return a new ID Token.** Keep the claims from sign-in, or call UserInfo.
 - **`email_verified` can be `false`.** It is `true` only once the User confirmed the address with a link or an administrator marked it as verified, and becomes `false` again when the Email changes. Identify Users by `sub`, which never changes; if you link accounts by Email, only do so while `email_verified` is `true`.
-- **No admin Roles or Permissions in tokens.** Authora's own Roles and Permissions only control access to Authora's admin API. For your application, request the Scope `groups` to get the User's released Groups, and let your API define [API Roles](manage-users-and-access.md#give-users-roles-in-an-api), which it receives as `roles`; see [the access model](../explanation/access-model.md#api-roles-and-released-groups-authorization-for-applications).
+- **No admin role in tokens.** The admin role of a User only controls access to Authora's admin API. For your application, request the Scope `groups` to get the User's released Groups, and let your API define [API Roles](manage-users-and-access.md#give-users-roles-in-an-api), which it receives as `roles`; see [the access model](../explanation/access-model.md#api-roles-and-released-groups-authorization-for-applications).
 
 ## Example: ASP.NET Core
+
+A small app you can run right away is in [`examples/aspnet-core`](../../examples/aspnet-core/README.md). The important part:
 
 ```csharp
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -130,7 +132,7 @@ Keep `secrets/tls.key` to yourself and remove the certificate from the trust sto
 
 Sign in through your application. The first time, Authora shows a consent screen that lists the requested Scopes. Afterwards it remembers the approval and asks again only for Scopes the user has not approved yet, or when your application sends `prompt=consent`. Users withdraw it under *Connected applications* (`/account/consents`). In the admin interface, the **Audit log** shows the sign-in.
 
-The sign-in and consent pages name your application. To show its logo, homepage, privacy policy and terms of service there too, see [Customize the sign-in pages](customize-the-sign-in-pages.md#_4-present-your-applications).
+The consent screen names your application, and the sign-in pages do too if you turn that on. To show its logo, homepage, privacy policy and terms of service there too, see [Customize the sign-in pages](customize-the-sign-in-pages.md#_4-present-your-applications).
 
 ## Troubleshooting
 

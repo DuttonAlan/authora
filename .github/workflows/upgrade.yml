@@ -1,7 +1,8 @@
 name: Upgrade
 
 # Upgrades the previous release to this commit and restores backups of both, with the published and the newly built
-# container images (tests/upgrade/run.sh).
+# container images (tests/upgrade/run.sh). Releases up to 0.7.0 cannot be upgraded: after them, only this commit's
+# backup is restored.
 
 on:
   push:

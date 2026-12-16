@@ -2,10 +2,12 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using System.Security.Cryptography;
-
+using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Appearance.Update;
 using Authora.Core.Application.Account.SecondFactors;
+using Authora.Core.Application.OAuth;
+using Authora.Core.Application.SigningKeys;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -91,12 +93,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The connection string of the database, as its owner.
     /// </summary>
     internal string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
-
-    /// <summary>
-    ///     Path of the PEM file with the public key of a previous signing key, which is only published, like the key file
-    ///     of an earlier version.
-    /// </summary>
-    public string PreviousKeyPath => Path.Combine(_keyDirectory, "previous-key.pem");
 
     /// <summary>
     ///     Receives the emails the Api sends instead of an SMTP server.
@@ -194,11 +190,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
             return;
         }
 
-        using (var previousKey = RSA.Create(2048))
-        {
-            await File.WriteAllTextAsync(PreviousKeyPath, previousKey.ExportSubjectPublicKeyInfoPem());
-        }
-
         await _database.StartAsync();
 
         // The Api does not apply migrations itself, and IdentitySeeder needs the tables at startup.
@@ -229,26 +220,31 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     }
 
     /// <summary>
-    ///     Creates a User who can sign in, with a Role that has the given Permissions.
+    ///     Lets the sign-in pages name the application the User comes from, which is off by default.
     /// </summary>
-    /// <param name="permissionNames">The Permissions of the Role of the User.</param>
+    /// <returns>A Task that completes once the Branding is changed.</returns>
+    public async Task ShowSignInTargetAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<UpdateBrandingService>()
+            .ExecuteAsync(new UpdateBrandingRequest("Authora", "#3451b2", ColorScheme.System, ShowSignInTarget: true));
+    }
+
+    /// <summary>
+    ///     Creates a User who can sign in, with or without an admin role.
+    /// </summary>
+    /// <param name="role">The admin role of the User, or null for none.</param>
     /// <returns>The Id of the User.</returns>
-    public async Task<Guid> CreateUserAsync(params string[] permissionNames)
+    public async Task<Guid> CreateUserAsync(AdminRole? role = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
-        var role = Role.Create($"test-{Guid.NewGuid():N}", "Test");
-
-        foreach (var permission in await context.Permissions.Where(permission => permissionNames.Contains(permission.Name)).ToListAsync())
-        {
-            role.GrantPermission(permission);
-        }
-
         var user = CreateUser();
-        user.AssignRole(role);
+        user.SetRole(role);
 
-        context.AddRange(role, user);
+        context.Users.Add(user);
         await context.SaveChangesAsync();
 
         return user.Id;
@@ -274,39 +270,23 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     }
 
     /// <summary>
-    ///     Creates a User who can sign in, with the administrator Role.
+    ///     Creates a User who can sign in, with the admin role Administrator.
     /// </summary>
     /// <returns>The Id of the User.</returns>
-    public async Task<Guid> CreateAdministratorAsync()
-    {
-        await using var scope = Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-
-        var user = CreateUser();
-        user.AssignRole(await context.Roles.SingleAsync(role => role.Name == Role.AdministratorName));
-
-        context.Users.Add(user);
-        await context.SaveChangesAsync();
-
-        return user.Id;
-    }
+    public Task<Guid> CreateAdministratorAsync() => CreateUserAsync(AdminRole.Administrator);
 
     /// <summary>
-    ///     Removes all Roles of a User.
+    ///     Sets or removes the admin role of a User.
     /// </summary>
     /// <param name="userId">The Id of the User.</param>
-    /// <returns>A Task that completes once the Roles are removed.</returns>
-    public async Task RemoveRolesAsync(Guid userId)
+    /// <param name="role">The admin role of the User, or null for none.</param>
+    /// <returns>A Task that completes once the admin role is set.</returns>
+    public async Task SetRoleAsync(Guid userId, AdminRole? role)
     {
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
 
-        var user = await context.Users.Include(user => user.Roles).SingleAsync(user => user.Id == userId);
-
-        foreach (var role in user.Roles.ToList())
-        {
-            user.RemoveRole(role.Id);
-        }
+        (await context.Users.SingleAsync(user => user.Id == userId)).SetRole(role);
 
         await context.SaveChangesAsync();
     }
@@ -480,27 +460,40 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         // The production checks apply to Testing too, and appsettings.json allows every host.
         builder.UseSetting("AllowedHosts", BaseAddress.Host);
 
-        // The maintenance of the signing keys only runs at startup; tests run it with the points in time they need.
-        // Small keys are generated faster.
-        builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
-        builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
-        builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
-
         // Most tests use administrators without a second factor; the tests of the requirement turn it on again.
         builder.UseSetting("Authora:Mfa:RequireForAdministrators", "false");
 
-        // Clients created by a test must be allowed for CORS right away.
-        builder.UseSetting("Authora:OAuth:CorsOriginsCacheDuration", "00:00:00");
-
         // All test requests share one IP address; the tests of the limit lower it again.
-        builder.UseSetting("Authora:RateLimiting:PasswordResetPermitsPerMinute", "10000");
         builder.UseSetting("Authora:RateLimiting:SignInPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:EmailVerificationPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:AuditExportPermitsPerMinute", "10000");
-        builder.UseSetting("Authora:RateLimiting:RegistrationPermitsPerMinute", "10000");
 
         builder.ConfigureTestServices(services =>
         {
+            // Limits that are no settings, see above.
+            services.Configure<RateLimitOptions>(options =>
+            {
+                options.PasswordResetPermitsPerMinute = 10_000;
+                options.EmailVerificationPermitsPerMinute = 10_000;
+                options.AuditExportPermitsPerMinute = 10_000;
+                options.RegistrationPermitsPerMinute = 10_000;
+            });
+
+            // Clients created by a test must be allowed for CORS right away.
+            services.Configure<OAuthOptions>(options => options.CorsOriginsCacheDuration = TimeSpan.Zero);
+
+            // Small keys are generated faster.
+            services.Replace(ServiceDescriptor.Transient(serviceProvider =>
+                new SigningKeyGenerator(serviceProvider.GetRequiredService<ISigningKeyProtector>()) { KeySize = 2048 }));
+
+            // The maintenance of the signing keys only runs at startup; tests run it with the points in time they need.
+            var maintenance = services.Single(descriptor => descriptor.ImplementationType == typeof(AutomaticSigningKeyService));
+            services[services.IndexOf(maintenance)] = ServiceDescriptor.Singleton<IHostedService>(serviceProvider =>
+            {
+                var service = ActivatorUtilities.CreateInstance<AutomaticSigningKeyService>(serviceProvider);
+                service.Interval = TimeSpan.FromHours(1);
+
+                return service;
+            });
+
             // No SMTP server: the emails are kept by the fake.
             services.Replace(ServiceDescriptor.Singleton<IEmailSender>(EmailSender));
 

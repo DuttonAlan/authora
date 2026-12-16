@@ -14,7 +14,7 @@ import { auditLink, confirmed, run } from './common.js';
  */
 export async function show(context) {
     const policy = await api('GET', '/registration-policy');
-    const disabled = !context.can('registration.update');
+    const disabled = !context.canChange;
     const needsEmail = policy.emailEnabled ? '' : ' Needs email delivery, which is not configured.';
 
     const element = form([
@@ -35,7 +35,7 @@ export async function show(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Registration', 'Whether people can create their own account, and delete it.',
-            auditLink(context, 'registration-policy', '00000000-0000-0000-0000-000000000002')),
+            auditLink('registration-policy', '00000000-0000-0000-0000-000000000002')),
         panel('Self-registration',
             hint('Changes apply at once. While registration is off, links sent earlier stop working. Registrations use the ways to sign in set under Sign-in: with passwords on, people choose one.'),
             policy.enabled && !policy.emailEnabled

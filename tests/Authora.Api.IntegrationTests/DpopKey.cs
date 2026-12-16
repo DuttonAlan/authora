@@ -59,7 +59,6 @@ internal sealed class DpopKey : IDisposable
     /// <param name="method">The <c>htm</c>.</param>
     /// <param name="path">The path below the Issuer, for <c>htu</c>.</param>
     /// <param name="accessToken">The Access Token for <c>ath</c>, or null.</param>
-    /// <param name="nonce">The server nonce, or null.</param>
     /// <param name="change">Changes the header and the claims before signing, e.g. to break them.</param>
     /// <param name="signWith">Another key to sign with than the one in the header, or null.</param>
     /// <returns>The proof.</returns>
@@ -67,7 +66,6 @@ internal sealed class DpopKey : IDisposable
         string method,
         string path,
         string? accessToken = null,
-        string? nonce = null,
         Action<JsonObject, JsonObject>? change = null,
         DpopKey? signWith = null)
     {
@@ -89,11 +87,6 @@ internal sealed class DpopKey : IDisposable
         if (accessToken is not null)
         {
             claims["ath"] = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(accessToken)));
-        }
-
-        if (nonce is not null)
-        {
-            claims["nonce"] = nonce;
         }
 
         change?.Invoke(header, claims);

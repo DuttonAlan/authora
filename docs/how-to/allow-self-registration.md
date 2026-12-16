@@ -2,7 +2,7 @@
 
 This guide shows how to let people create their own account on the sign-in page.
 
-You need the Permission `registration.update` (to look only: `registration.read`). Only an administrator can give the first one to a Role, because it decides who can get an account.
+You need the admin role **Administrator**.
 
 Registration needs [email delivery](deploy-to-production.md#email): the account is only created once the person opens the link sent to their address.
 
@@ -21,14 +21,14 @@ If the person came from an application (the sign-in page was opened by an author
 
 Good to know:
 
-- No User exists until the link is used, so unconfirmed registrations do not fill the list of Users and cannot block an address for its owner. They expire after `Authora:Registration:LinkLifetime` (24 hours) and are deleted by the cleanup.
+- No User exists until the link is used, so unconfirmed registrations do not fill the list of Users and cannot block an address for its owner. They expire after 24 hours and are deleted by the cleanup.
 - With passwords off, the person confirms without one and signs in later with a code by email or a passkey. Choose **Code by email** under **Sign-in** (or turn on **Email and code** under **Custom**), otherwise someone who has not set up a passkey yet cannot sign in again.
-- New accounts get no Roles or Groups. Applications that let in every signed-in User let them in too; check Roles or Groups in the application.
+- New accounts get no admin role, API Roles or Groups. Applications that let in every signed-in User let them in too; check API Roles or Groups in the application.
 - Turning registration off hides the link at once, and links already sent stop working.
 
 ## Let Users delete their account
 
-The same page has **Let Users delete their account**, on for a new installation and off after an upgrade from a version without it. While it is on, anyone who can sign in, also Users you created, can delete their own account on their account page. Keep it off if accounts are managed centrally. See [Answer data protection requests](manage-users-and-access.md#answer-data-protection-requests).
+The same page has **Let Users delete their account**, on by default. While it is on, anyone who can sign in, also Users you created, can delete their own account on their account page. Keep it off if accounts are managed centrally. See [Answer data protection requests](manage-users-and-access.md#answer-data-protection-requests).
 
 ## With the API
 
@@ -44,7 +44,7 @@ Turning it on fails with `400` while email delivery is not configured. `GET /api
 
 ## Limits and records
 
-- Each address gets at most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per hour, and both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5). See [Configuration](../reference/configuration.md#registration).
+- Each address gets at most 3 registration emails per hour, and both pages share a rate limit per IP address (5 submissions per minute). See [Fixed values](../reference/configuration.md#fixed-values).
 - Changes to the policy are recorded as `registration-policy.updated` and new accounts as `user.registered` (with the new User as actor). See [Audit events](../reference/audit-events.md).
 - Registrations themselves and their emails are not audited, because anyone can send them without signing in. They are logged as [events 29002 – 29004](../reference/log-events.md#registration).
 

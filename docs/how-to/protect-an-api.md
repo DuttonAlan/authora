@@ -122,7 +122,7 @@ Introspection does not check the proof: Authora never sees the request to your A
 
 ### Use Roles of the API
 
-Instead of keeping its own role table, the API can let Authora manage its roles: on the API's Client page, open **Roles** → **New Role**, e.g. `manager` and `viewer`, and assign them to Users or Groups (see [Manage users and access](manage-users-and-access.md#give-users-roles-in-an-api)). Introspection then returns the User's Roles of **this** API as `roles`, read at each check, so a removed Role takes effect at once. Check it after the Scope, e.g. allow cancelling orders only with `manager`. Another API never sees these Roles, and Authora's own admin Roles never appear.
+Instead of keeping its own role table, the API can let Authora manage its roles: on the API's Client page, open **Roles** → **New Role**, e.g. `manager` and `viewer`, and assign them to Users or Groups (see [Manage users and access](manage-users-and-access.md#give-users-roles-in-an-api)). Introspection then returns the User's Roles of **this** API as `roles`, read at each check, so a removed Role takes effect at once. Check it after the Scope, e.g. allow cancelling orders only with `manager`. Another API never sees these Roles, and the User's admin role never appears.
 
 Many frameworks have a ready-made OAuth 2.0 introspection handler; configure it with the introspection endpoint, the Client Id and the Secret.
 

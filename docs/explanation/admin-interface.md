@@ -1,6 +1,6 @@
 # The admin interface
 
-The admin interface at `/admin/` lets administrators manage Users, Groups, Roles, Clients and Scopes and read the audit log in the browser. This page explains how it signs in and why it is built the way it is.
+The admin interface at `/admin/` lets administrators manage Users, Groups, Clients and Scopes and read the audit log in the browser. This page explains how it signs in and why it is built the way it is.
 
 ## An application like any other
 
@@ -67,13 +67,13 @@ The admin interface is a *first-party* Client, so administrators are never asked
 
 ## Hiding what you may not do
 
-`GET /api/me` returns the User's Permissions, and the interface hides buttons for actions the User may not perform. This is only for convenience. The API checks every Permission on every request, whatever the interface shows.
+`GET /api/me` returns the User's admin role, and the interface hides the buttons that change something from Viewers. This is only for convenience. The API checks the role on every request, whatever the interface shows.
 
 Some values the interface can only write, never read: the Client Secrets of identity providers go to the API in a password field and come back only as "Set" or "None", and new Client Secrets of Authora's own Clients are shown once.
 
 ## The overview
 
-The start page shows how Authora is used: sign-ins, failed sign-ins, tokens issued to Clients for themselves (`client_credentials`; tokens for Users are not recorded in the audit log) and new Users over the last 7, 14 or 30 days, each compared with the period before, a chart of sign-ins per day and the areas of the audit log with the most events. It reads them from the audit log (`GET /api/audit-events/activity`, see [Audit events](../reference/audit-events.md#activity)), which counts hours from the local midnight the browser sends, so the browser can add them up into the days of the administrator's time zone, also at offsets such as +05:30. Without `audit.read` the page shows only the size of the directory.
+The start page shows how Authora is used: sign-ins, failed sign-ins, tokens issued to Clients for themselves (`client_credentials`; tokens for Users are not recorded in the audit log) and new Users over the last 7, 14 or 30 days, each compared with the period before, a chart of sign-ins per day and the areas of the audit log with the most events. It reads them from the audit log (`GET /api/audit-events/activity`, see [Audit events](../reference/audit-events.md#activity)), which counts hours from the local midnight the browser sends, so the browser can add them up into the days of the administrator's time zone, also at offsets such as +05:30.
 
 The charts are HTML and CSS, without a chart library. Each has a table view, and the stacked chart can be read with the arrow keys, so no value is reachable only by hovering. Their two colors are their own (`--chart-*` in `admin.css`), checked for color blindness against the light and the dark surface, so a custom accent color cannot make succeeded and failed hard to tell apart.
 

@@ -17,9 +17,9 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Looks passwords up in the range API of Have I Been Pwned <i>Pwned Passwords</i>, or a mirror of it, with
-///     k-anonymity: only the first five hex characters of the SHA-1 hash are sent. The service answers with the rest of
-///     every known hash that starts with them, and the comparison happens here.
+///     Looks passwords up in the range API of Have I Been Pwned <i>Pwned Passwords</i> with k-anonymity: only
+///     the first five hex characters of the SHA-1 hash are sent. The service answers with the rest of every known hash
+///     that starts with them, and the comparison happens here.
 /// </summary>
 /// <remarks>
 ///     Fails open: if the service is slow, unreachable or answers with something else, the password is accepted and a
@@ -71,7 +71,8 @@ public sealed class PwnedPasswordsChecker(
             return false;
         }
 
-        var breached = count >= options.Value.MinimumBreachCount;
+        // Entries with the count 0 are padding.
+        var breached = count > 0;
 
         metrics.PasswordBreachCheck(breached
             ? AuthoraMetrics.PasswordBreachCheckResults.Breached
@@ -93,7 +94,7 @@ public sealed class PwnedPasswordsChecker(
 
     private async Task<(long Count, string? Failure)> GetBreachCountAsync(string prefix, string suffix, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{options.Value.Endpoint.TrimEnd('/')}/{prefix}"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{BreachCheckOptions.Endpoint}/{prefix}"));
 
         // Entries with the count 0 fill the response up, so its size does not tell an observer the prefix.
         request.Headers.Add("Add-Padding", "true");
@@ -119,7 +120,7 @@ public sealed class PwnedPasswordsChecker(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return (0, $"No response within {options.Value.Timeout}");
+            return (0, $"No response within {BreachCheckOptions.Timeout}");
         }
     }
 

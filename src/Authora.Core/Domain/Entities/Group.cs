@@ -7,7 +7,7 @@ using Authora.Core.Domain.Exceptions;
 namespace Authora.Core.Domain.Entities;
 
 /// <summary>
-///     Represents a Group of Users. Every member has all <see cref="Role"/>s of the Group in addition to their own.
+///     Represents a Group of Users. Every member has all <see cref="ApiRole"/>s of the Group in addition to their own.
 /// </summary>
 /// <remarks>
 ///     A Group can only be created via <see cref="Create(string, string, string?)"/>, so a Group with an invalid Name
@@ -34,8 +34,6 @@ public sealed class Group
     ///     Regular expression the Name must match: lowercase letters, digits, dots, underscores and hyphens.
     /// </summary>
     public const string NamePattern = "^[a-z0-9._-]+$";
-
-    private readonly List<Role> _roles = [];
 
     private readonly List<ApiRole> _apiRoles = [];
 
@@ -65,11 +63,6 @@ public sealed class Group
     public string? Description { get; private set; }
 
     /// <summary>
-    ///     Roles every member of the Group has.
-    /// </summary>
-    public IReadOnlyCollection<Role> Roles => _roles;
-
-    /// <summary>
     ///     API Roles every member of the Group has, released in tokens for their API.
     /// </summary>
     public IReadOnlyCollection<ApiRole> ApiRoles => _apiRoles;
@@ -92,7 +85,7 @@ public sealed class Group
     public DateTime? ModifiedAt { get; set; }
 
     /// <summary>
-    ///     Creates a new Group without Roles and members.
+    ///     Creates a new Group without API Roles and members.
     /// </summary>
     /// <param name="name">The unique technical Name of the Group, see <see cref="NamePattern"/>.</param>
     /// <param name="displayName">The human-readable Name of the Group.</param>
@@ -178,39 +171,6 @@ public sealed class Group
         }
 
         Description = string.IsNullOrEmpty(trimmed) ? null : trimmed;
-    }
-
-    /// <summary>
-    ///     Assigns a Role to the Group, so every member has it. Does nothing if the Role is already assigned.
-    /// </summary>
-    /// <remarks>
-    ///     <see cref="Roles"/> must be loaded, otherwise the duplicate check cannot work.
-    /// </remarks>
-    /// <param name="role">The Role to assign.</param>
-    /// <exception cref="InvalidOperationException">Thrown when the Role is the administrator Role.</exception>
-    public void AssignRole(Role role)
-    {
-        ArgumentNullException.ThrowIfNull(role);
-
-        // The last-administrator check only counts direct assignments, so the administrator Role must stay direct.
-        if (role.IsAdministrator)
-        {
-            throw new InvalidOperationException("The administrator Role cannot be assigned to a Group.");
-        }
-
-        if (!_roles.Any(x => x.Id == role.Id))
-        {
-            _roles.Add(role);
-        }
-    }
-
-    /// <summary>
-    ///     Removes a Role from the Group. Does nothing if the Role is not assigned.
-    /// </summary>
-    /// <param name="roleId">The Id of the Role to remove.</param>
-    public void RemoveRole(Guid roleId)
-    {
-        _roles.RemoveAll(x => x.Id == roleId);
     }
 
     /// <summary>

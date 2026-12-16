@@ -21,7 +21,7 @@ Validate the token like this, and answer `400 Bad Request` if any check fails:
 5. There is no `nonce`.
 6. `sid` (always sent) and `sub` (the User Id) are present.
 
-Then end every local session with that `sid`, and answer `200 OK`. Any `2xx` counts as delivered. Answer quickly, within `Authora:BackchannelLogout:Timeout` (5 seconds by default): end the sessions, don't do slow work in the request.
+Then end every local session with that `sid`, and answer `200 OK`. Any `2xx` counts as delivered. Answer quickly, within 5 seconds: end the sessions, don't do slow work in the request.
 
 Authora retries a delivery that fails, first after 10 seconds and then with a growing delay, for up to a day (see [Configuration](../reference/configuration.md#back-channel-logout)). The same logout can therefore arrive more than once, each time with a new `jti`; ending sessions that are already ended must succeed.
 
@@ -106,7 +106,7 @@ If the application keeps Access or Refresh Tokens of the User, drop them too: Au
 
 ## 3. Register the URI
 
-In the admin interface, open the Client and enter the endpoint under **Edit** → **Advanced** → **Back-Channel Logout URI**, e.g. `https://app.example.com/backchannel-logout`. Tick *The Client requires sid in Logout Tokens* if your endpoint relies on `sid`; Authora always sends it, the box only records it. Or with the admin API (Permission `clients.update`):
+In the admin interface, open the Client and enter the endpoint under **Edit** → **Advanced** → **Back-Channel Logout URI**, e.g. `https://app.example.com/backchannel-logout`. Tick *The Client requires sid in Logout Tokens* if your endpoint relies on `sid`; Authora always sends it, the box only records it. Or with the admin API:
 
 ```sh
 curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID \

@@ -13,7 +13,7 @@ namespace Authora.Core.Domain.Entities;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         API Roles are not <see cref="Role"/>s: they hold no Permissions and never grant access to the admin API.
+///         API Roles have nothing to do with the <see cref="Enums.AdminRole"/>: they never grant access to the admin API.
 ///         Authora only assigns them to Users (<see cref="User.AssignApiRole(ApiRole)"/>) and Groups
 ///         (<see cref="Group.AssignApiRole(ApiRole)"/>) and tells the API which of them a User has; the API decides
 ///         what they mean.

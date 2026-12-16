@@ -22,15 +22,15 @@ namespace Authora.Core.Application.Users.MarkEmailVerified;
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load and save the User.</param>
 /// <param name="emailTokenRepository">Revokes the open verification links.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class MarkEmailVerifiedService(
     IUserRepository userRepository,
     IEmailTokenRepository emailTokenRepository,
-    PrivilegeGuard privilegeGuard,
     TimeProvider timeProvider,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<MarkEmailVerifiedService> logger)
 {
@@ -42,10 +42,10 @@ public sealed class MarkEmailVerifiedService(
     /// <returns>A Task that completes once the User is saved.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await using var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken);
+        await using var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken);
 
         var user = await userRepository.GetUserById(id, cancellationToken)
             ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -53,8 +53,6 @@ public sealed class MarkEmailVerifiedService(
         DeletedUserGuard.EnsureNotDeleted(user);
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.EmailMarkedVerified, user.Id);
-
-        await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         if (user.IsEmailVerified)
         {

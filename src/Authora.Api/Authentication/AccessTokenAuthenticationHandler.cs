@@ -86,8 +86,7 @@ public sealed class AccessTokenAuthenticationHandler(
             return AuthenticateResult.Fail("The Access Token is not meant for Authora.");
         }
 
-        // Every Permission of the admin API belongs to a User. A token a Client obtained for itself (client_credentials)
-        // has none, so it is rejected here, not only by the missing authora.admin Scope.
+        // Only Users have an admin role. A token a Client obtained for itself (client_credentials) belongs to no User, so it is rejected here, not only by the missing authora.admin Scope.
         if (accessToken.UserId is not { } userId)
         {
             return AuthenticateResult.Fail("The Access Token belongs to no User.");
@@ -134,8 +133,8 @@ public sealed class AccessTokenAuthenticationHandler(
 
         var scheme = _isDpop ? ResourceAuthorization.DpopScheme : ResourceAuthorization.BearerScheme;
 
-        // A missing Scope or second factor can be fixed by the Client with a new token, a missing Permission only by
-        // an administrator.
+        // A missing Scope or second factor can be fixed by the Client with a new token, a missing admin role only
+        // by an administrator.
         if (Context.Items.ContainsKey(AdministratorMfaHandler.InsufficientAuthenticationItem))
         {
             // RFC 9470: the Client sends the User to /authorize with these acr_values to get a stronger token.

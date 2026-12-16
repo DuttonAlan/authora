@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Domain.Entities;
-
 using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.OAuth;
@@ -46,34 +44,11 @@ public sealed class OAuthOptionsValidator : IValidateOptions<OAuthOptions>
             }
         }
 
-        if (options.AuthorizationCodeLifetime <= TimeSpan.Zero || options.AuthorizationCodeLifetime > AuthorizationCode.MaxLifetime)
-        {
-            failures.Add(
-                $"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.AuthorizationCodeLifetime)}' must be greater than 0 "
-                + $"and at most {AuthorizationCode.MaxLifetime}.");
-        }
-
-        if (options.CorsOriginsCacheDuration < TimeSpan.Zero || options.CorsOriginsCacheDuration > OAuthOptions.MaxCorsOriginsCacheDuration)
-        {
-            failures.Add(
-                $"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.CorsOriginsCacheDuration)}' must be at least 0 "
-                + $"and at most {OAuthOptions.MaxCorsOriginsCacheDuration}.");
-        }
-
         if (options.GrantLifetime <= TimeSpan.Zero || options.GrantLifetime > OAuthOptions.MaxGrantLifetime)
         {
             failures.Add(
                 $"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.GrantLifetime)}' must be greater than 0 "
                 + $"and at most {OAuthOptions.MaxGrantLifetime}. Use the format d.hh:mm:ss, e.g. 90.00:00:00.");
-        }
-
-        // expires_in is sent in whole seconds.
-        if (options.PushedAuthorizationRequestLifetime < TimeSpan.FromSeconds(1)
-            || options.PushedAuthorizationRequestLifetime > PushedAuthorizationRequest.MaxLifetime)
-        {
-            failures.Add(
-                $"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.PushedAuthorizationRequestLifetime)}' must be at least 1 second "
-                + $"and at most {PushedAuthorizationRequest.MaxLifetime}.");
         }
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;

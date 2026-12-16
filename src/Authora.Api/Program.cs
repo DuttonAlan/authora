@@ -25,17 +25,12 @@ using Authora.Core;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.AdminUi;
-using Authora.Core.Application.Audit.Chain;
-using Authora.Core.Application.Authorization;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Localization;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Application.OAuth.Dpop;
-using Authora.Core.Application.Oidc;
-using Authora.Core.Application.Registration;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure;
@@ -127,9 +122,6 @@ builder.Services.AddSingleton<IProviderSecretProtector, DataProtectionProviderSe
 builder.Services.AddSingleton<ExternalSignInCookie>();
 builder.Services.AddSingleton<ExternalLinkCookie>();
 
-// DPoP server nonces are protected with the same keys, so every instance that shares the key ring accepts them.
-builder.Services.AddSingleton<IDpopNonceIssuer, DataProtectionDpopNonceIssuer>();
-
 // So are the private signing keys.
 builder.Services.AddSingleton<ISigningKeyProtector, DataProtectionSigningKeyProtector>();
 
@@ -159,12 +151,6 @@ dataProtection.Apply(builder.Services.AddDataProtection().SetApplicationName("Au
 builder.Services.AddOptions<OAuthOptions>()
     .Bind(builder.Configuration.GetSection(OAuthOptions.SectionName))
     .ValidateOnStart();
-builder.Services.AddOptions<DpopOptions>()
-    .Bind(builder.Configuration.GetSection(DpopOptions.SectionName))
-    .ValidateOnStart();
-builder.Services.AddOptions<OidcOptions>()
-    .Bind(builder.Configuration.GetSection(OidcOptions.SectionName))
-    .ValidateOnStart();
 builder.Services.AddOptions<BackchannelLogoutOptions>()
     .Bind(builder.Configuration.GetSection(BackchannelLogoutOptions.SectionName))
     .ValidateOnStart();
@@ -186,20 +172,11 @@ builder.Services.AddOptions<PasswordResetOptions>()
 builder.Services.AddOptions<EmailVerificationOptions>()
     .Bind(builder.Configuration.GetSection(EmailVerificationOptions.SectionName))
     .ValidateOnStart();
-builder.Services.AddOptions<InvitationOptions>()
-    .Bind(builder.Configuration.GetSection(InvitationOptions.SectionName))
-    .ValidateOnStart();
-builder.Services.AddOptions<RegistrationOptions>()
-    .Bind(builder.Configuration.GetSection(RegistrationOptions.SectionName))
-    .ValidateOnStart();
 builder.Services.AddOptions<BootstrapOptions>()
     .Bind(builder.Configuration.GetSection(BootstrapOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<CleanupOptions>()
     .Bind(builder.Configuration.GetSection(CleanupOptions.SectionName))
-    .ValidateOnStart();
-builder.Services.AddOptions<AuditChainOptions>()
-    .Bind(builder.Configuration.GetSection(AuditChainOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<AdminUiOptions>()
     .Bind(builder.Configuration.GetSection(AdminUiOptions.SectionName))
@@ -225,7 +202,7 @@ builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, configureOptions: null)
     .AddScheme<AuthenticationSchemeOptions, AccessTokenAuthenticationHandler>(AccessTokenAuthenticationHandler.SchemeName, configureOptions: null);
 builder.Services.AddAuthorization(options => options.AddAuthoraPolicies());
-builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, AdminRoleHandler>();
 builder.Services.AddSingleton<IAuthorizationHandler, RecentAuthenticationHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, AdministratorMfaHandler>();
 builder.Services.AddRateLimiter(options => options.AddAuthoraPolicies());
@@ -346,12 +323,12 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     ResponseWriter = HealthReportWriter.WriteStatusAsync
 });
 
-// The details reveal the schema version, so they need an admin Access Token with the Permission.
+// The details reveal the schema version, so they need an Access Token for the admin API.
 app.MapHealthChecks("/health/details", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains(HealthCheckTags.Ready),
     ResponseWriter = HealthReportWriter.WriteAsync
-}).RequireAuthorization(AuthorizationPolicies.AdminApi, PermissionNames.Health.Read);
+}).RequireAuthorization(AuthorizationPolicies.AdminApi);
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

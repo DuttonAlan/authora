@@ -322,9 +322,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("ColorScheme")
                         .HasColumnType("integer");
 
-                    b.Property<int>("CornerStyle")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -337,9 +334,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<int>("NeutralTone")
-                        .HasColumnType("integer");
 
                     b.Property<string>("PrivacyUrl")
                         .HasMaxLength(2048)
@@ -566,9 +560,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsAfterPassword")
-                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsKnownBrowser")
                         .HasColumnType("boolean");
@@ -1077,30 +1068,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("registration_requests", "auth");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.Permission", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("permissions", "identity");
-                });
-
             modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1252,42 +1219,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_registration_policy_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000002'");
                         });
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.Role", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<bool>("IsSystem")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("roles", "identity");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.Scope", b =>
@@ -1445,9 +1376,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("EmailCodeAfterPassword")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("EmailCodeEnabled")
                         .HasColumnType("boolean");
 
@@ -1582,6 +1510,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<int?>("Role")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("SecurityStamp")
                         .HasColumnType("uuid");
 
@@ -1677,21 +1608,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("group_members", "identity");
                 });
 
-            modelBuilder.Entity("GroupRole", b =>
-                {
-                    b.Property<Guid>("GroupId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("GroupId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("group_roles", "identity");
-                });
-
             modelBuilder.Entity("IdentityProviderDefaultGroup", b =>
                 {
                     b.Property<Guid>("IdentityProviderId")
@@ -1707,21 +1623,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("identity_provider_default_groups", "identity");
                 });
 
-            modelBuilder.Entity("RolePermission", b =>
-                {
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("PermissionId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("RoleId", "PermissionId");
-
-                    b.HasIndex("PermissionId");
-
-                    b.ToTable("role_permissions", "identity");
-                });
-
             modelBuilder.Entity("UserApiRole", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1735,21 +1636,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApiRoleId");
 
                     b.ToTable("user_api_roles", "identity");
-                });
-
-            modelBuilder.Entity("UserRole", b =>
-                {
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RoleId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("UserId", "RoleId");
-
-                    b.HasIndex("RoleId");
-
-                    b.ToTable("user_roles", "identity");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.AccessToken", b =>
@@ -2079,21 +1965,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("GroupRole", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Group", null)
-                        .WithMany()
-                        .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("IdentityProviderDefaultGroup", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.Group", null)
@@ -2109,41 +1980,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RolePermission", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Permission", null)
-                        .WithMany()
-                        .HasForeignKey("PermissionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("UserApiRole", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.ApiRole", null)
                         .WithMany()
                         .HasForeignKey("ApiRoleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Authora.Core.Domain.Entities.User", null)
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("UserRole", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

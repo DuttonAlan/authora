@@ -3,10 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Domain.Entities;
-
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.SigningKeys.Get;
 
@@ -14,20 +11,16 @@ namespace Authora.Core.Application.SigningKeys.Get;
 ///     The Service to get the signing keys.
 /// </summary>
 /// <param name="repository">An Instance of a ISigningKeyRepository to load the keys Authora manages.</param>
-/// <param name="provider">The keys in use, for the key files.</param>
-/// <param name="options">The settings of the keys.</param>
 /// <param name="timeProvider">The clock.</param>
 public sealed class GetSigningKeysService(
     ISigningKeyRepository repository,
-    ISigningKeyProvider provider,
-    IOptions<OidcOptions> options,
     TimeProvider timeProvider)
 {
     /// <summary>
     ///     Gets the keys. Never returns a private key.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The keys Authora manages, newest first, including removed ones, then the key files.</returns>
+    /// <returns>The keys Authora manages, newest first, including removed ones.</returns>
     public async Task<SigningKeysResponse> ExecuteAsync(CancellationToken cancellationToken = default)
     {
         var keys = await repository.GetKeys(includeRemoved: true, cancellationToken);
@@ -36,24 +29,8 @@ public sealed class GetSigningKeysService(
         var responses = keys
             .OrderByDescending(key => key.ActivatesAt)
             .ThenByDescending(key => key.CreatedAt)
-            .Select(key => ToResponse(key, keys, options.Value.AutomaticKeys, now))
+            .Select(key => ToResponse(key, keys, now))
             .ToList();
-
-        // The key files of AdditionalKeyPaths.
-        responses.AddRange(provider.PublishedKeys
-            .Where(key => responses.All(response => response.KeyId != key.KeyId))
-            .Select(key => new SigningKeyResponse(
-                null,
-                key.KeyId,
-                SigningKey.Algorithm,
-                SigningKeyState.Published,
-                SigningKeySource.File,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null)));
 
         return new SigningKeysResponse(responses);
     }
@@ -63,13 +40,11 @@ public sealed class GetSigningKeysService(
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="keys">All keys, for the active and the next one.</param>
-    /// <param name="settings">The settings of the schedule.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <returns>The description.</returns>
     internal static SigningKeyResponse ToResponse(
         ManagedSigningKey key,
         IReadOnlyList<ManagedSigningKey> keys,
-        AutomaticKeysOptions settings,
         DateTime now)
     {
         var active = SigningKeySchedule.GetActive(keys, now);
@@ -77,7 +52,7 @@ public sealed class GetSigningKeysService(
 
         var retiresAt = key.RetiresAt ?? state switch
         {
-            SigningKeyState.Active => SigningKeySchedule.GetNext(keys, now)?.ActivatesAt ?? SigningKeySchedule.GetRotationDue(key, settings),
+            SigningKeyState.Active => SigningKeySchedule.GetNext(keys, now)?.ActivatesAt ?? SigningKeySchedule.GetRotationDue(key),
 
             // A newer key activated, but the maintenance has not recorded it yet.
             SigningKeyState.Retired => active?.ActivatesAt,
@@ -89,11 +64,10 @@ public sealed class GetSigningKeysService(
             key.KeyId,
             key.Algorithm,
             state,
-            SigningKeySource.Automatic,
             key.CreatedAt,
             key.ActivatesAt,
             retiresAt,
-            state == SigningKeyState.Retired ? retiresAt + settings.RetainFor : null,
+            state == SigningKeyState.Retired ? retiresAt + SigningKeySchedule.RetainFor : null,
             key.RemovedAt,
             key.RevokedAt);
     }

@@ -2,7 +2,7 @@
 
 Authora seals its audit events into a hash chain, so changes made directly in the database can be detected. This guide shows how to check the chain and what to do when the check fails. Why it works this way is described in [Audit log integrity](../explanation/audit-log-integrity.md).
 
-You need the Permission `audit.verify`, which the `admin` Role has.
+You need an admin role; **Viewer** is enough.
 
 ## 1. Find a checkpoint in your logs
 
@@ -62,7 +62,7 @@ The chain is fine when `isIntact` is `true`, `unsealedEvents` is `0` and `checkp
 
 To keep the log for longer than Authora does, or outside its database, export it regularly.
 
-1. **Export.** In the admin interface, open **Audit log** and choose **Export**. Or call `GET /api/audit-events/export?from=…&to=…` with the Permission `audit.export`. A range covers at most 31 days. Each line is an event with its chain fields; the last line is the trailer with the counts and the chain head. See [Audit events](../reference/audit-events.md#export).
+1. **Export.** In the admin interface, open **Audit log** and choose **Export**. Or call `GET /api/audit-events/export?from=…&to=…`. A range covers at most 31 days. Each line is an event with its chain fields; the last line is the trailer with the counts and the chain head. See [Audit events](../reference/audit-events.md#export).
 2. **Check that it is complete.** An export without its trailer was cut off and must not be taken as complete. Events that were not sealed yet are left out and counted as `unsealedEvents`; they come in a later export.
 3. **Keep the `chainHead` of the trailer** outside the database. It is a checkpoint: pass its `sequence` and `hash` as `checkpointSequence` and `checkpointHash` to the [verification](#_2-verify-the-chain), and Authora tells you whether the log up to that point is still the one you exported.
 

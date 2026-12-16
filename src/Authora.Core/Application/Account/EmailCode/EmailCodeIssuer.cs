@@ -14,7 +14,6 @@ using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.ValueObjects;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account.EmailCode;
 
@@ -32,7 +31,6 @@ namespace Authora.Core.Application.Account.EmailCode;
 /// <param name="secretGenerator">Generates the token for the browser.</param>
 /// <param name="secretHasher">Hashes the token and the code.</param>
 /// <param name="timeProvider">The current time.</param>
-/// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record the request.</param>
 /// <param name="logger">The Logger to record the request.</param>
 public sealed class EmailCodeIssuer(
@@ -43,17 +41,16 @@ public sealed class EmailCodeIssuer(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<EmailCodeIssuer> logger)
 {
     /// <summary>
-    ///     Sends a code as the first step of a sign-in, if the User can sign in and has a verified Email.
+    ///     Sends a code, if the User can sign in and has a verified Email.
     /// </summary>
     /// <param name="user">The User with the Email, or null if there is none.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The token for the cookie of the browser.</returns>
-    public async Task<string> IssueFirstStepAsync(User? user, CancellationToken cancellationToken = default)
+    public async Task<string> IssueAsync(User? user, CancellationToken cancellationToken = default)
     {
         var refusal = user switch
         {
@@ -63,27 +60,13 @@ public sealed class EmailCodeIssuer(
             _ => await lockout.IsLockedOutAsync(user, timeProvider.GetUtcNow().UtcDateTime, cancellationToken) ? "The User is locked out" : null
         };
 
-        return await IssueAsync(user, refusal, isAfterPassword: false, cancellationToken);
-    }
-
-    /// <summary>
-    ///     Sends a code to a User who entered the correct password. The Email does not need to be verified: the password
-    ///     is already proven, and the code verifies the Email.
-    /// </summary>
-    /// <param name="user">The User.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The token for the cookie of the browser.</returns>
-    public Task<string> IssueAfterPasswordAsync(User user, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(user);
-
-        return IssueAsync(user, refusal: null, isAfterPassword: true, cancellationToken);
+        return await IssueAsync(user, refusal, cancellationToken);
     }
 
     // Together with the token of the browser: six digits alone could be found by hashing all of them.
     internal static SecretHash HashCode(ISecretHasher secretHasher, string token, string code) => secretHasher.Hash($"{token}:{code}");
 
-    private async Task<string> IssueAsync(User? user, string? refusal, bool isAfterPassword, CancellationToken cancellationToken)
+    private async Task<string> IssueAsync(User? user, string? refusal, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var userId = user?.Id ?? Guid.Empty;
@@ -96,21 +79,20 @@ public sealed class EmailCodeIssuer(
         // Also counted for unknown Emails, so both take the same queries.
         var sent = await codeRepository.CountSentSince(userId, isKnownBrowser, now - TimeSpan.FromHours(1), cancellationToken);
 
-        if (sent >= options.Value.MaxEmailCodesPerHour)
+        if (sent >= SignInOptions.MaxEmailCodesPerHour)
         {
             refusal ??= "Too many codes in the last hour";
         }
 
         var token = secretGenerator.Generate();
         var code = RandomNumberGenerator.GetInt32(1_000_000).ToString($"D{EmailSignInCode.Digits}", CultureInfo.InvariantCulture);
-        var lifetime = options.Value.EmailCodeLifetime;
+        var lifetime = SignInOptions.EmailCodeLifetime;
 
         await codeRepository.CreateCode(
             EmailSignInCode.Create(
                 secretHasher.Hash(token),
                 HashCode(secretHasher, token, code),
                 refusal is null ? user : null,
-                isAfterPassword,
                 isKnownBrowser,
                 now,
                 lifetime),
@@ -129,10 +111,7 @@ public sealed class EmailCodeIssuer(
         // The address is not recorded: whoever typed it may not have an account.
         var entry = user is null
             ? new AuditEntry(AuditEventTypes.Account.SignInCodeRequested, Details: refusal)
-            : AuditEntry.ForUser(
-                AuditEventTypes.Account.SignInCodeRequested,
-                user.Id,
-                refusal ?? (isAfterPassword ? "After the password" : "First step"));
+            : AuditEntry.ForUser(AuditEventTypes.Account.SignInCodeRequested, user.Id, refusal);
 
         await auditLog.RecordNowAsync(
             refusal is null ? entry : entry with { Outcome = AuditOutcome.Failed },

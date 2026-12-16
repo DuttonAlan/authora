@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Enums;
+
 using Microsoft.Extensions.Logging;
 
 namespace Authora.Core.Application.Users;
@@ -26,11 +28,11 @@ internal static partial class UserLog
     [LoggerMessage(EventId = 1005, Level = LogLevel.Information, Message = "All sessions of User {UserId} were revoked.")]
     public static partial void UserSessionsRevoked(this ILogger logger, Guid userId);
 
-    [LoggerMessage(EventId = 1006, Level = LogLevel.Information, Message = "Role {RoleId} ({RoleName}) was assigned to User {UserId}.")]
-    public static partial void RoleAssigned(this ILogger logger, Guid userId, Guid roleId, string roleName);
+    [LoggerMessage(EventId = 1006, Level = LogLevel.Information, Message = "The admin role {Role} was given to User {UserId}.")]
+    public static partial void RoleAssigned(this ILogger logger, Guid userId, AdminRole? role);
 
-    [LoggerMessage(EventId = 1007, Level = LogLevel.Information, Message = "Role {RoleId} ({RoleName}) was removed from User {UserId}.")]
-    public static partial void RoleRemoved(this ILogger logger, Guid userId, Guid roleId, string roleName);
+    [LoggerMessage(EventId = 1007, Level = LogLevel.Information, Message = "The admin role {Role} was removed from User {UserId}.")]
+    public static partial void RoleRemoved(this ILogger logger, Guid userId, AdminRole? role);
 
     [LoggerMessage(EventId = 1008, Level = LogLevel.Information, Message = "The password of User {UserId} was set. All Sessions and tokens of the User were revoked.")]
     public static partial void PasswordSet(this ILogger logger, Guid userId);

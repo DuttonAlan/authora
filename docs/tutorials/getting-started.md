@@ -26,7 +26,7 @@ Authora needs two certificates that you create yourself:
 - a **TLS certificate**, because Authora only works over HTTPS: the sign-in page refuses to work without it, and
 - a **TLS certificate for the mail catcher**, a local mail server that keeps the emails Authora sends. Authora sends email only over an encrypted connection.
 
-Create them in a folder called `secrets` (Git ignores it):
+Create them in a folder called `secrets` (Git ignores it). On Windows, run the commands in Git Bash and enter `export MSYS_NO_PATHCONV=1` first. Otherwise Git Bash turns `/CN=localhost` into a file path, and `openssl` fails.
 
 ```sh
 mkdir -p secrets
@@ -107,8 +107,7 @@ You are now in the admin interface. Outside of this local setup, Authora would f
 
 Click through the pages in the navigation:
 
-- **Users** shows one User: you. Open it to see your Roles and your effective Permissions. You have the Role `admin`, which holds every Permission.
-- **Advanced** → **Roles** shows the `admin` Role. It is a System Role, which Authora created and protects.
+- **Users** shows one User: you. Open it to see your account, your Sessions and your admin role, **Administrator**.
 - **Advanced** → **Scopes** lists the Scopes Authora created on its first start: `openid`, `profile` and `email` for OpenID Connect, and `authora.admin` for the admin API.
 - **Applications** lists `Authora Admin UI`. It is the admin interface you are using right now: it signs in at Authora like any other application.
 - **Audit log** shows what has happened so far, including your sign-in (`account.sign-in`) and the creation of the first administrator (`system.administrator-bootstrapped`).
@@ -132,5 +131,6 @@ Sign in with your new password.
 
 ## Next steps
 
-- Continue with [Your first application](first-application.md).
+- Sign in to a small app: run the [ASP.NET Core example](../../examples/aspnet-core/README.md).
+- See how sign-in works step by step: continue with [Your first application](first-application.md).
 - To stop Authora, press `Ctrl+C`. `docker compose down` removes the containers but keeps the data; `docker compose down -v` also deletes the database.

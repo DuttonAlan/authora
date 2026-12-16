@@ -15,6 +15,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Users.SetPassword;
+using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Exceptions;
 using Authora.Infrastructure.Persistence;
 
@@ -65,7 +66,7 @@ public sealed class AccountSafetyTests(AuthoraApiFactory factory) : IClassFixtur
         Assert.True(await SignInAsync(other, email, Password));
 
         var token = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Users.Read, PermissionNames.Users.ManageAccess),
+            await factory.CreateUserAsync(AdminRole.Administrator),
             [AdminApiScope.Name]);
 
         using (var user = await SendAsync(HttpMethod.Get, $"/api/users/{userId}", token))
@@ -176,7 +177,7 @@ public sealed class AccountSafetyTests(AuthoraApiFactory factory) : IClassFixtur
     [Fact]
     public async Task RecoverAdministrator_OfAnOrdinaryOrUnknownUser_IsRefused()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         await factory.EnrollTotpAsync(userId);
 
         var ordinary = await RecoverAsync(RecoverAdministratorCommand.Name, await GetEmailAsync(userId));
@@ -224,7 +225,7 @@ public sealed class AccountSafetyTests(AuthoraApiFactory factory) : IClassFixtur
     [Fact]
     public async Task CreateUser_WithACommonPassword_IsABadRequest()
     {
-        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Create), [AdminApiScope.Name]);
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Administrator), [AdminApiScope.Name]);
         using var content = JsonContent.Create(new
         {
             email = $"{Guid.NewGuid():N}@example.com",

@@ -9,7 +9,7 @@ namespace Authora.Core.Application.SignInPolicies;
 
 /// <summary>
 ///     Decides whether a User needs multi-factor authentication: because the sign-in policy requires it for everyone, or
-///     because <see cref="MfaOptions.RequireForAdministrators"/> is on and the User holds a Permission.
+///     because <see cref="MfaOptions.RequireForAdministrators"/> is on and the User has an admin role.
 /// </summary>
 /// <param name="policyRepository">The repository of the policy.</param>
 /// <param name="administratorMfaPolicy">The requirement for administrators.</param>

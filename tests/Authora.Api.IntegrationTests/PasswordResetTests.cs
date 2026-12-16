@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 
 using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
+using Authora.Api.RateLimiting;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
@@ -18,6 +19,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -319,29 +321,32 @@ public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : ICla
     [Fact]
     public async Task Request_IsLimitedPerAddress()
     {
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:PasswordReset:MaxEmailsPerHour", "1"));
-        using var client = limited.CreateClient(
-            new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
-
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
 
-        var (first, _) = await RequestResetAsync(client, email);
-        var (second, html) = await RequestResetAsync(client, email);
+        for (var sent = 0; sent < PasswordResetOptions.MaxEmailsPerHour; sent++)
+        {
+            var (accepted, _) = await RequestResetAsync(_client, email);
+            Assert.Equal(HttpStatusCode.OK, accepted);
+        }
 
-        Assert.Equal(HttpStatusCode.OK, first);
-        Assert.Equal(HttpStatusCode.OK, second);
+        var (status, html) = await RequestResetAsync(_client, email);
+
+        Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains(ForgotPasswordModel.SentMessage, html, StringComparison.Ordinal);
 
-        var events = await WaitForEventsAsync(AuditEventTypes.Account.PasswordResetRequested, userId, 2);
+        var events = await WaitForEventsAsync(AuditEventTypes.Account.PasswordResetRequested, userId, PasswordResetOptions.MaxEmailsPerHour + 1);
 
-        Assert.Equal([AuditOutcome.Succeeded, AuditOutcome.Failed], events.OrderBy(auditEvent => auditEvent.OccurredAt).Select(auditEvent => auditEvent.Outcome));
-        Assert.Equal(1, await CountTokensAsync(userId));
+        Assert.Equal(
+            [.. Enumerable.Repeat(AuditOutcome.Succeeded, PasswordResetOptions.MaxEmailsPerHour), AuditOutcome.Failed],
+            events.OrderBy(auditEvent => auditEvent.OccurredAt).Select(auditEvent => auditEvent.Outcome));
+        Assert.Equal(PasswordResetOptions.MaxEmailsPerHour, await CountTokensAsync(userId));
     }
 
     [Fact]
     public async Task Request_IsRateLimitedPerIpAddress()
     {
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:PasswordResetPermitsPerMinute", "1"));
+        await using var limited = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(
+            services => services.Configure<RateLimitOptions>(options => options.PasswordResetPermitsPerMinute = 1)));
         using var client = limited.CreateClient(
             new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -439,9 +444,9 @@ public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : ICla
     }
 
     [Fact]
-    public async Task Administrator_WithoutPermission_IsForbidden()
+    public async Task Viewer_IsForbidden()
     {
-        var callerId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var callerId = await factory.CreateUserAsync(AdminRole.Viewer);
         var callerToken = await factory.IssueAccessTokenAsync(callerId, [AdminApiScope.Name]);
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
 

@@ -12,7 +12,6 @@ using Authora.Core.Application.Users.Delete;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account.DeleteAccount;
 
@@ -43,7 +42,6 @@ namespace Authora.Core.Application.Account.DeleteAccount;
 /// <param name="emailQueue">Sends the notice in the background.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the recent authentication and the revocation.</param>
-/// <param name="options">The sign-in settings with the window of a recent authentication.</param>
 /// <param name="auditLog">The audit log to record the deletion.</param>
 /// <param name="logger">The Logger to record the deletion.</param>
 public sealed class DeleteAccountService(
@@ -56,7 +54,6 @@ public sealed class DeleteAccountService(
     IEmailQueue emailQueue,
     IEmailSender emailSender,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<DeleteAccountService> logger)
 {
@@ -108,7 +105,7 @@ public sealed class DeleteAccountService(
         string? confirmation,
         CancellationToken cancellationToken = default)
     {
-        // The lock of every privilege change: no other administrator can lose their Role while this one is checked.
+        // The lock of every change of an admin role: no other administrator can lose theirs while this one is checked.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
 
         // Taken before the second factors are checked and held until the commit: setting up an authenticator app or a
@@ -172,7 +169,7 @@ public sealed class DeleteAccountService(
             return (DeleteAccountResult.Disabled, user, session);
         }
 
-        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > options.Value.RecentAuthenticationWindow)
+        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
         {
             return (DeleteAccountResult.SignInRequired, user, session);
         }

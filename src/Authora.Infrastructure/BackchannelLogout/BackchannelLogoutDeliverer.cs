@@ -79,7 +79,7 @@ public sealed class BackchannelLogoutDeliverer(
 
         // Tracked, so the outcome of each delivery is saved with one SaveChanges below.
         var claimed = await context.BackchannelLogoutNotifications
-            .FromSqlRaw(BackchannelLogoutNotificationConfiguration.ClaimDueSql, now, settings.BatchSize, now + settings.ClaimDuration)
+            .FromSqlRaw(BackchannelLogoutNotificationConfiguration.ClaimDueSql, now, BackchannelLogoutOptions.BatchSize, now + BackchannelLogoutOptions.ClaimDuration)
             .ToListAsync(cancellationToken);
 
         if (claimed.Count == 0)
@@ -141,7 +141,7 @@ public sealed class BackchannelLogoutDeliverer(
             OutcomeKind.Delivered => AuthoraMetrics.BackchannelLogoutResults.Delivered,
             OutcomeKind.Dropped => AuthoraMetrics.BackchannelLogoutResults.Dropped,
             OutcomeKind.GivenUp => AuthoraMetrics.BackchannelLogoutResults.GivenUp,
-            _ => notification.Attempts + 1 >= settings.MaxAttempts
+            _ => notification.Attempts + 1 >= BackchannelLogoutOptions.MaxAttempts
                 ? AuthoraMetrics.BackchannelLogoutResults.GivenUp
                 : AuthoraMetrics.BackchannelLogoutResults.Failed
         };
@@ -160,11 +160,11 @@ public sealed class BackchannelLogoutDeliverer(
         }
 
         // Checked before sending, so a notification that waited too long, e.g. during an outage, is never sent late.
-        if (now - notification.CreatedAt >= settings.MaxAge)
+        if (now - notification.CreatedAt >= BackchannelLogoutOptions.MaxAge)
         {
             return Outcome.GiveUp(notification.LastError is null
-                ? $"Older than {settings.MaxAge}"
-                : $"Older than {settings.MaxAge}, last error: {notification.LastError}");
+                ? $"Older than {BackchannelLogoutOptions.MaxAge}"
+                : $"Older than {BackchannelLogoutOptions.MaxAge}, last error: {notification.LastError}");
         }
 
         // Checked again, not only when the URI was saved: an HTTP URI saved while HTTP was allowed, e.g. in a database
@@ -206,7 +206,7 @@ public sealed class BackchannelLogoutDeliverer(
 
         var attempts = notification.Attempts + 1;
 
-        if (attempts >= settings.MaxAttempts)
+        if (attempts >= BackchannelLogoutOptions.MaxAttempts)
         {
             GiveUp(notification, attempts, outcome.Error!);
             return;
@@ -266,7 +266,7 @@ public sealed class BackchannelLogoutDeliverer(
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return $"No response within {options.Value.Timeout}";
+            return $"No response within {BackchannelLogoutOptions.Timeout}";
         }
     }
 

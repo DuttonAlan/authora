@@ -51,7 +51,7 @@ public sealed class AddPostLogoutRedirectUriService(
             return;
         }
 
-        // Changing a first-party Client needs the Permission to manage first-party Clients, see AddRedirectUriService.
+        // A first-party Client must be marked as third-party first, see AddRedirectUriService.
         if (client.IsFirstParty)
         {
             throw new ConflictException(

@@ -25,7 +25,7 @@ public sealed class RemoveGroupMemberService(
     ILogger<RemoveGroupMemberService> logger)
 {
     /// <summary>
-    ///     Removes a User from a Group. The User loses the Roles of the Group unless they have them directly or through
+    ///     Removes a User from a Group. The User loses the API Roles of the Group unless they have them directly or through
     ///     another Group. Does nothing if the User is not a member.
     /// </summary>
     /// <param name="groupId">Id of the Group.</param>

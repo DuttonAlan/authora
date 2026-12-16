@@ -18,7 +18,7 @@ const presets = [
  */
 export async function list(context) {
     const providers = await api('GET', '/identity-providers');
-    const canManage = context.can('identity-providers.manage');
+    const canManage = context.canChange;
 
     return h('div', { class: 'stack' },
         pageHeader('Identity providers', 'Users with a linked account sign in through these providers, in this order on the sign-in page.',
@@ -116,10 +116,10 @@ function createForm(context, close) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const canManage = context.can('identity-providers.manage');
+    const canManage = context.canChange;
     const [provider, groups] = await Promise.all([
         api('GET', `/identity-providers/${id}`),
-        canManage && context.can('groups.read') ? api('GET', '/groups') : Promise.resolve(null)
+        canManage ? api('GET', '/groups') : Promise.resolve(null)
     ]);
 
     return h('div', { class: 'stack' },
@@ -130,7 +130,7 @@ export async function detail(context, id) {
             monogram: initials(provider.name),
             status: statusBadge(provider),
             id: provider.id,
-            actions: [canManage ? toggleAction(context, provider) : null, auditLink(context, 'identity-provider', provider.id)]
+            actions: [canManage ? toggleAction(context, provider) : null, auditLink('identity-provider', provider.id)]
         }),
         h('div', { class: 'grid' },
             panel('Provider', details([
@@ -198,7 +198,6 @@ function signUpPanel(context, provider, groups) {
         }
     ];
 
-    // Without the Permission to read Groups, the default Groups are shown above, but cannot be changed here.
     if (groups) {
         fields.push({
             name: 'defaultGroupIds',
@@ -206,7 +205,7 @@ function signUpPanel(context, provider, groups) {
             type: 'checks',
             value: provider.defaultGroups.map(group => group.id),
             options: groups.map(group => ({ value: group.id, label: `${group.displayName} (${group.name})` })),
-            help: 'New Users join these Groups and get their Roles.'
+            help: 'New Users join these Groups and get their API Roles.'
         });
     }
 

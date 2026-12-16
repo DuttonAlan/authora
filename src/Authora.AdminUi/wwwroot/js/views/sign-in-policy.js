@@ -8,10 +8,14 @@ import { auditLink, confirmed, run } from './common.js';
 
 const methods = ['passwordEnabled', 'emailCodeEnabled', 'passkeyEnabled'];
 
-// The usual choices. Each sets the ways to sign in and no code by email after the password; everything else is Custom.
+// The usual choices. Every other combination of the ways to sign in is Custom.
 const presets = [
     { value: 'password', label: 'Password', on: ['passwordEnabled'], help: 'Users enter their email address and password.' },
     { value: 'email-code', label: 'Code by email', on: ['emailCodeEnabled'], help: 'No passwords: Users enter their email address and get a code at it.' },
+    {
+        value: 'password-email-code', label: 'Password or code by email', on: ['passwordEnabled', 'emailCodeEnabled'],
+        help: 'Users choose: their password, or a code sent to their email address.'
+    },
     {
         value: 'password-passkey', label: 'Password or passkey', on: ['passwordEnabled', 'passkeyEnabled'],
         help: 'Users choose. Start here if you want to switch to passkeys, so everyone can add one first.'
@@ -31,7 +35,7 @@ const custom = 'custom';
  */
 export async function show(context) {
     const policy = await api('GET', '/sign-in-policy');
-    const disabled = !context.can('sign-in-policy.update');
+    const disabled = !context.canChange;
     const needsEmail = policy.emailEnabled ? '' : ' Needs email delivery, which is not configured.';
 
     const element = form([
@@ -43,7 +47,7 @@ export async function show(context) {
 
                     return { ...preset, help: unavailable ? `${preset.help}${needsEmail}` : preset.help, disabled: unavailable && presetOf(policy) !== preset.value };
                 }),
-                { value: custom, label: 'Custom', help: 'Combine the ways yourself, or add a code by email after the password.' }
+                { value: custom, label: 'Custom', help: 'Combine the ways yourself.' }
             ]
         },
         {
@@ -60,11 +64,6 @@ export async function show(context) {
             help: 'Users sign in with a passkey alone. It counts as both steps. Some passkeys added before you turn this on may only work as a second step.'
         },
         {
-            name: 'emailCodeAfterPassword', label: 'Send a code by email after the password', type: 'checkbox', value: policy.emailCodeAfterPassword,
-            disabled: disabled || (!policy.emailEnabled && !policy.emailCodeAfterPassword),
-            help: `For Users without an authenticator app or passkey. It does not count as multi-factor authentication, because whoever controls the mailbox can also reset the password.${needsEmail}`
-        },
-        {
             name: 'requireMfa', label: 'Require a second step for everyone', type: 'checkbox', value: policy.requireMfa, disabled,
             help: 'Users without an authenticator app or passkey set one up at their next sign-in. Otherwise only Users who have one are asked for it.'
         }
@@ -73,7 +72,7 @@ export async function show(context) {
     // The checkboxes hold the settings. A preset only sets them; they are shown for Custom.
     const boxes = element.elements;
     const showCustom = () => {
-        for (const name of [...methods, 'emailCodeAfterPassword']) {
+        for (const name of methods) {
             boxes[name].closest('.field').hidden = boxes.preset.value !== custom;
         }
     };
@@ -84,10 +83,6 @@ export async function show(context) {
         // Custom changes nothing, so it starts from what was chosen before.
         if (preset) {
             methods.forEach(name => { boxes[name].checked = preset.on.includes(name); });
-        }
-
-        if (preset || !boxes.passwordEnabled.checked) {
-            boxes.emailCodeAfterPassword.checked = false;
         }
 
         showCustom();
@@ -101,7 +96,7 @@ export async function show(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Sign-in', 'How every User signs in, also to this admin interface.',
-            auditLink(context, 'sign-in-policy', '00000000-0000-0000-0000-000000000001')),
+            auditLink('sign-in-policy', '00000000-0000-0000-0000-000000000001')),
         panel('Ways to sign in',
             hint('Changes apply from the next sign-in on. Accounts at identity providers are turned on and off under Identity providers.'),
             element));
@@ -110,7 +105,7 @@ export async function show(context) {
 function presetOf(policy) {
     const matches = preset => methods.every(name => policy[name] === preset.on.includes(name));
 
-    return policy.emailCodeAfterPassword ? custom : presets.find(matches)?.value ?? custom;
+    return presets.find(matches)?.value ?? custom;
 }
 
 async function save(context, { preset: _, ...values }) {

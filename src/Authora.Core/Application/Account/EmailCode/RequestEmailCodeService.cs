@@ -37,6 +37,6 @@ public sealed class RequestEmailCodeService(
 
         var user = await userRepository.GetUserByNormalizedEmail(User.Normalize(email), cancellationToken);
 
-        return await issuer.IssueFirstStepAsync(user, cancellationToken);
+        return await issuer.IssueAsync(user, cancellationToken);
     }
 }

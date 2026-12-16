@@ -1,6 +1,6 @@
 ---
 name: add-use-case
-description: Checklist for adding or extending an Authora use case or admin API endpoint, from the Core service to tests and docs. Use when a feature needs a new service, endpoint or Permission.
+description: Checklist for adding or extending an Authora use case or admin API endpoint, from the Core service to tests and docs. Use when a feature needs a new service or endpoint.
 argument-hint: "[what the use case does]"
 ---
 
@@ -15,10 +15,10 @@ Work through the steps that apply; skip the rest. Copy the style of the closest 
 5. **Audit event:** add the type to `AuditEventTypes`. For a new area, also add it to `areas` in `src/Authora.AdminUi/wwwroot/js/views/audit.js`.
 6. **Log event:** add it to the area's `*Log.cs` with the next free EventId.
 7. **Registration:** `Core/ServiceCollectionExtensions.cs`, next to the services of the area.
-8. **Permission:** reuse an existing one if it fits. Otherwise add the constant and its entry in `All` in `PermissionNames.cs`. Check that callers cannot grant more than they hold (`PrivilegeEscalationTests`).
-9. **Endpoint:** thin controller action with `[Authorize(PermissionNames.…)]`, XML comments, and `<response>` plus `[ProducesResponseType]` for every status code.
-10. **Admin interface:** if administrators need it there, extend the view in `js/views/` and hide it without the Permission (`context.can(...)`).
-11. **Tests:** success, missing Permission (403), not found or invalid input, no-op, and the audit event. Extend the area's existing test class if there is one.
+8. **Access:** nothing to add, the policy `AdminApi` on the controller decides by the method: `GET` for Viewers and administrators, the rest for administrators. Use `GET` only for reading.
+9. **Endpoint:** thin controller action, XML comments, and `<response>` plus `[ProducesResponseType]` for every status code.
+10. **Admin interface:** if administrators need it there, extend the view in `js/views/` and hide what changes something from Viewers (`context.canChange`).
+11. **Tests:** success, not found or invalid input, no-op, and the audit event. Extend the area's existing test class if there is one.
 12. **Verify:** `dotnet build Authora.slnx`, then the affected test classes.
 13. **Docs:** follow the `sync-docs` skill.
 

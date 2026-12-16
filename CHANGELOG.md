@@ -8,39 +8,67 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrading
 
-- **The migration `RemoveWebhooks` deletes all webhooks, their signing secrets and their delivery history.** Events that were not delivered yet are no longer sent. If you need the list of endpoints, save it from `GET /api/webhooks` before you upgrade.
-- **The migration `RemoveEmailTemplates` deletes all changed email texts.** Emails use the built-in English and German texts again. If you need your texts, save them from `GET /api/email-templates/{type}` (with `?language=` for each language) before you upgrade.
-- **The migration `RemoveUserAttributes` deletes all User attributes, with their values and their release by Scopes.** Applications and APIs no longer get these claims in ID Tokens, at UserInfo, in JWT Access Tokens or at introspection; check which ones read them, and store such data in the application, by the `sub` of the User. If you need the data, save the definitions from `GET /api/user-attributes` and the values from `attributes` at `GET /api/users/{id}` before you upgrade.
-- **The migration `RemoveRegistrationApproval` deactivates all Users who wait for approval, and turns self-registration off if it required approval.** Nobody is let in automatically. Approve or delete waiting Users before you upgrade; afterwards they look like any other deactivated User, and you can activate or delete them. Turn registration on again under **Security** → **Registration** only if everyone with an email address may create an account and sign in at once.
+- **The database must be created again. Databases of version 0.7.0 and earlier cannot be upgraded.** All migrations were replaced with a single one; on an old database it stops with an error and changes nothing. Users, Groups, applications, signing keys and the audit log are not taken over: save what you need through the admin API first, then follow [From version 0.7.0 or earlier](docs/how-to/upgrade-authora.md#from-version-0-7-0-or-earlier). Applications get a new Client Id and Client Secret, and Users a new password and a new `sub`.
 - Remove `requireApproval` from scripts that call `PUT /api/registration-policy`. It is ignored, so a script that turns registration on now opens it without approval.
-- **Stop all instances before you apply the migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.7.0 does not work with the new schema.
-- The Permissions `webhooks.read`, `webhooks.manage`, `email-templates.read`, `email-templates.update`, `user-attributes.read` and `user-attributes.manage` are removed from all Roles. Other Permissions of these Roles stay.
-- **The migration `RemoveBrandingLayoutAndBackground` deletes the background image and the chosen layout of the sign-in pages.** They show one centered column again; name, logo, colors, corners and light or dark stay. If you need the image, save it from `/branding/background` before you upgrade.
+- Remove `emailCodeAfterPassword` from scripts that call `PUT /api/sign-in-policy`; it is ignored.
+- Change scripts that use the admin API: `/api/roles`, `/api/permissions` and the endpoints `roles` and `permissions` of Users and Groups are gone. Set the admin role with `PUT /api/users/{id}/role`.
 - Remove the settings under `Authora:Webhooks`; they no longer have an effect.
+- Remove `Authora:Oidc:AdditionalKeyPaths`; it no longer has an effect. A leftover `Authora:Oidc:SigningKeyPath` is now ignored instead of stopping the start.
+- **Remove the settings listed under *Removed* below; they no longer have an effect.** Authora always uses the previous default. Check these before you upgrade:
+  - `Authora:Passwords:BreachCheck:Endpoint`: a mirror is no longer used. With `Enabled`, Authora sends the first 5 characters of password hashes to `api.pwnedpasswords.com`. Turn the check off if it must not.
+  - `Authora:Dpop:RequireNonce`: proofs without a server nonce are accepted.
+  - `Authora:Telemetry:Logs`: logs are no longer sent with OTLP. Collect them from the console of the container.
+  - `Authora:Telemetry:Metrics` and `Traces`: with `Enabled`, both are sent. Drop what you do not need in the Collector.
+
+### Added
+
+- A small ASP.NET Core app that signs in with Authora, ready to run: [`examples/aspnet-core`](examples/aspnet-core/README.md).
 
 ### Changed
 
-- The menu of the admin interface is shorter: nine entries in three groups, with **Roles**, **Scopes** and **Signing keys** under **Advanced**. **Clients** is now called **Applications**; the addresses of all pages stay the same.
+- **Access to the administration has two fixed roles: Viewer sees everything, Administrator can also change everything.** An administrator sets the role on the page of the User. Viewers can also read, export and verify the audit log, and need a second factor like administrators. See [Admin roles](docs/reference/admin-api.md#admin-roles).
+- The menu of the admin interface is shorter: nine entries in three groups, with **Scopes** and **Signing keys** under **Advanced**. **Clients** is now called **Applications**; the addresses of all pages stay the same.
 - **New application** (before: *Register Client*) asks only for a name, the type and the redirect address. Its page then shows the settings to copy and example code. New applications that sign Users in may ask for `openid`, `profile` and `email` without further steps. Token lifetimes and Grant Types are changed on the page of the application, under **Edit** → **Advanced**. The API is unchanged. See [Connect an application](docs/how-to/connect-an-application.md).
-- **Sign-in** offers presets: password, code by email, password or passkey, and passkey only. **Custom** shows the single settings as before, and existing settings stay. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
+- **Sign-in** offers presets: password, code by email, password or code by email, password or passkey, and passkey only. **Custom** shows the single settings as before. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
+- The sign-in and two-step verification pages no longer name the application by default. Turn it on under **Appearance** → **Name the application on the sign-in page**. `showSignInTarget` at `PUT /api/branding` now defaults to `false`, so scripts that want the application shown must send `true`. The consent screen always names it.
 
 ### Fixed
 
-- The quick start on the website did not create the certificate of the mail catcher, which `docker compose up` needs.
+- The quick start on the website and in the README did not create the certificate of the mail catcher, so Authora stopped at startup. Both, and the tutorial, now also say what Git Bash on Windows needs for the `openssl` commands.
+- The page of an application in the admin interface, and the tutorial, said that Users are asked for consent on every sign-in. They are asked the first time, and again only for Scopes they have not approved yet.
 
 ### Removed
 
-- Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`. Audit events `webhook.*` of earlier versions can still be searched, exported and verified.
-- The editor for email texts, with its page **Emails** in the admin interface, the endpoints under `/api/email-templates`, the test email (also as the `purpose` `test` of the metric `authora.email.sent`) and the log events 30001 – 30003. Emails still show your logo or product name and accent color. Audit events `email-template.*` of earlier versions can still be searched, exported and verified.
-- User attributes, with their page in the admin interface, **More information** on the account page, the endpoints under `/api/user-attributes` and the log events 3101 – 3103. The API no longer has `attributes` at Users and Consents or `releasedAttributes` at Scopes, and the data export no longer has `attributes` in `profile`. The consent screen lists only Scopes. Audit events `user-attribute.*` of earlier versions can still be searched, exported and verified.
-- Approval of self-registered Users by an administrator. Registration is on or off, still confirmed by email. The API no longer has `POST /api/users/{id}/approve`, the User state `PendingApproval` and `requireApproval` in the registration policy; the email about the approval (the `purpose` `account_approved` of the metric `authora.email.sent`) and the log events 29007 and 29008 are gone too. Audit events `user.approved` of earlier versions can still be searched, exported and verified.
-- The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`. Audit events `branding.background-changed` and `branding.background-removed` of earlier versions can still be searched, exported and verified.
+- Custom Roles and the Permissions of the admin API, with the page **Roles** in the admin interface and Roles of Groups. The API no longer has `/api/roles`, `/api/permissions`, `/api/users/{id}/roles`, `/api/users/{id}/permissions` and `/api/groups/{id}/roles`. `GET /api/me` has `role` instead of `roles` and `permissions`, `GET /api/groups/{id}` no longer has `roles`, and the data export has `adminRole` in `profile` instead of `roles`. The log events 2001 – 2005, 7001, 7002, 10004, 10005 and 13001 are gone, and refused requests are no longer audited.
+- Webhooks for audit events, with their page in the admin interface, the endpoints under `/api/webhooks`, the metric `authora.webhook.deliveries` and the log events 8011 and 27001 – 27106. To copy the audit log to another system, [export it](docs/how-to/verify-the-audit-log.md#archive-an-export) regularly with `GET /api/audit-events/export`.
+- The editor for email texts, with its page **Emails** in the admin interface, the endpoints under `/api/email-templates`, the test email (also as the `purpose` `test` of the metric `authora.email.sent`) and the log events 30001 – 30003. Emails still show your logo or product name and accent color.
+- User attributes, with their page in the admin interface, **More information** on the account page, the endpoints under `/api/user-attributes` and the log events 3101 – 3103. The API no longer has `attributes` at Users and Consents or `releasedAttributes` at Scopes, and the data export no longer has `attributes` in `profile`. The consent screen lists only Scopes.
+- Approval of self-registered Users by an administrator. Registration is on or off, still confirmed by email. The API no longer has `POST /api/users/{id}/approve`, the User state `PendingApproval` and `requireApproval` in the registration policy; the email about the approval (the `purpose` `account_approved` of the metric `authora.email.sent`) and the log events 29007 and 29008 are gone too.
+- The layouts **Card** and **Split** and the background image of the sign-in, consent and sign-out pages, with the endpoints under `/api/branding/background`, the address `/branding/background` and the log events 23004 and 23005. The API no longer returns `layout`, `backgroundContentType` and `backgroundUrl` at `GET /api/branding`, and ignores `layout` at `PUT /api/branding`.
+- Publishing signing keys from files, with the setting `Authora:Oidc:AdditionalKeyPaths` and the log event 25016. Authora generates and rotates all its keys itself. `GET /api/signing-keys` no longer returns `source` and the state `Published`.
+- The choice of greys and corners on the page **Appearance**. The API no longer returns `neutralTone` and `cornerStyle` at `GET /api/branding`, and ignores them at `PUT /api/branding`.
+- The code by email *after* the password. It looked like two-step verification, but whoever reads the mailbox can also reset the password. Signing in with a code *instead of* a password stays. The API no longer has `emailCodeAfterPassword` in the sign-in policy.
+- 49 settings that hardly anyone changes. Their previous defaults are now fixed, see [Fixed values](docs/reference/configuration.md#fixed-values):
+  - `Authora:OAuth`: `AuthorizationCodeLifetime`, `PushedAuthorizationRequestLifetime`, `CorsOriginsCacheDuration`
+  - `Authora:Oidc`: `IdTokenLifetime`, `KeyReloadInterval` and everything under `AutomaticKeys`
+  - `Authora:Dpop`: `ProofLifetime`, `RequireNonce`
+  - `Authora:BackchannelLogout`: `Timeout`, `MaxAttempts`, `MaxAge`, `PollInterval`, `BatchSize`
+  - `Authora:ExternalSignIn:Timeout` and `Authora:Email:Timeout`
+  - `Authora:SignIn`: `PendingSignInLifetime`, `RecentAuthenticationWindow`, `EmailCodeLifetime`, `MaxEmailCodesPerHour`
+  - `Authora:RateLimiting`: `PasswordResetPermitsPerMinute`, `EmailVerificationPermitsPerMinute`, `RegistrationPermitsPerMinute`, `AuditExportPermitsPerMinute`, `DataExportPermitsPerMinute`
+  - `Authora:PasswordReset`, `Authora:Registration` and `Authora:EmailVerification`: `LinkLifetime`, `MaxEmailsPerHour`; `Authora:Invitations:LinkLifetime`
+  - `Authora:Passwords:BreachCheck`: everything except `Enabled`
+  - `Authora:Cleanup`: `Interval`, `BatchSize`; `Authora:Audit`: `SealInterval`, `BatchSize`
+  - `Authora:Telemetry`: everything except `Enabled`
+  - `Authora:Bootstrap:Administrator`: `FirstName`, `LastName`
+- DPoP server nonces, with the header `DPoP-Nonce`, the error `use_dpop_nonce` and the log event 22004. They were off by default. DPoP itself stays.
+- The export of logs with OTLP. The console logs stay.
 
 ## [0.7.0] - 2026-12-15
 
 ### Upgrading
 
-- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. See [Switch from a key file](docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
+- **The signing key is no longer a file; Authora does not start while `Authora:Oidc:SigningKeyPath` is set.** Remove `SigningKeyPath` and `KeyManagement`, and list the old key file in `Authora:Oidc:AdditionalKeyPaths` until the tokens it signed have expired. See [Switch from a key file](https://github.com/DuttonAlan/Authora/blob/v0.7.0/docs/how-to/rotate-signing-keys.md#switch-from-a-key-file).
 - **`Authora:DataProtection:KeysPath` is required outside `Development`.** The container image sets it to `/var/lib/authora/keys`; mount a volume there and back it up, because these keys encrypt the signing keys.
 - **Stop all instances before you apply the eleven new migrations** (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Version 0.6.0 does not work with the new schema.
 - **`users.update` now also covers User attributes**, which applications get as claims. Check who holds it, e.g. a helpdesk Role, before you define attributes.

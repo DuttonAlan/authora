@@ -64,12 +64,29 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
     {
         var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
         var userId = await factory.CreateUserAsync();
-        var roleId = await GetRoleIdAsync(adminToken);
 
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/users/{userId}/roles/{roleId}", adminToken);
-        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/users/{userId}/roles/{roleId}", adminToken);
+        await SetRoleAsync("Viewer");
+        await SetRoleAsync("Viewer");
+        await SetRoleAsync("Administrator");
+        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/users/{userId}/role", adminToken);
+        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/users/{userId}/role", adminToken);
 
-        Assert.Single(await SearchAsync(adminToken, $"type={AuditEventTypes.Users.RoleAssigned}&targetId={userId}"));
+        var events = await SearchAsync(adminToken, $"type=user&targetId={userId}");
+
+        Assert.Equal(
+            [
+                (AuditEventTypes.Users.RoleRemoved, "Role 'Administrator'"),
+                (AuditEventTypes.Users.RoleAssigned, "Role 'Administrator', before 'Viewer'"),
+                (AuditEventTypes.Users.RoleAssigned, "Role 'Viewer'")
+            ],
+            events.Select(auditEvent => (auditEvent.Type, auditEvent.Details)));
+
+        async Task SetRoleAsync(string role)
+        {
+            using var response = await SendAsync(HttpMethod.Put, $"/api/users/{userId}/role", adminToken, new { role });
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        }
     }
 
     [Fact]
@@ -146,18 +163,18 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
-    public async Task Search_WithoutPermission_IsForbidden()
+    public async Task Search_WithoutAdminRole_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync();
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Get, "/api/audit-events", token);
     }
 
     [Fact]
-    public async Task Search_WithPermission_IsAllowed()
+    public async Task Search_AsViewer_IsAllowed()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Audit.Read);
+        var userId = await factory.CreateUserAsync(AdminRole.Viewer);
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         await AssertStatusAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/audit-events", token);
@@ -282,9 +299,9 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
-    public async Task Activity_WithoutPermission_IsForbidden()
+    public async Task Activity_WithoutAdminRole_IsForbidden()
     {
-        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var userId = await factory.CreateUserAsync();
         var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
 
         await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Get, "/api/audit-events/activity?from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z", token);
@@ -324,18 +341,6 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         return (await response.Content.ReadFromJsonAsync<CreateGroupResponse>(JsonOptions, TestContext.Current.CancellationToken))!.Id;
-    }
-
-    private async Task<Guid> GetRoleIdAsync(string adminToken)
-    {
-        using var response = await SendAsync(HttpMethod.Post, "/api/roles", adminToken, new
-        {
-            Name = $"audit-{Guid.NewGuid():N}",
-            DisplayName = "Audited Role"
-        });
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetGuid();
     }
 
     private async Task<Guid> GetScopeIdAsync(string name)

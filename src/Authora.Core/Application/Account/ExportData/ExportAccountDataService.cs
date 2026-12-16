@@ -9,7 +9,6 @@ using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.Users.GetApiRoles;
 using Authora.Core.Application.Users.GetGroups;
-using Authora.Core.Application.Users.GetRoles;
 using Authora.Core.Application.Users.GetSessions;
 using Authora.Core.Domain.Entities;
 
@@ -35,13 +34,11 @@ namespace Authora.Core.Application.Account.ExportData;
 /// <param name="passkeyRepository">The passkeys.</param>
 /// <param name="mfaRepository">The authenticator app and the recovery codes.</param>
 /// <param name="auditEventRepository">The events of the audit log about the User or by them.</param>
-/// <param name="getRolesService">The Roles of the User.</param>
 /// <param name="getGroupsService">The Groups of the User.</param>
 /// <param name="getApiRolesService">The API Roles of the User.</param>
 /// <param name="getConsentsService">The Consents of the User.</param>
 /// <param name="getSessionsService">The active Sessions of the User.</param>
 /// <param name="timeProvider">The TimeProvider for the time of the export and the recent authentication.</param>
-/// <param name="signInOptions">The sign-in settings with the window of a recent authentication.</param>
 /// <param name="oauthOptions">The Issuer, named in the export.</param>
 /// <param name="auditLog">The audit log to record the export.</param>
 /// <param name="logger">The Logger to record the export.</param>
@@ -53,13 +50,11 @@ public sealed class ExportAccountDataService(
     IPasskeyRepository passkeyRepository,
     IMfaRepository mfaRepository,
     IAuditEventRepository auditEventRepository,
-    GetUserRolesService getRolesService,
     GetUserGroupsService getGroupsService,
     GetUserApiRolesService getApiRolesService,
     GetUserConsentsService getConsentsService,
     GetUserSessionsService getSessionsService,
     TimeProvider timeProvider,
-    IOptions<SignInOptions> signInOptions,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<ExportAccountDataService> logger)
@@ -133,13 +128,13 @@ public sealed class ExportAccountDataService(
                 user.LastName,
                 user.Locale,
                 user.State,
+                user.Role,
                 user.PasswordHash is not null,
                 user.IsSelfRegistered,
                 user.CreatedAt,
                 user.ModifiedAt,
                 user.LastLoginAt),
             [.. emailTokens.Select(token => new AccountDataEmail(token.NormalizedEmail, token.Purpose, token.CreatedAt, token.ExpiresAt, token.ConsumedAt))],
-            await getRolesService.ExecuteAsync(user.Id, cancellationToken),
             await getGroupsService.ExecuteAsync(user.Id, cancellationToken),
             await getApiRolesService.ExecuteAsync(user.Id, cancellationToken),
             await getConsentsService.ExecuteAsync(user.Id, cancellationToken),
@@ -178,7 +173,7 @@ public sealed class ExportAccountDataService(
             return (ExportAccountDataStatus.SessionEnded, null, null);
         }
 
-        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > signInOptions.Value.RecentAuthenticationWindow)
+        if (timeProvider.GetUtcNow().UtcDateTime - session.AuthenticatedAt > SignInOptions.RecentAuthenticationWindow)
         {
             return (ExportAccountDataStatus.SignInRequired, user, session);
         }

@@ -6,7 +6,6 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
-using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
@@ -72,7 +71,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<IPasskeyRelyingParty, Fido2PasskeyRelyingParty>();
         serviceCollection.AddSingleton<IDpopProofReader, JwtDpopProofReader>();
         serviceCollection.AddTransient<ISigningKeyRepository, SigningKeyRepository>();
-        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcSigningKeysValidator>());
 
         // The encryption of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
         serviceCollection.AddSingleton<DatabaseSigningKeyProvider>();
@@ -114,9 +112,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IGroupRepository, GroupRepository>();
         serviceCollection.AddTransient<IMfaRepository, MfaRepository>();
         serviceCollection.AddTransient<IPasskeyRepository, PasskeyRepository>();
-        serviceCollection.AddTransient<IPermissionRepository, PermissionRepository>();
         serviceCollection.AddTransient<IPushedAuthorizationRequestRepository, PushedAuthorizationRequestRepository>();
-        serviceCollection.AddTransient<IRoleRepository, RoleRepository>();
         serviceCollection.AddTransient<IScopeRepository, ScopeRepository>();
         serviceCollection.AddTransient<IBrandingRepository, BrandingRepository>();
         serviceCollection.AddTransient<IClientLogoRepository, ClientLogoRepository>();
@@ -137,8 +133,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<BackchannelLogoutDeliverer>();
         serviceCollection.AddHostedService<BackchannelLogoutDeliveryService>();
         serviceCollection.AddHttpClient(BackchannelLogoutDeliverer.HttpClientName)
-            .ConfigureHttpClient((serviceProvider, http) =>
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<BackchannelLogoutOptions>>().Value.Timeout)
+            .ConfigureHttpClient(http => http.Timeout = BackchannelLogoutOptions.Timeout)
 
             // A redirect is a failed delivery: the Logout Token must only reach the registered URI. The URI is set by
             // whoever manages Clients, so it may not reach into Authora's network unless allowed.
@@ -151,8 +146,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IExternalIdentityRepository, ExternalIdentityRepository>();
         serviceCollection.AddSingleton<IOidcRelyingParty, OidcRelyingParty>();
         serviceCollection.AddHttpClient(OidcRelyingParty.HttpClientName)
-            .ConfigureHttpClient((serviceProvider, http) =>
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.Timeout)
+            .ConfigureHttpClient(http => http.Timeout = ExternalSignInOptions.Timeout)
 
             // No redirects: every URL is checked for HTTPS before it is requested. The default proxy settings apply. The
             // Issuer is set by whoever manages providers, so it may not reach into Authora's network unless allowed.
@@ -160,20 +154,19 @@ public static class ServiceCollectionExtensions
                 serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.AllowPrivateNetworks));
 
         // The range API with known breached passwords. Like the other outgoing requests: no redirects, and no addresses
-        // inside Authora's network unless allowed. Without the loggers of the factory, which would log the URL with the
+        // inside Authora's network. Without the loggers of the factory, which would log the URL with the
         // first characters of the hash next to the User whose password it is.
         serviceCollection.AddTransient<IBreachedPasswordChecker, PwnedPasswordsChecker>();
         serviceCollection.AddTransient<PwnedPasswordsChecker>();
         serviceCollection.AddHostedService<BreachCheckProbeService>();
         serviceCollection.AddHttpClient(PwnedPasswordsChecker.HttpClientName)
             .RemoveAllLoggers()
-            .ConfigureHttpClient((serviceProvider, http) =>
+            .ConfigureHttpClient(http =>
             {
-                http.Timeout = serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.Timeout;
+                http.Timeout = BreachCheckOptions.Timeout;
                 http.MaxResponseContentBufferSize = PwnedPasswordsChecker.MaxResponseLength;
             })
-            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
-                serviceProvider.GetRequiredService<IOptions<BreachCheckOptions>>().Value.AllowPrivateNetworks));
+            .ConfigurePrimaryHttpMessageHandler(() => PrivateNetworkGuard.CreateHandler(allowPrivateNetworks: false));
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<CleanupOptions>, CleanupOptionsValidator>());
         serviceCollection.AddTransient<ExpiredDataCleaner>();

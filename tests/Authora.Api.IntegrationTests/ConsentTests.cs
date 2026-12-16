@@ -10,6 +10,7 @@ using System.Text.Json;
 using Authora.Api.Authentication;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -323,7 +324,7 @@ public sealed class ConsentTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
-    public async Task RevokeConsent_WithOnlyReadPermission_IsForbidden()
+    public async Task RevokeConsent_AsViewer_IsForbidden()
     {
         var userId = await factory.CreateUserAsync();
         var sessionToken = await factory.CreateSessionAsync(userId);
@@ -331,7 +332,7 @@ public sealed class ConsentTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
         await AuthorizationCodeFlow.GetCodeAsync(_client, parameters, sessionToken);
 
-        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(PermissionNames.Users.Read), [AdminApiScope.Name]);
+        var reader = await factory.IssueAccessTokenAsync(await factory.CreateUserAsync(AdminRole.Viewer), [AdminApiScope.Name]);
 
         Assert.Equal(HttpStatusCode.OK, await SendAsync(HttpMethod.Get, $"/api/users/{userId}/consents", reader));
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/consents/{clientId}", reader));

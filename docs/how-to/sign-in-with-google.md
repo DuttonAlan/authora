@@ -2,7 +2,7 @@
 
 This guide shows how to let Users sign in to Authora with their Google account, in addition to their password. It is the Google variant of [Add an external identity provider](add-an-external-identity-provider.md), which explains how the sign-in through a provider works for Users.
 
-You need the Permission `identity-providers.manage` (the `admin` Role has it) and a Google Cloud project.
+You need the admin role **Administrator** and a Google Cloud project.
 
 ## 1. Create an OAuth client at Google
 

@@ -17,8 +17,6 @@ public sealed class FakePwnedPasswords : HttpMessageHandler
 {
     private readonly ConcurrentQueue<HttpRequestMessage> _requests = new();
 
-    private readonly ConcurrentDictionary<string, Func<HttpResponseMessage>> _paths = new(StringComparer.Ordinal);
-
     private readonly ConcurrentDictionary<string, string> _entries = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _responses = new(StringComparer.Ordinal);
@@ -32,19 +30,14 @@ public sealed class FakePwnedPasswords : HttpMessageHandler
         => [.. _requests.Where(request => request.RequestUri!.Segments[^1] == Hash(password)[..5])];
 
     /// <summary>
-    ///     The requests received below a path.
+    ///     The number of requests for the range that is only requested at startup, to check that the service answers.
     /// </summary>
-    /// <param name="path">The start of the path.</param>
-    /// <returns>The requests.</returns>
-    public IReadOnlyList<HttpRequestMessage> RequestsTo(string path)
-        => [.. _requests.Where(request => request.RequestUri!.AbsolutePath.StartsWith(path, StringComparison.Ordinal))];
+    public int Probes => _requests.Count(IsProbe);
 
     /// <summary>
-    ///     Answers every request below a path with something else than a range.
+    ///     Answers these requests with something else than a range, or null.
     /// </summary>
-    /// <param name="path">The start of the path.</param>
-    /// <param name="response">Creates the response.</param>
-    public void RespondToPath(string path, Func<HttpResponseMessage> response) => _paths[path] = response;
+    public Func<HttpResponseMessage>? ProbeResponse { get; set; }
 
     /// <summary>
     ///     Adds a password to the known ones.
@@ -69,6 +62,8 @@ public sealed class FakePwnedPasswords : HttpMessageHandler
     public static string Hash(string password) => Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(password)));
 #pragma warning restore CA5350
 
+    private static bool IsProbe(HttpRequestMessage request) => request.RequestUri!.Segments[^1] == "00000";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -76,9 +71,9 @@ public sealed class FakePwnedPasswords : HttpMessageHandler
         cancellationToken.ThrowIfCancellationRequested();
         _requests.Enqueue(request);
 
-        if (_paths.FirstOrDefault(path => request.RequestUri!.AbsolutePath.StartsWith(path.Key, StringComparison.Ordinal)).Value is { } other)
+        if (ProbeResponse is { } probeResponse && IsProbe(request))
         {
-            return other();
+            return probeResponse();
         }
 
         var prefix = request.RequestUri!.Segments[^1];

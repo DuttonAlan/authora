@@ -22,8 +22,5 @@ public enum SigningKeyState
     Removed,
 
     /// <summary>Revoked by an administrator: no longer published; its private key is deleted.</summary>
-    Revoked,
-
-    /// <summary>A key file of <c>Authora:Oidc:AdditionalKeyPaths</c>: published, never signs.</summary>
-    Published
+    Revoked
 }

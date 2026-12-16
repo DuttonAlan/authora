@@ -14,7 +14,26 @@ Authora does not promise that a running server version keeps working with the sc
 
 To go back to the old version, [restore the backup](back-up-and-restore.md#restore) from step 2 and start the old server version. Migrations cannot be undone.
 
-Every change to Authora is tested with an upgrade from the previous release (`tests/upgrade/run.sh`): Users stay signed in, and passwords, authenticator apps, Client Secrets, Refresh Tokens and rights keep working. If you skip releases, read the changelog of each one.
+Every change to Authora is tested with an upgrade from the previous release, if that release can be upgraded (`tests/upgrade/run.sh`): Users stay signed in, and passwords, authenticator apps, Client Secrets, Refresh Tokens and rights keep working. If you skip releases, read the changelog of each one.
+
+## From version 0.7.0 or earlier
+
+Databases of version 0.7.0 and earlier cannot be upgraded, because later versions start with a new first migration. On such a database, the migrations stop with an error and change nothing. Create the database again:
+
+1. **Save what you need** while the old version runs, with the [admin API](../reference/admin-api.md): Users, Groups, Scopes, Clients and, if you must keep it, the [audit log](verify-the-audit-log.md#archive-an-export).
+2. Stop all instances and [back up the database](back-up-and-restore.md).
+3. Delete the database and create it again. This deletes all Users, applications, signing keys and the audit log:
+
+   ```sh
+   psql --dbname=postgres --command='DROP DATABASE authora WITH (FORCE)'
+   psql --dbname=postgres --command='CREATE DATABASE authora OWNER authora_migrator'
+   ```
+
+   If you use the Docker Compose file of this repository, `docker compose down --volumes` does the same. It also deletes the Data Protection keys.
+4. Apply the migrations (below), and give the server's database user its rights again, see [Prepare the database](deploy-to-production.md#_2-prepare-the-database).
+5. Start the new version with the settings for the [first administrator](../reference/configuration.md#bootstrap), and set up your Users and applications again.
+
+Everything gets a new Id. Applications need their new Client Id and Client Secret, and Users a new password. The `sub` of every User changes too, so applications that store it must assign their accounts again.
 
 ## Option 1: the migrator image
 

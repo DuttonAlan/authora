@@ -5,7 +5,6 @@
 using System.Diagnostics;
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.Account.EmailCode;
 using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
@@ -50,7 +49,6 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="auditLog">The audit log to record sign-ins and lockouts.</param>
 /// <param name="metrics">Counts sign-ins and lockouts.</param>
 /// <param name="logger">The Logger to record sign-ins.</param>
-/// <param name="emailCodeIssuer">Sends the code by email after the password, if the sign-in policy asks for it.</param>
 /// <param name="policyRepository">The repository of the sign-in policy.</param>
 /// <param name="secondStepPolicy">Whether the User needs multi-factor authentication.</param>
 public sealed class SignInService(
@@ -67,7 +65,6 @@ public sealed class SignInService(
     IOptions<SignInOptions> options,
     SecondStepPolicy secondStepPolicy,
     ISignInPolicyRepository policyRepository,
-    EmailCodeIssuer emailCodeIssuer,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
     ILogger<SignInService> logger)
@@ -128,9 +125,7 @@ public sealed class SignInService(
     // Returns the result and its outcome for the metrics, one of AuthoraMetrics.SignInResults.
     private async Task<(SignInResult Result, string Outcome)> TrySignInAsync(string email, string password, CancellationToken cancellationToken)
     {
-        var policy = await policyRepository.GetCurrent(cancellationToken);
-
-        if (!policy.PasswordEnabled)
+        if (!(await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled)
         {
             await RecordFailureAsync(userId: null, "Sign-in with a password is turned off", cancellationToken);
 
@@ -206,17 +201,6 @@ public sealed class SignInService(
             return (await StartPendingSignInAsync(user, now, cancellationToken), AuthoraMetrics.SignInResults.PendingSecondFactor);
         }
 
-        if (policy.EmailCodeAfterPassword)
-        {
-            // Saves a rehashed password; throws a ConflictException if the User was changed since it was loaded. The
-            // failed attempts are not reset until the code is entered.
-            await userRepository.SaveChangesAsync(cancellationToken);
-
-            return (
-                SignInResult.EmailCodeSent(await emailCodeIssuer.IssueAfterPasswordAsync(user, cancellationToken)),
-                AuthoraMetrics.SignInResults.PendingSecondFactor);
-        }
-
         user.RecordSuccessfulSignIn(now);
 
         // Throws a ConflictException if the User was changed since it was loaded.
@@ -260,7 +244,7 @@ public sealed class SignInService(
             user,
             [AuthenticationMethods.Password],
             now,
-            options.Value.PendingSignInLifetime);
+            SignInOptions.PendingSignInLifetime);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.SignInPending, user.Id, $"Pending sign-in {challenge.Id}"));
 
@@ -313,7 +297,7 @@ public sealed record SignInResult
     public string? ChallengeToken { get; private init; }
 
     /// <summary>
-    ///     Whether the User is signed in, but must set up a second factor right away, because they hold a Permission and
+    ///     Whether the User is signed in, but must set up a second factor right away, because they have an admin role and
     ///     multi-factor authentication is required for administrators.
     /// </summary>
     public bool MustEnrollSecondFactor { get; private init; }
@@ -329,7 +313,7 @@ public sealed record SignInResult
     public bool IsPending => ChallengeToken is not null;
 
     /// <summary>
-    ///     The token for the cookie of the browser that waits for a code sent by email after the password, or null.
+    ///     The token for the cookie of the browser that waits for a code sent by email, or null.
     /// </summary>
     public string? EmailCodeToken { get; private init; }
 
@@ -353,7 +337,7 @@ public sealed record SignInResult
     public static SignInResult Pending(string challengeToken) => new() { ChallengeToken = challengeToken };
 
     /// <summary>
-    ///     The password was correct, and the User enters a code sent by email next.
+    ///     Creates the result of a sign-in that waits for a code sent by email, also if none was sent.
     /// </summary>
     /// <param name="emailCodeToken">The token for the cookie of the browser.</param>
     /// <returns>The result.</returns>

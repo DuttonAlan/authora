@@ -15,13 +15,11 @@ namespace Authora.Core.Application.SignInPolicies.Update;
 /// <param name="EmailCodeEnabled" example="false">Whether Users sign in with a code sent to their verified Email.</param>
 /// <param name="PasskeyEnabled" example="false">Whether Users sign in with a passkey alone.</param>
 /// <param name="RequireMfa" example="false">Whether every User needs multi-factor authentication.</param>
-/// <param name="EmailCodeAfterPassword" example="false">Whether Users without a second factor enter a code sent by email after the password.</param>
 public sealed record UpdateSignInPolicyRequest(
     [Required] bool? PasswordEnabled,
     [Required] bool? EmailCodeEnabled,
     [Required] bool? PasskeyEnabled,
-    [Required] bool? RequireMfa,
-    [Required] bool? EmailCodeAfterPassword)
+    [Required] bool? RequireMfa)
 {
     /// <summary>
     ///     Writes the settings into a policy.
@@ -33,7 +31,6 @@ public sealed record UpdateSignInPolicyRequest(
             PasswordEnabled == true,
             EmailCodeEnabled == true,
             PasskeyEnabled == true,
-            RequireMfa == true,
-            EmailCodeAfterPassword == true);
+            RequireMfa == true);
     }
 }

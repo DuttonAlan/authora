@@ -29,9 +29,8 @@ namespace Authora.Core.Application.Users.SendPasswordReset;
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
 /// <param name="emailComposer">Builds the email.</param>
-/// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
-/// <param name="options">The password reset settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
+/// <param name="adminChangeGuard">Takes the privilege lock and checks that the caller is still an administrator.</param>
 /// <param name="auditLog">The audit log to record the email.</param>
 /// <param name="logger">The Logger to record the email.</param>
 /// <param name="policyRepository">The repository of the sign-in policy.</param>
@@ -41,9 +40,8 @@ public sealed class SendPasswordResetService(
     IEmailSender emailSender,
     EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
-    PrivilegeGuard privilegeGuard,
-    IOptions<PasswordResetOptions> options,
     IOptions<OAuthOptions> oauthOptions,
+    AdminChangeGuard adminChangeGuard,
     IAuditLog auditLog,
     ILogger<SendPasswordResetService> logger)
 {
@@ -55,8 +53,8 @@ public sealed class SendPasswordResetService(
     /// <returns>A Task that completes once the mail server accepted the email.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when email delivery is not configured, or the User is deleted or deactivated.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     /// <exception cref="EmailDeliveryException">Thrown when the mail server could not be reached or rejected the email.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no longer an administrator.</exception>
     public async Task ExecuteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         if (!emailSender.IsEnabled)
@@ -69,12 +67,12 @@ public sealed class SendPasswordResetService(
             throw new ConflictException("Sign-in with a password is turned off. Send a setup link if the User cannot sign in.");
         }
 
-        var lifetime = options.Value.LinkLifetime;
+        var lifetime = PasswordResetOptions.LinkLifetime;
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.PasswordResetSent, id);
         Domain.Entities.User user;
         string token;
 
-        await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
+        await using (var transaction = await adminChangeGuard.BeginChangeAsync(cancellationToken))
         {
             user = await userRepository.GetUserById(id, cancellationToken)
                 ?? throw new NotFoundException($"User '{id}' was not found.");
@@ -85,8 +83,6 @@ public sealed class SendPasswordResetService(
             {
                 throw new ConflictException("The User is deactivated. Activate the User first.");
             }
-
-            await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
             // Joins the transaction, so the token is only saved if the check passed.
             token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.PasswordReset, lifetime, cancellationToken);

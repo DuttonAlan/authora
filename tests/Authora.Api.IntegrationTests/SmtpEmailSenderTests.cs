@@ -214,7 +214,6 @@ public sealed class SmtpEmailSenderTests(SmtpEmailSenderTests.MailpitFixture mai
             Password = "secret",
             SenderAddress = "no-reply@example.com",
             SenderName = "Authora Tests",
-            Timeout = TimeSpan.FromSeconds(10),
             TrustedCertificatePath = trustCertificate ? CertificatePath : null
         };
 

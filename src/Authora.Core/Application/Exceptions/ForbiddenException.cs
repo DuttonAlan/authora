@@ -5,8 +5,8 @@
 namespace Authora.Core.Application.Exceptions;
 
 /// <summary>
-///     Thrown when the caller may not perform a change, e.g. because it would give them or another User more rights than
-///     they hold. The API returns 403 Forbidden.
+///     Thrown when the caller may not perform a change, e.g. because they lost their admin role while the request was
+///     running. The API returns 403 Forbidden.
 /// </summary>
 public sealed class ForbiddenException : Exception
 {

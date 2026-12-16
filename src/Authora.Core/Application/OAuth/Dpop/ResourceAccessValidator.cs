@@ -33,7 +33,7 @@ public sealed class ResourceAccessValidator(
     /// <returns>The active token.</returns>
     /// <exception cref="OAuthException">
     ///     Thrown with <see cref="OAuthErrors.InvalidToken"/> when the token is not active or was sent with the wrong
-    ///     scheme or key, and with <see cref="OAuthErrors.InvalidDpopProof"/> or <see cref="OAuthErrors.UseDpopNonce"/>
+    ///     scheme or key, and with <see cref="OAuthErrors.InvalidDpopProof"/>
     ///     when the proof is missing or invalid.
     /// </exception>
     public async Task<ValidatedAccessToken> ValidateAsync(ResourceAccessRequest request, CancellationToken cancellationToken = default)

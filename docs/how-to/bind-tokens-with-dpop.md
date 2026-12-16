@@ -16,7 +16,7 @@ The application creates an asymmetric key pair once, e.g. at start-up or per sig
 | `ES384` | EC P-384 |
 | `RS256`, `PS256` | RSA, 2048 to 8192 bits |
 
-Authora identifies the key by its JWK SHA-256 Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), e.g. `0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I`. Most OAuth libraries with DPoP support compute it, create the proofs and handle nonces for you; use one if you can.
+Authora identifies the key by its JWK SHA-256 Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), e.g. `0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I`. Most OAuth libraries with DPoP support compute it and create the proofs for you; use one if you can.
 
 ## 2. Send a proof with each token request
 
@@ -41,7 +41,7 @@ A proof is a JWT whose header carries the **public** key and whose claims descri
 
 - `jti` is unique per proof. **Every proof is accepted once**; sending it again fails, also at another instance of Authora.
 - `htm` is the HTTP method, `htu` the URL of the request without query and fragment, below the Issuer of Authora.
-- `iat` is the current time. Authora accepts proofs whose `iat` is at most `Authora:Dpop:ProofLifetime` (60 seconds) away from its own clock, so keep the clock synchronized.
+- `iat` is the current time. Authora accepts proofs whose `iat` is at most 60 seconds away from its own clock, so keep the clock synchronized.
 
 Send it in the `DPoP` header of the token request:
 
@@ -120,20 +120,6 @@ curl https://auth.example.com/oauth/userinfo \
 
 Authora's own resources, UserInfo and the admin API, accept bound tokens this way. A bound token sent as `Bearer` is rejected with `401 invalid_token`, and so is a Bearer token sent with the `DPoP` scheme. An invalid proof is answered with `401` and `WWW-Authenticate: DPoP error="invalid_dpop_proof"`.
 
-## 4. Handle server nonces
-
-With `Authora:Dpop:RequireNonce` set to `true` (off by default), proofs must also contain a `nonce` claim from Authora, which keeps proofs from being made in advance, e.g. by malware that can use the key but not read it. A proof without a valid nonce is answered with `use_dpop_nonce` and a fresh nonce in the `DPoP-Nonce` header:
-
-```http
-HTTP/1.1 400 Bad Request
-DPoP-Nonce: CfDJ8M6dWx…
-Content-Type: application/json
-
-{"error":"use_dpop_nonce","error_description":"The DPoP proof must contain the nonce of the DPoP-Nonce header."}
-```
-
-The application creates a new proof with that `nonce` and sends the request again. At UserInfo and the admin API the same comes as `401` with `WWW-Authenticate: DPoP error="use_dpop_nonce"`. Successful responses of the token endpoint carry the current nonce too; switch to it when it changes. A nonce is accepted for 5 to 10 minutes. All instances of Authora must share the Data Protection keys (`Authora:DataProtection`, see [Persist Data Protection keys](persist-data-protection-keys.md)), or a nonce issued by one is rejected by another.
-
 ## Accept DPoP-bound tokens in an API
 
 An API that receives bound tokens checks the proof itself. For each request with `Authorization: DPoP <token>` and a `DPoP` header:
@@ -157,7 +143,7 @@ Reject a token with `cnf` that arrives with the `Bearer` scheme: accepting it wo
 | Response | Cause |
 |---|---|
 | `invalid_dpop_proof`: htu does not match the URI of the request | `htu` must be the URL under the Issuer of Authora, also behind a reverse proxy, e.g. `https://auth.example.com/oauth/token`. |
-| `invalid_dpop_proof`: iat is too far in the past or the future | The clock of the application is off by more than `Authora:Dpop:ProofLifetime`. |
+| `invalid_dpop_proof`: iat is too far in the past or the future | The clock of the application is off by more than 60 seconds. |
 | `invalid_dpop_proof`: it was used before | A proof was sent twice, e.g. by a retry. Create a new proof for every request. |
 | `invalid_dpop_proof`: the jwk header must contain only the public key | The private key was put into the header. Treat it as compromised and create a new key pair. |
 | `invalid_grant` on refresh | The Refresh Token of a Public Client is bound, and the proof is missing or signed by another key, e.g. after the key was lost. Sign the User in again. |

@@ -23,7 +23,7 @@ public sealed class CreateGroupService(
     ILogger<CreateGroupService> logger)
 {
     /// <summary>
-    ///     Creates a new Group without Roles and members.
+    ///     Creates a new Group without API Roles and members.
     /// </summary>
     /// <param name="request">The request to create the Group.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

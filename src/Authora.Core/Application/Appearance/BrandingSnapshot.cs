@@ -16,14 +16,12 @@ namespace Authora.Core.Application.Appearance;
 /// </summary>
 /// <param name="ProductName">The product name.</param>
 /// <param name="AccentColor">The accent color.</param>
-/// <param name="NeutralTone">The greys.</param>
-/// <param name="CornerStyle">The corners.</param>
 /// <param name="ColorScheme">Light, dark or following the system.</param>
 /// <param name="ShowSignInTarget">Whether the sign-in pages name the application the User signs in to.</param>
 /// <param name="PrivacyUrl">The privacy policy linked at the bottom of every page, or null.</param>
 /// <param name="TermsUrl">The terms of use linked at the bottom of every page, or null.</param>
 /// <param name="SupportUrl">Where Users get help, linked at the bottom of every page, or null.</param>
-/// <param name="Palette">The colors derived from the accent color and the greys.</param>
+/// <param name="Palette">The colors derived from the accent color.</param>
 /// <param name="Logo">The logo, or null.</param>
 /// <param name="LogoContentType">The media type of the logo, or null.</param>
 /// <param name="Version">
@@ -33,8 +31,6 @@ namespace Authora.Core.Application.Appearance;
 public sealed record BrandingSnapshot(
     string ProductName,
     RgbColor AccentColor,
-    NeutralTone NeutralTone,
-    CornerStyle CornerStyle,
     ColorScheme ColorScheme,
     bool ShowSignInTarget,
     string? PrivacyUrl,
@@ -69,14 +65,12 @@ public sealed record BrandingSnapshot(
         return new BrandingSnapshot(
             branding.ProductName,
             accent,
-            branding.NeutralTone,
-            branding.CornerStyle,
             branding.ColorScheme,
             branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,
             branding.SupportUrl,
-            BrandingPalette.Create(accent, branding.NeutralTone),
+            BrandingPalette.Create(accent),
             Copy(branding.Logo),
             branding.LogoContentType,
             ComputeVersion(branding));
@@ -95,8 +89,6 @@ public sealed record BrandingSnapshot(
             '\n',
             branding.ProductName,
             branding.AccentColor,
-            branding.NeutralTone,
-            branding.CornerStyle,
             branding.ColorScheme,
             branding.ShowSignInTarget,
             branding.PrivacyUrl,

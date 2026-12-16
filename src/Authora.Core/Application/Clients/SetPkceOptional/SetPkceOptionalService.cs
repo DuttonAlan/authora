@@ -45,8 +45,8 @@ public sealed class SetPkceOptionalService(
             return;
         }
 
-        // A first-party Client gets codes without asking the User, so its protections need the Permission to manage
-        // first-party Clients to be lowered, see AddRedirectUriService. Requiring PKCE again is always allowed.
+        // A first-party Client gets codes without asking the User, so it must be marked as third-party before its
+        // protections are lowered, see AddRedirectUriService. Requiring PKCE again is always allowed.
         if (isPkceOptional && client.IsFirstParty)
         {
             throw new ConflictException(

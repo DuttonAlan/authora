@@ -21,9 +21,8 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Seeding;
 
 /// <summary>
-///     Seeds the data Authora needs at startup: the Permissions of <see cref="PermissionNames"/>, the administrator
-///     Role with all Permissions, the <see cref="AdminApiScope"/>, the <see cref="OidcScopes"/>, the first
-///     administrator, and the Client of the admin interface.
+///     Seeds the data Authora needs at startup: the <see cref="AdminApiScope"/>, the
+///     <see cref="OidcScopes"/>, the first administrator, and the Client of the admin interface.
 /// </summary>
 /// <remarks>
 ///     Idempotent: only what is missing is created, so it runs on every start. It runs at runtime instead of
@@ -51,8 +50,7 @@ public sealed class IdentitySeeder(
     /// <param name="cancellationToken">CancellationToken to cancel the seeding.</param>
     /// <returns>A Task that completes once the data is seeded.</returns>
     /// <exception cref="InvalidOperationException">
-    ///     Thrown when a regular Role or Scope uses the Name of the administrator Role or of a System Scope, or the
-    ///     first administrator has to be created but has no password or an Email that is already used by another User.
+    ///     Thrown when a regular Scope uses the Name of a System Scope, or the first administrator has to be created but has no password or an Email that is already used by another User.
     /// </exception>
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
@@ -61,8 +59,6 @@ public sealed class IdentitySeeder(
         // Several instances starting at the same time would otherwise all try to create the same rows.
         await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.Seed})", cancellationToken);
 
-        var permissions = await SeedPermissionsAsync(cancellationToken);
-        var administratorRole = await SeedAdministratorRoleAsync(permissions, cancellationToken);
         var adminApiScope = await SeedSystemScopeAsync(AdminApiScope.Name, AdminApiScope.DisplayName, AdminApiScope.Description, cancellationToken);
 
         foreach (var (name, displayName, description) in OidcScopes.All)
@@ -72,60 +68,11 @@ public sealed class IdentitySeeder(
 
         await context.SaveChangesAsync(cancellationToken);
 
-        await BootstrapAdministratorAsync(administratorRole, cancellationToken);
+        await BootstrapAdministratorAsync(cancellationToken);
         await SeedAdminUiClientAsync(adminApiScope, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-    }
-
-    private async Task<List<Permission>> SeedPermissionsAsync(CancellationToken cancellationToken)
-    {
-        var permissions = await context.Permissions.ToListAsync(cancellationToken);
-        var existingNames = permissions.Select(permission => permission.Name).ToHashSet(StringComparer.Ordinal);
-
-        var missing = PermissionNames.All
-            .Where(name => !existingNames.Contains(name))
-            .Select(name => new Permission { Name = name })
-            .ToList();
-
-        if (missing.Count > 0)
-        {
-            context.Permissions.AddRange(missing);
-            permissions.AddRange(missing);
-
-            logger.PermissionsSeeded(missing.Count);
-        }
-
-        return permissions;
-    }
-
-    private async Task<Role> SeedAdministratorRoleAsync(List<Permission> permissions, CancellationToken cancellationToken)
-    {
-        var role = await context.Roles
-            .Include(role => role.Permissions)
-            .FirstOrDefaultAsync(role => role.Name == Role.AdministratorName, cancellationToken);
-
-        if (role is null)
-        {
-            role = Role.CreateSystem(Role.AdministratorName, "Administrator", "Has all Permissions.");
-            context.Roles.Add(role);
-
-            logger.AdministratorRoleCreated(role.Id);
-        }
-        else if (!role.IsSystem)
-        {
-            // Never promote a Role that someone created through the API to the administrator Role.
-            throw new InvalidOperationException(
-                $"The regular Role '{role.Id}' uses the Name '{Role.AdministratorName}' of the administrator Role. Rename it.");
-        }
-
-        foreach (var permission in permissions)
-        {
-            role.GrantPermission(permission);
-        }
-
-        return role;
     }
 
     private async Task<Scope> SeedSystemScopeAsync(
@@ -156,13 +103,13 @@ public sealed class IdentitySeeder(
         return scope;
     }
 
-    private async Task BootstrapAdministratorAsync(Role administratorRole, CancellationToken cancellationToken)
+    private async Task BootstrapAdministratorAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
 
         var administratorExists = await context.Users
             .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
-            .AnyAsync(user => user.Roles.Any(role => role.Id == administratorRole.Id), cancellationToken);
+            .AnyAsync(user => user.Role == AdminRole.Administrator, cancellationToken);
 
         if (administratorExists)
         {
@@ -202,11 +149,11 @@ public sealed class IdentitySeeder(
 
         var user = User.Create(
             settings.Administrator.Email,
-            settings.Administrator.FirstName,
-            settings.Administrator.LastName,
+            "Authora",
+            "Administrator",
             passwordHasher.Hash(settings.Administrator.Password));
 
-        user.AssignRole(administratorRole);
+        user.SetRole(AdminRole.Administrator);
         context.Users.Add(user);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.System.AdministratorBootstrapped, user.Id));

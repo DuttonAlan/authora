@@ -34,16 +34,11 @@ public sealed class BrandingConfiguration : IEntityTypeConfiguration<Branding>
             .IsRequired()
             .HasMaxLength(7);
 
-        builder.Property(x => x.NeutralTone)
-            .IsRequired();
-
-        builder.Property(x => x.CornerStyle)
-            .IsRequired();
-
         builder.Property(x => x.ColorScheme)
             .IsRequired();
 
-        // Existing settings keep showing the application. The sentinel is the default itself, so EF still writes false.
+        // Off by default, see Branding. The default of the column is true, but never decides: with the sentinel true, EF
+        // always writes false and only leaves out true.
         builder.Property(x => x.ShowSignInTarget)
             .IsRequired()
             .HasDefaultValue(true)

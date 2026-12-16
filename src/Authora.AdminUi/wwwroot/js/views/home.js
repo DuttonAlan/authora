@@ -13,12 +13,11 @@ const defaultRange = 14;
 
 // Each count is one cheap call; lists that are not paged are counted in the browser.
 const areas = [
-    { path: '/clients', label: 'Applications', icon: 'clients', permission: 'clients.read', count: async () => (await api('GET', '/clients')).length },
-    { path: '/users', label: 'Users', icon: 'users', permission: 'users.read', count: async () => (await api('GET', `/users${query({ pageSize: 1 })}`)).total },
-    { path: '/groups', label: 'Groups', icon: 'groups', permission: 'groups.read', count: async () => (await api('GET', '/groups')).length },
-    { path: '/roles', label: 'Roles', icon: 'roles', permission: 'roles.read', count: async () => (await api('GET', '/roles')).length },
-    { path: '/scopes', label: 'Scopes', icon: 'scopes', permission: 'scopes.read', count: async () => (await api('GET', '/scopes')).length },
-    { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read', count: async () => (await api('GET', '/identity-providers')).length }
+    { path: '/clients', label: 'Applications', icon: 'clients', count: async () => (await api('GET', '/clients')).length },
+    { path: '/users', label: 'Users', icon: 'users', count: async () => (await api('GET', `/users${query({ pageSize: 1 })}`)).total },
+    { path: '/groups', label: 'Groups', icon: 'groups', count: async () => (await api('GET', '/groups')).length },
+    { path: '/scopes', label: 'Scopes', icon: 'scopes', count: async () => (await api('GET', '/scopes')).length },
+    { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', count: async () => (await api('GET', '/identity-providers')).length }
 ];
 
 // The areas of the audit log, as the audit page names them.
@@ -26,7 +25,6 @@ const eventAreas = {
     account: 'Sign-in and account',
     user: 'Users',
     group: 'Groups',
-    role: 'Roles',
     'api-role': 'API Roles',
     client: 'Applications',
     scope: 'Scopes',
@@ -48,30 +46,23 @@ const userAdded = ['user.created', 'user.provisioned'];
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function show(context) {
-    const visibleAreas = areas.filter(area => context.can(area.permission));
-    const canAudit = context.can('audit.read');
     const range = ranges.includes(Number(context.parameters.get('range'))) ? Number(context.parameters.get('range')) : defaultRange;
-    const header = pageHeader(`${greeting()}, ${context.me.firstName}`, `Here is what happened in Authora in the last ${range} days.`, canAudit ? rangePicker(range) : null);
-
-    if (visibleAreas.length === 0 && !canAudit) {
-        return h('div', { class: 'stack' }, pageHeader(`${greeting()}, ${context.me.firstName}`, `Signed in as ${context.me.email}`),
-            panel('No Permissions', h('p', { text: 'You can sign in to the admin interface, but have no Permissions yet. Ask an administrator to assign you a Role.' })));
-    }
+    const header = pageHeader(`${greeting()}, ${context.me.firstName}`, `Here is what happened in Authora in the last ${range} days.`, rangePicker(range));
 
     const period = periodOf(range);
 
     // A failing call only leaves out its own part of the page.
     const [counts, recent, activity] = await Promise.all([
-        Promise.allSettled(visibleAreas.map(area => area.count())),
-        canAudit ? api('GET', `/audit-events${query({ pageSize: 6 })}`).catch(() => null) : Promise.resolve(null),
-        canAudit ? loadActivity(period).catch(() => null) : Promise.resolve(null)
+        Promise.allSettled(areas.map(area => area.count())),
+        api('GET', `/audit-events${query({ pageSize: 6 })}`).catch(() => null),
+        loadActivity(period).catch(() => null)
     ]);
 
-    const userCount = visibleAreas.findIndex(area => area.path === '/users');
-    const users = userCount >= 0 && counts[userCount].status === 'fulfilled' ? counts[userCount].value : null;
+    const userCount = counts[areas.findIndex(area => area.path === '/users')];
+    const users = userCount.status === 'fulfilled' ? userCount.value : null;
 
     // Two columns that stack their cards on their own, so a short card leaves no gap next to a tall one.
-    const main = canAudit ? h('div', { class: 'dashboard-column' },
+    const main = h('div', { class: 'dashboard-column' },
         h('section', { class: 'panel' },
             cardHeader('Sign-ins', 'Per day, succeeded and failed', h('a', { href: auditHref(period, { type: signIn }), class: 'more-link' }, 'Details', icon('chevron'))),
             activity === null
@@ -89,10 +80,10 @@ export async function show(context) {
             cardHeader('Recent activity', null, h('a', { href: '#/audit', class: 'more-link' }, 'Open audit log', icon('chevron'))),
             recent === null
                 ? h('p', { class: 'empty', text: 'The latest events could not be loaded.' })
-                : chain(context, recent.items, { compact: true, empty: 'Nothing has happened yet.' }))) : null;
+                : chain(recent.items, { compact: true, empty: 'Nothing has happened yet.' })));
 
     const side = h('div', { class: 'dashboard-column' },
-        canAudit ? h('section', { class: 'panel' },
+        h('section', { class: 'panel' },
             cardHeader('Activity by area', 'All events in this period'),
             activity === null
                 ? h('p', { class: 'empty', text: 'The activity could not be loaded.' })
@@ -100,15 +91,15 @@ export async function show(context) {
                     label: eventAreas[area] ?? area,
                     value,
                     href: auditHref(period, { type: area })
-                })), 'No events in this period.')) : null,
-        visibleAreas.length > 0 ? h('section', { class: 'panel flush' },
+                })), 'No events in this period.')),
+        h('section', { class: 'panel flush' },
             h('div', { class: 'padded' }, cardHeader('Directory', null)),
-            h('ul', { class: 'nav-list' }, visibleAreas.map((area, index) => h('li', {},
+            h('ul', { class: 'nav-list' }, areas.map((area, index) => h('li', {},
                 h('a', { href: `#${area.path}` },
                     h('span', { class: 'nav-list-icon' }, icon(area.icon)),
                     h('span', { class: 'nav-list-label', text: area.label }),
                     h('span', { class: 'nav-list-value', text: counts[index].status === 'fulfilled' ? counts[index].value.toLocaleString() : '–' }),
-                    icon('chevron', 'nav-list-chevron')))))) : null);
+                    icon('chevron', 'nav-list-chevron')))))));
 
     return h('div', { class: 'stack' },
         header,
@@ -116,7 +107,7 @@ export async function show(context) {
         h('div', { class: 'dashboard' }, main, side));
 }
 
-// The key figures, each compared with the period before. Without 'audit.read' only the number of Users is left.
+// The key figures, each compared with the period before. A figure that could not be loaded is left out.
 function kpis(period, activity, users) {
     const tiles = [];
 
@@ -155,7 +146,6 @@ function kpis(period, activity, users) {
             : userAdded.map(type => activity.current(type, 'Succeeded')).reduce((sum, values) => sum.map((value, index) => value + values[index]));
         const added = perDay === null ? null : total(perDay);
 
-        // Only counted with 'users.read', so the link always works.
         tiles.push(h('a', { class: 'kpi', href: '#/users' },
             h('p', { class: 'kpi-label', text: 'Users' }),
             h('p', { class: 'kpi-value', text: formatCount(users) }),

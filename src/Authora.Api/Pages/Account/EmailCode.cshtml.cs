@@ -14,21 +14,18 @@ using Authora.Core.Application.Email;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
 /// <summary>
-///     The page to enter a code sent by email, instead of a password or after it.
+///     The page to enter a code sent by email instead of a password.
 /// </summary>
 /// <param name="completeEmailCodeService">The Service to check the code.</param>
 /// <param name="continuation">Continues the sign-in in the browser.</param>
-/// <param name="options">The sign-in settings with the lifetime of the code.</param>
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 public sealed class EmailCodeModel(
     CompleteEmailCodeService completeEmailCodeService,
-    SignInContinuation continuation,
-    IOptions<SignInOptions> options) : PageModel
+    SignInContinuation continuation) : PageModel
 {
     /// <summary>
     ///     Path of the page.
@@ -60,9 +57,9 @@ public sealed class EmailCodeModel(
     public string? ReturnUrl { get; set; }
 
     /// <summary>
-    ///     The code the browser waits for, or null if there is none.
+    ///     Whether the browser waits for a code.
     /// </summary>
-    public OpenEmailCodeResponse? Open { get; private set; }
+    public bool IsOpen { get; private set; }
 
     /// <summary>
     ///     The error to show, or null.
@@ -72,7 +69,7 @@ public sealed class EmailCodeModel(
     /// <summary>
     ///     How long the code works.
     /// </summary>
-    public string Lifetime => EmailFormat.Duration(options.Value.EmailCodeLifetime, CultureInfo.CurrentUICulture.Name);
+    public string Lifetime => EmailFormat.Duration(SignInOptions.EmailCodeLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     The sign-in page with the same return URL.
@@ -116,9 +113,9 @@ public sealed class EmailCodeModel(
         Code = string.Empty;
         ModelState.Clear();
         ErrorMessage = error;
-        Open = await completeEmailCodeService.GetAsync(EmailCodeCookie.Read(Request), cancellationToken);
+        IsOpen = await completeEmailCodeService.IsOpenAsync(EmailCodeCookie.Read(Request), cancellationToken);
 
-        if (Open is null)
+        if (!IsOpen)
         {
             EmailCodeCookie.Delete(Response);
         }
