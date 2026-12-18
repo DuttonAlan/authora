@@ -60,7 +60,7 @@ Run the image of the new version with the command `migrate` and the connection s
 ```sh
 docker run --rm \
   -e ConnectionStrings__Database="Host=…;Database=authora;Username=authora_migrator;Password=…" \
-  ghcr.io/duttonalan/authora:0.7.0 migrate
+  ghcr.io/duttonalan/authora:0.8.0 migrate
 ```
 
 It needs no other settings. It applies all pending migrations under a lock, so it is safe to run from several deployment jobs at once, ends with `Done.` and exits. If it fails, the exit code is not 0. From source, the command is `dotnet run --project src/Authora.Api -- migrate`.
