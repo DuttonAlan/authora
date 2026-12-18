@@ -3,7 +3,7 @@ name: Release
 # Publishes the container image to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0, once the
 # build, the tests, the OpenID conformance suite and the upgrade test passed for the tagged commit:
 #   ghcr.io/<owner>/authora:0.1.0
-# Then it publishes the website from docs/ of the same commit (docs.yml), so the documentation matches the release.
+# Then it publishes the website (docs.yml) with the documentation of the new release.
 
 on:
   push:

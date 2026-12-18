@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// VitePress's layout with GitHub as a text link at the right end of the navigation bar, like the other links.
+// VitePress's layout with breadcrumbs above each documentation page, and GitHub as a text link at the right end of the
+// navigation bar, like the other links.
 // custom.css hides the GitHub icon there on wide screens; the menu behind the hamburger keeps it.
 import DefaultTheme from 'vitepress/theme'
+import Breadcrumbs from './Breadcrumbs.vue'
 
 const { Layout } = DefaultTheme
 </script>
@@ -10,6 +12,9 @@ const { Layout } = DefaultTheme
   <Layout>
     <template #nav-bar-content-after>
       <a class="nav-github" href="https://github.com/DuttonAlan/Authora">GitHub</a>
+    </template>
+    <template #doc-before>
+      <Breadcrumbs />
     </template>
   </Layout>
 </template>

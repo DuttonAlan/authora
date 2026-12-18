@@ -11,8 +11,12 @@ Diátaxis; `docs/README.md` is the index:
 - `reference/`: exact facts (every setting, endpoint, event, default and limit).
 - `explanation/`: design and reasoning.
 
-Website: VitePress builds `docs/` into https://getauthora.dev/. It is published only with a release, so it shows the latest release, not `main`.
-- A new page must be added to the sidebar in `docs/.vitepress/config.mts`.
+Website: VitePress builds `docs/` into https://getauthora.dev/. `.github/workflows/docs.yml` combines two versions:
+- The homepage and the design (`docs/index.md`, `docs/.vitepress/`, `docs/public/`) come from `main` and go online when merged. Do not mention features there that are not released yet.
+- The documentation pages and their sidebar (`docs/.vitepress/sidebar.mts`) come from the latest release, so changes to them go online with the next one.
+
+Working on it:
+- A new page must be added to the sidebar in `docs/.vitepress/sidebar.mts`.
 - `docs/index.md` is the homepage, `docs/README.md` becomes `/overview`. Links that leave `docs/` are rewritten to GitHub at build time.
 - Check with `npm ci && npm run build` in `docs/` (fails on dead links); preview with `npm run dev`.
 
