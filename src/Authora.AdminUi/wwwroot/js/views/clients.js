@@ -147,11 +147,11 @@ function registerForm(context, scopes, close) {
         { name: 'kind', label: 'Type', type: 'choices', value: kinds[0].value, options: kinds },
         {
             name: 'redirectUri', label: 'Redirect address', type: 'url', required: true, maxLength: 2048, placeholder: kinds[0].placeholder,
-            help: 'Where Users return after signing in; your library or framework names the path. HTTPS, or for tests on your computer http://127.0.0.1 with a port.'
+            help: 'Where Users return after signing in; your library or framework names the path. HTTPS, or for desktop and command-line programs and tests http://127.0.0.1, which is allowed with any port.'
         },
         {
             name: 'postLogoutRedirectUris', advanced: true, label: 'Addresses after signing out', type: 'textarea',
-            help: 'Optional. Where the application may send Users after signing them out (Post-logout Redirect URIs). One per line, same rules.'
+            help: 'Optional. Where the application may send Users after signing them out (Post-logout Redirect URIs). One per line, same rules, but the port must always match.'
         },
         {
             name: 'scopeIds', advanced: true, label: 'Allowed Scopes', type: 'checks',

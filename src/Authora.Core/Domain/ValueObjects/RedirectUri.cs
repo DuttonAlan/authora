@@ -2,6 +2,9 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 using Authora.Core.Domain.Exceptions;
 
 namespace Authora.Core.Domain.ValueObjects;
@@ -13,7 +16,7 @@ namespace Authora.Core.Domain.ValueObjects;
 /// <remarks>
 ///     Instances can only be created via <see cref="Create(string)"/>, so an invalid Redirect URI can never exist.
 /// </remarks>
-public sealed record RedirectUri
+public sealed partial record RedirectUri
 {
     /// <summary>
     ///     The Redirect URI exactly as it was registered.
@@ -70,9 +73,49 @@ public sealed record RedirectUri
     }
 
     /// <summary>
-    ///     Checks whether the requested Redirect URI exactly matches this one (case-sensitive), as required by OAuth 2.1.
+    ///     Whether this is a loopback Redirect URI (<c>http://127.0.0.1</c> or <c>http://[::1]</c>), which
+    ///     <see cref="MatchesWithAnyLoopbackPort"/> accepts with any port.
     /// </summary>
-    /// <param name="requested">The <c>redirect_uri</c> from the authorization request.</param>
+    public bool IsLoopback => LoopbackPattern().IsMatch(Value);
+
+    /// <summary>
+    ///     Checks whether the requested URI exactly matches this one (case-sensitive), as required by OAuth 2.1.
+    /// </summary>
+    /// <param name="requested">The requested URI.</param>
     /// <returns><see langword="true"/> if both URIs are identical, otherwise <see langword="false"/>.</returns>
     public bool Matches(string requested) => string.Equals(Value, requested, StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Like <see cref="Matches"/>, but a loopback Redirect URI also matches with another port or none: a program that
+    ///     receives the response on a free port of the User's machine only knows it when it starts (RFC 8252, Section 7.3).
+    /// </summary>
+    /// <remarks>
+    ///     Compares the text and not a parsed URI, whose normalization could make different URIs equal. Between the IP
+    ///     address and the registered rest, only a port is accepted, so no other host or user information fits.
+    /// </remarks>
+    /// <param name="requested">The <c>redirect_uri</c> from the authorization request.</param>
+    /// <returns><see langword="true"/> if both URIs are identical, apart from the port of a loopback URI.</returns>
+    public bool MatchesWithAnyLoopbackPort(string requested)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+
+        if (Matches(requested))
+        {
+            return true;
+        }
+
+        var registered = LoopbackPattern().Match(Value);
+        var actual = LoopbackPattern().Match(requested);
+
+        return registered.Success
+            && actual.Success
+            && string.Equals(registered.Groups["host"].Value, actual.Groups["host"].Value, StringComparison.Ordinal)
+            && string.Equals(registered.Groups["rest"].Value, actual.Groups["rest"].Value, StringComparison.Ordinal)
+            && (!actual.Groups["port"].Success
+                || (ushort.TryParse(actual.Groups["port"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port > 0));
+    }
+
+    // The IP literals as they are written in RFC 8252. Other spellings, e.g. 127.1 or [0::1], only match exactly.
+    [GeneratedRegex(@"\Ahttp://(?<host>127\.0\.0\.1|\[::1\])(?::(?<port>[0-9]{1,5}))?(?<rest>(?:[/?].*)?)\z", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
+    private static partial Regex LoopbackPattern();
 }

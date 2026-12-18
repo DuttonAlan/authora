@@ -188,6 +188,15 @@ public sealed class ExpiredDataCleaner(
 
         logger.RegistrationsDeleted(registrations, registrationEmails, now);
 
+        // The delivery deletes expired emails itself and counts them. These are left over, e.g. because email delivery
+        // was turned off. An hour later, so the delivery comes first.
+        var queuedMessages = await DeleteInBatchesAsync(
+            context.OutboxEmails.Where(email => email.ExpiresAt < codeCutoff).Select(email => email.Id),
+            ids => context.OutboxEmails.Where(email => ids.Contains(email.Id)),
+            cancellationToken);
+
+        logger.QueuedMessagesDeleted(queuedMessages, codeCutoff);
+
         // Without the retention as well: a forgotten browser is treated like an unknown one.
         var knownDevices = await DeleteInBatchesAsync(
             context.KnownDevices.Where(device => device.ExpiresAt < now).Select(device => device.Id),

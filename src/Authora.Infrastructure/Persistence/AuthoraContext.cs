@@ -157,6 +157,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
 
     /// <summary>
+    ///     The emails that wait for delivery, encrypted, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
+
+    /// <summary>
     ///     The Audit Events Table in the <c>audit</c> schema.
     /// </summary>
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();

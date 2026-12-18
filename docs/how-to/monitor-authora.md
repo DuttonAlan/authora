@@ -85,9 +85,10 @@ Prometheus is at <http://localhost:9090> (with the example alerts under *Alerts*
 | OAuth errors by endpoint and code | `sum by (endpoint, error) (rate(authora_token_errors_total[5m]))` |
 | Requests rejected by the rate limits | `sum by (policy) (rate(authora_rate_limit_rejections_total[5m]))` |
 | Active Sessions | `max(authora_sessions_active)` |
+| Emails waiting for delivery | `max(authora_email_pending)` |
 | 95th percentile of the token endpoint's duration | `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_route="oauth/token"}[5m])))` |
 
-The gauges `authora.sessions.active` and `authora.audit.unsealed_events` are read from the database, so every instance reports the same value: aggregate them with `max`, not `sum`.
+The gauges `authora.sessions.active`, `authora.audit.unsealed_events`, `authora.email.pending` and `authora.email.oldest_pending_age` are read from the database, so every instance reports the same value: aggregate them with `max`, not `sum`.
 
 ## 4. Alert on these
 
@@ -99,6 +100,7 @@ The gauges `authora.sessions.active` and `authora.audit.unsealed_events` are rea
 | Lockouts | `sum(increase(authora_lockouts_total[15m])) > 5` | Guessing against particular Users. |
 | Token reuse | `sum by (kind) (increase(authora_token_reuse_detected_total[5m])) > 0` | A stolen Authorization Code or Refresh Token (its Grant was revoked). Look up the audit events `oauth.authorization-code-reused` and `oauth.refresh-token-reused`. |
 | Unsealed audit backlog | `max(authora_audit_unsealed_events) > 1000` for 10 minutes | The hash chain of the audit log falls behind; see [Check the integrity of the audit log](verify-the-audit-log.md). |
+| Emails not delivered | `max(authora_email_oldest_pending_age_seconds) > 300` for 2 minutes | The mail server has failed for minutes. Codes to sign in expire after 10 minutes, so with sign-in by email, nobody can sign in. Check log event 14004. |
 
 Keep alerting on the [log events worth alerting on](../reference/log-events.md#events-worth-alerting-on) as well: the logs cover events, such as a signing key that cannot be decrypted, that have no metric.
 

@@ -17,7 +17,7 @@ namespace Authora.Infrastructure.Email;
 /// <remarks>
 ///     When the server stops, the queue is closed and the requests already in it are still handled, until the
 ///     shutdown timeout of the host passes; the rest is lost, because the queue is kept only in memory. The links are
-///     sent directly through the email sender, not through <see cref="BackgroundEmailQueue"/>, so it does not matter
+///     sent directly through the email sender, not through <see cref="EmailOutbox"/>, so it does not matter
 ///     whether the email delivery stops before or after this service. Disposing the service without a completed
 ///     <see cref="StopAsync"/> abandons the queue at once.
 /// </remarks>

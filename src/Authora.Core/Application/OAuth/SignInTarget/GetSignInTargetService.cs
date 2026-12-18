@@ -47,10 +47,11 @@ public sealed class GetSignInTargetService(
             return null;
         }
 
-        // Without redirect_uri, a Client with exactly one Redirect URI uses it (RFC 6749, Section 3.1.2.3).
+        // Without redirect_uri, a Client with exactly one Redirect URI uses it (RFC 6749, Section 3.1.2.3), unless it is
+        // a loopback URI, whose port is unknown.
         if (redirectUri is null)
         {
-            redirectUri = client.RedirectUris.Count == 1 ? client.RedirectUris.Single().Value : null;
+            redirectUri = client.RedirectUris.Count == 1 && client.RedirectUris.Single() is { IsLoopback: false } single ? single.Value : null;
         }
         else if (!client.IsRedirectUriAllowed(redirectUri))
         {

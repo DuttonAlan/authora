@@ -137,13 +137,21 @@ public sealed class DeleteAccountService(
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.SelfDeleted, user.Id, $"Session {session!.Id}"));
 
         await userRepository.SaveChangesAsync(cancellationToken);
+
+        // In the transaction, so the notice is sent if and only if the account is deleted.
+        var noticeQueued = !emailSender.IsEnabled
+            || await emailQueue.TryEnqueueAsync(
+                await emailComposer.ComposeAsync(notice, cancellationToken),
+                IEmailQueue.NoticeLifetime,
+                cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         await userDeletion.CompleteAsync(user.Id, cancellationToken);
 
         logger.AccountDeleted(user.Id, session.Id);
 
-        if (emailSender.IsEnabled && !emailQueue.TryEnqueue(await emailComposer.ComposeAsync(notice, cancellationToken)))
+        if (!noticeQueued)
         {
             logger.AccountDeletionNoticeNotQueued(user.Id);
         }

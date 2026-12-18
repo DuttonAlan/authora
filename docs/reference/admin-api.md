@@ -157,9 +157,9 @@ The members of `GET /api/users/{id}/mfa`. The secret, the codes, and the credent
 | `DELETE /api/clients/{id}/logo` | Remove the logo. Succeeds also without one. Deleting the Client deletes its logo. |
 | `PUT /api/clients/{id}/mfa-required` | Require multi-factor authentication: Users step up or set up an authenticator app before the Client gets a code; `interaction_required` with `prompt=none`. Codes issued before without it can no longer be exchanged, and Grants issued before without it are revoked at their next refresh (`invalid_grant`), so the User signs in again with a second factor. See [Step-up and required MFA](openid-connect.md#step-up-and-required-mfa). |
 | `DELETE /api/clients/{id}/mfa-required` | No longer require multi-factor authentication. |
-| `POST /api/clients/{id}/redirect-uris` | Add a Redirect URI (not while first-party: `409`). |
-| `DELETE /api/clients/{id}/redirect-uris` | Remove a Redirect URI. |
-| `POST /api/clients/{id}/post-logout-redirect-uris` | Add a Post-logout Redirect URI, body `{"uri": "…"}`; same rules as Redirect URIs, also not while first-party. See [Logout](openid-connect.md#logout). |
+| `POST /api/clients/{id}/redirect-uris` | Add a Redirect URI, body `{"uri": "…"}` (not while first-party: `409`). Absolute, no fragment, HTTPS; HTTP only for `127.0.0.1` and `[::1]`, which are then [allowed with any port](oauth-endpoints.md#loopback-redirect-uris). A loopback URI that differs from a registered one only in the port counts as registered, so nothing is added. |
+| `DELETE /api/clients/{id}/redirect-uris` | Remove a Redirect URI, `?uri=…` exactly as registered, including the port. |
+| `POST /api/clients/{id}/post-logout-redirect-uris` | Add a Post-logout Redirect URI, body `{"uri": "…"}`; same rules as Redirect URIs, also not while first-party, but the port of a loopback URI must match. See [Logout](openid-connect.md#logout). |
 | `DELETE /api/clients/{id}/post-logout-redirect-uris?uri=…` | Remove a Post-logout Redirect URI. |
 | `PUT /api/clients/{id}/scopes/{scopeId}` | Allow a Scope (not while first-party). |
 | `DELETE /api/clients/{id}/scopes/{scopeId}` | Disallow a Scope. |

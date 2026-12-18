@@ -1,0 +1,155 @@
+name: Image scan
+
+# Scans the container image for known vulnerabilities in the operating system packages, the .NET runtime and the NuGet
+# packages, which Dependabot and CodeQL do not all see. Fails for critical and high ones that have a fix. Exceptions are in
+# .trivyignore. See "Image scan" in CONTRIBUTING.md.
+#   - Pull requests, main and releases: the image built from the commit.
+#   - Every week: the published image, so new vulnerabilities show up without a change. A failed run is the alert.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths: ["Dockerfile", "src/**", ".trivyignore", ".github/workflows/image-scan.yml"]
+  schedule:
+    - cron: "43 4 * * 3"
+  workflow_dispatch:
+  # Called by release.yml before it publishes the image.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Not github.workflow: in a called workflow that is the caller, so the called workflows would cancel each other. With the
+  # event, so a push to main does not cancel the weekly scan.
+  group: image-scan-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Newer than the default of the action. Dependabot updates only the action, so check this version along with it.
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  built-image:
+    name: Scan the built image
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # For the upload to code scanning. Pull requests from forks and Dependabot never get it.
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # --pull: the scan must see the base image a release would use.
+      - name: Build the image
+        run: docker build --pull --target runtime --tag authora:scan .
+
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: authora:scan
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      # Also after a failed scan, which is when there is something to report.
+      - name: Write the report for code scanning
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: authora:scan
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: sarif
+          output: trivy.sarif
+
+      - name: Upload the report to code scanning
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: image-main
+
+  published-image:
+    name: Scan the published image (${{ matrix.tag }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # latest, and the newest X.Y tag, which is what the production guide recommends to run.
+        tag: [latest, newest-minor]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find the image
+        id: image
+        env:
+          TAG: ${{ matrix.tag }}
+        run: |
+          tag=$TAG
+
+          if [ "$tag" = newest-minor ]; then
+            tag=$(git ls-remote --tags --refs --sort=-version:refname origin 'v*.*.*' \
+              | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+)\.[0-9]+$|\1|p' | head -n 1)
+          fi
+
+          echo "ref=ghcr.io/duttonalan/authora:${tag:?No release tag found}" >> "$GITHUB_OUTPUT"
+
+      - name: Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+
+      - name: Write the report for code scanning
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: sarif
+          output: trivy.sarif
+
+      - name: Upload the report to code scanning
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: image-${{ matrix.tag }}

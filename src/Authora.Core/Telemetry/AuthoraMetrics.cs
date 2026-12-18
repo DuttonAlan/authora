@@ -17,7 +17,7 @@ namespace Authora.Core.Telemetry;
 
 /// <summary>
 ///     The instruments of the Meter <c>Authora</c> (<see cref="AuthoraTelemetry.Name"/>): counters the services add to,
-///     and two gauges read from the database.
+///     and gauges read from the database.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -154,6 +154,23 @@ public sealed class AuthoraMetrics
             async (services, now, cancellationToken) => await services.GetRequiredService<IAuditChainRepository>()
                 .CountUnsealedEvents(now, cancellationToken));
 
+        var pendingEmails = new CachedGauge(
+            scopeFactory,
+            timeProvider,
+            logger,
+            Instruments.PendingEmails,
+            (services, _, cancellationToken) => services.GetRequiredService<IEmailQueue>().CountPending(cancellationToken));
+
+        var oldestPendingEmail = new CachedGauge(
+            scopeFactory,
+            timeProvider,
+            logger,
+            Instruments.OldestPendingEmailAge,
+            async (services, now, cancellationToken) =>
+                await services.GetRequiredService<IEmailQueue>().GetOldestPendingCreatedAt(cancellationToken) is { } createdAt
+                    ? Math.Max(0, (long)(now - createdAt).TotalSeconds)
+                    : 0);
+
         meter.CreateObservableGauge(
             Instruments.ActiveSessions,
             activeSessions.Observe,
@@ -164,6 +181,16 @@ public sealed class AuthoraMetrics
             unsealedEvents.Observe,
             "{event}",
             "Audit events not yet sealed into the hash chain. Read from the database at most once a minute.");
+        meter.CreateObservableGauge(
+            Instruments.PendingEmails,
+            pendingEmails.Observe,
+            "{email}",
+            "Emails waiting for delivery. Read from the database at most once a minute.");
+        meter.CreateObservableGauge(
+            Instruments.OldestPendingEmailAge,
+            oldestPendingEmail.Observe,
+            "s",
+            "Age of the oldest email waiting for delivery, 0 if none waits. Read from the database at most once a minute.");
     }
 
     /// <summary>
@@ -251,6 +278,15 @@ public sealed class AuthoraMetrics
     }
 
     /// <summary>
+    ///     Counts an email that was not sent before it expired.
+    /// </summary>
+    /// <param name="purpose">One of <see cref="EmailPurposes"/>.</param>
+    public void EmailExpired(string purpose)
+    {
+        _emailsSent.Add(1, new(Tags.Purpose, purpose), new(Tags.Result, Results.Expired));
+    }
+
+    /// <summary>
     ///     Counts a check of a new password against known data breaches.
     /// </summary>
     /// <param name="result">One of <see cref="PasswordBreachCheckResults"/>.</param>
@@ -294,6 +330,12 @@ public sealed class AuthoraMetrics
 
         /// <summary>Gauge of the audit events not yet sealed.</summary>
         public const string UnsealedAuditEvents = "authora.audit.unsealed_events";
+
+        /// <summary>Gauge of the emails waiting for delivery.</summary>
+        public const string PendingEmails = "authora.email.pending";
+
+        /// <summary>Gauge of the age of the oldest email waiting for delivery.</summary>
+        public const string OldestPendingEmailAge = "authora.email.oldest_pending_age";
 
         /// <summary>Gauge of the active Sessions.</summary>
         public const string ActiveSessions = "authora.sessions.active";
@@ -361,6 +403,9 @@ public sealed class AuthoraMetrics
 
         /// <summary>The operation failed.</summary>
         public const string Failed = "failed";
+
+        /// <summary>The email expired before it could be sent.</summary>
+        public const string Expired = "expired";
     }
 
     /// <summary>

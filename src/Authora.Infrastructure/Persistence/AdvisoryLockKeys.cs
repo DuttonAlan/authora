@@ -5,8 +5,8 @@
 namespace Authora.Infrastructure.Persistence;
 
 /// <summary>
-///     Keys of the PostgreSQL advisory locks (<c>pg_advisory_xact_lock</c>, and <c>pg_try_advisory_lock</c> for
-///     <see cref="Cleanup"/>). Each key must be unique, otherwise unrelated operations block each other. They also
+///     Keys of the PostgreSQL advisory locks (<c>pg_advisory_xact_lock</c>, and session-level ones for
+///     <see cref="Cleanup"/> and <see cref="Migrations"/>). Each key must be unique, otherwise unrelated operations block each other. They also
 ///     coordinate several instances of Authora against one database: work that must run once takes a lock instead of
 ///     relying on a leader instance.
 /// </summary>
@@ -33,6 +33,12 @@ internal static class AdvisoryLockKeys
     ///     one instance cleans at a time. An instance that finds it held skips its run.
     /// </summary>
     public const long Cleanup = 0x434C_4541_4E55_50; // "CLEANUP"
+
+    /// <summary>
+    ///     Held while the migrations are applied (<c>pg_advisory_lock</c>, session-level), so only one instance applies
+    ///     them and the others wait.
+    /// </summary>
+    public const long Migrations = 0x4D49_4752_4154_45; // "MIGRATE"
 
     /// <summary>
     ///     Serializes every change of the signing keys (maintenance, rotation, revocation), so only one instance changes

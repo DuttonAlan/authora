@@ -19,9 +19,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that the background email delivery and the background handling of password reset requests finish their
-///     queues when the server stops, within the shutdown timeout, accept nothing new afterwards, and end when they are
-///     disposed without being stopped.
+///     Checks that, when the server stops, the email delivery finishes the email in progress and keeps the others, and the
+///     background handling of password reset requests finishes its queue, both within the shutdown timeout, and that they
+///     end when they are disposed without being stopped.
 /// </summary>
 public sealed class BackgroundEmailShutdownTests
 {
@@ -99,33 +99,31 @@ public sealed class BackgroundEmailShutdownTests
     [Fact]
     public async Task Dispose_WithoutStop_CancelsTheEmailInProgress()
     {
-        var queue = new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance);
-        var sender = new GatedEmailSender();
-        using var service = new BackgroundEmailDeliveryService(queue, sender, NullLogger<BackgroundEmailDeliveryService>.Instance);
+        await using var factory = new AuthoraApiFactory { DeliverEmails = false };
+        await factory.InitializeAsync();
+        using var service = CreateDelivery(factory);
 
+        factory.EmailSender.Hold();
+        await EnqueueAsync(factory, "first");
         await service.StartAsync(TestContext.Current.CancellationToken);
-        Assert.True(queue.TryEnqueue(Message("first")));
-        await sender.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await factory.EmailSender.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         service.Dispose();
 
-        await sender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await factory.EmailSender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        Assert.Empty(sender.Sent);
+        Assert.Empty(factory.EmailSender.Sent);
     }
 
     [Fact]
     public async Task Dispose_WithoutStop_EndsTheWorkersWaitingForTheirQueues()
     {
-        using var emailService = new BackgroundEmailDeliveryService(
-            new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance),
-            new GatedEmailSender(),
-            NullLogger<BackgroundEmailDeliveryService>.Instance);
-
-        await using var provider = new ServiceCollection().BuildServiceProvider();
+        await using var factory = new AuthoraApiFactory { DeliverEmails = false };
+        await factory.InitializeAsync();
+        using var emailService = CreateDelivery(factory);
         using var resetService = new BackgroundPasswordResetService(
             new BackgroundPasswordResetQueue(NullLogger<BackgroundPasswordResetQueue>.Instance),
-            provider.GetRequiredService<IServiceScopeFactory>(),
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
             NullLogger<BackgroundPasswordResetService>.Instance);
 
         BackgroundService[] services = [emailService, resetService];
@@ -143,67 +141,70 @@ public sealed class BackgroundEmailShutdownTests
     }
 
     [Fact]
-    public async Task Stop_SendsTheQueuedEmailsFirst()
+    public async Task Stop_FinishesTheEmailInProgress_AndKeepsTheOthers()
     {
-        var queue = new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance);
-        var sender = new GatedEmailSender();
-        using var service = new BackgroundEmailDeliveryService(queue, sender, NullLogger<BackgroundEmailDeliveryService>.Instance);
+        await using var factory = new AuthoraApiFactory { DeliverEmails = false };
+        await factory.InitializeAsync();
+        using var service = CreateDelivery(factory);
 
+        factory.EmailSender.Hold();
+        await EnqueueAsync(factory, "first");
+        await EnqueueAsync(factory, "second");
         await service.StartAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(queue.TryEnqueue(Message("first")));
-        Assert.True(queue.TryEnqueue(Message("second")));
-        Assert.True(queue.TryEnqueue(Message("third")));
-
         // The delivery waits in the first email while the server begins to stop.
-        await sender.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await factory.EmailSender.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         var stop = service.StopAsync(CancellationToken.None);
-
-        Assert.False(queue.TryEnqueue(Message("too late")));
         Assert.False(stop.IsCompleted);
 
-        sender.Release.SetResult();
+        factory.EmailSender.Release();
         await stop.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Assert.Equal(["first", "second", "third"], sender.Sent);
+        // The second email is not claimed any more, so another instance can send it at once.
+        Assert.Equal("first", Assert.Single(factory.EmailSender.Sent).Subject);
+        var left = Assert.Single(await GetOutboxAsync(factory));
+        Assert.Null(left.ClaimedUntil);
+        Assert.Equal(0, left.Attempts);
     }
 
     [Fact]
-    public async Task Stop_GivesUpWhenTheShutdownTimeoutPasses()
+    public async Task Stop_GivesUpWhenTheShutdownTimeoutPasses_AndKeepsTheEmails()
     {
-        var queue = new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance);
-        var sender = new GatedEmailSender();
-        using var service = new BackgroundEmailDeliveryService(queue, sender, NullLogger<BackgroundEmailDeliveryService>.Instance);
+        await using var factory = new AuthoraApiFactory { DeliverEmails = false };
+        await factory.InitializeAsync();
+        using var service = CreateDelivery(factory);
 
+        factory.EmailSender.Hold();
+        await EnqueueAsync(factory, "first");
+        await EnqueueAsync(factory, "second");
         await service.StartAsync(TestContext.Current.CancellationToken);
-
-        Assert.True(queue.TryEnqueue(Message("first")));
-        Assert.True(queue.TryEnqueue(Message("second")));
-        await sender.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await factory.EmailSender.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         // The mail server never answers; the host's shutdown timeout ends the wait.
         using var shutdownTimeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await service.StopAsync(shutdownTimeout.Token).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        // The email in progress is cancelled, the queued one is not sent.
-        await sender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        Assert.Empty(sender.Sent);
+        await factory.EmailSender.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await service.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Empty(factory.EmailSender.Sent);
+
+        var left = await GetOutboxAsync(factory);
+        Assert.Equal(2, left.Count);
+        Assert.All(left, email => Assert.Null(email.ClaimedUntil));
     }
 
     [Fact]
     public async Task DisposeRightAfterStop_StillCancelsTheEmailInProgress()
     {
-        var sender = new FakeEmailSender();
+        await using var factory = new AuthoraApiFactory { DeliverEmails = false };
+        await factory.InitializeAsync();
 
-        await AssertDisposeAfterStopCancelsAsync(sender, _ =>
-        {
-            var queue = new BackgroundEmailQueue(NullLogger<BackgroundEmailQueue>.Instance);
-            Assert.True(queue.TryEnqueue(Message("first")));
+        // Cancelled and kept in every attempt, so the next one tries it again.
+        await EnqueueAsync(factory, "first");
 
-            return new BackgroundEmailDeliveryService(queue, sender, NullLogger<BackgroundEmailDeliveryService>.Instance);
-        });
+        await AssertDisposeAfterStopCancelsAsync(factory.EmailSender, _ => CreateDelivery(factory));
     }
 
     [Fact]
@@ -291,50 +292,25 @@ public sealed class BackgroundEmailShutdownTests
         }
     }
 
-    private static EmailMessage Message(string subject) => new("user@example.com", null, subject, "text", "<p>html</p>");
+    private static BackgroundEmailDeliveryService CreateDelivery(AuthoraApiFactory factory)
+        => ActivatorUtilities.CreateInstance<BackgroundEmailDeliveryService>(factory.Services);
 
-    // Holds the delivery in the first email until the test releases it.
-    private sealed class GatedEmailSender : IEmailSender
+    private static async Task EnqueueAsync(AuthoraApiFactory factory, string subject)
     {
-        private readonly List<string> _sent = [];
+        await using var scope = factory.Services.CreateAsyncScope();
 
-        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Assert.True(await scope.ServiceProvider.GetRequiredService<IEmailQueue>().TryEnqueueAsync(
+            new EmailMessage("user@example.com", null, subject, "text", "<p>html</p>"),
+            TimeSpan.FromHours(1),
+            TestContext.Current.CancellationToken));
+    }
 
-        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static async Task<List<OutboxEmail>> GetOutboxAsync(AuthoraApiFactory factory)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
 
-        public bool IsEnabled => true;
-
-        public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public IReadOnlyList<string> Sent
-        {
-            get
-            {
-                lock (_sent)
-                {
-                    return [.. _sent];
-                }
-            }
-        }
-
-        public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
-        {
-            Started.TrySetResult();
-
-            try
-            {
-                await Release.Task.WaitAsync(cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                Cancelled.TrySetResult();
-                throw;
-            }
-
-            lock (_sent)
-            {
-                _sent.Add(message.Subject);
-            }
-        }
+        return await scope.ServiceProvider.GetRequiredService<AuthoraContext>().OutboxEmails
+            .AsNoTracking()
+            .ToListAsync(TestContext.Current.CancellationToken);
     }
 }

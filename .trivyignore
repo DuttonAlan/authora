@@ -1,0 +1,5 @@
+# Vulnerabilities the image scan (.github/workflows/image-scan.yml) ignores. Each entry needs a comment with the reason, and
+# a date to review it: after it, the scan reports the vulnerability again.
+#
+#   # libexample: only used by a command the image does not run. Waiting for the fix in the base image.
+#   CVE-2026-00000 exp:2027-03-31

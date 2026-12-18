@@ -28,9 +28,11 @@ Counters are monotonic; a Prometheus exporter adds `_total` to their names and r
 | `authora.token.errors` | Counter | `{error}` | `endpoint`, `error` | OAuth error responses. |
 | `authora.token.reuse_detected` | Counter | `{event}` | `kind` | Reused Authorization Codes and Refresh Tokens (the Grant is revoked). |
 | `authora.rate_limit.rejections` | Counter | `{request}` | `policy` | Requests answered with `429 Too Many Requests`. |
-| `authora.email.sent` | Counter | `{email}` | `purpose`, `result` | Emails Authora tried to send through SMTP. |
+| `authora.email.sent` | Counter | `{email}` | `purpose`, `result` | Attempts to send an email through SMTP: an email that is tried again counts each time. |
 | `authora.password.breach_checks` | Counter | `{check}` | `result` | New passwords checked against known data breaches. Nothing is counted while `Authora:Passwords:BreachCheck:Enabled` is off. |
 | `authora.audit.unsealed_events` | Gauge | `{event}` | – | Audit events not yet sealed into the hash chain: the backlog of the sealing. Read from the database at most once a minute. |
+| `authora.email.pending` | Gauge | `{email}` | – | Emails waiting for delivery in the database. Read from the database at most once a minute. |
+| `authora.email.oldest_pending_age` | Gauge | `s` | – | Age of the oldest email waiting for delivery, 0 if none waits. Read from the database at most once a minute. |
 | `authora.sessions.active` | Gauge | `{session}` | – | Sessions that are not revoked, expired or idle for longer than `Authora:SignIn:SessionIdleTimeout`. Read from the database at most once a minute. |
 
 The gauges are read in the background when they are collected, so they report nothing in the first export after startup, and nothing while the database cannot be read (log event 26001). With several instances, every instance reports the same database-wide value; aggregate them with `max`, not `sum`.
@@ -42,7 +44,8 @@ Tag values:
 | `result` | `authora.sign_ins` | `succeeded` (a Session started), `failed` (unknown Email, wrong password, a User who cannot sign in, a wrong second factor, a refused sign-up through a provider), `locked_out` (the User is locked out), `pending_second_factor` (the first factor was correct, a second factor follows; its completion counts again as `succeeded`, `failed` or `locked_out`) |
 | `method` | `authora.sign_ins` | `password`, `external`, `email_code`, `passkey` (the first factor) |
 | `method` | `authora.second_factors` | `totp`, `recovery_code`, `passkey` |
-| `result` | `authora.second_factors`, `authora.email.sent` | `succeeded`, `failed` |
+| `result` | `authora.second_factors` | `succeeded`, `failed` |
+| `result` | `authora.email.sent` | `succeeded`, `failed` (one attempt), `expired` (given up, because the code or link in it no longer works) |
 | `grant_type` | `authora.tokens.issued` | `authorization_code`, `refresh_token`, `client_credentials` |
 | `token_type` | `authora.tokens.issued` | `access_token`, `refresh_token`, `id_token` |
 | `format` | `authora.tokens.issued` | `opaque`, `jwt` (Access Tokens for an API with JWT Access Tokens, and ID Tokens) |

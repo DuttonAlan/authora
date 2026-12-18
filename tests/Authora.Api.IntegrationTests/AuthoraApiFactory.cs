@@ -14,6 +14,7 @@ using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Mfa;
 using Authora.Core.Domain.ValueObjects;
 
+using Authora.Infrastructure.Email;
 using Authora.Infrastructure.ExternalSignIn;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Security;
@@ -88,6 +89,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The shutdown timeout of the host, or null for the default of 30 seconds. Set before the host starts.
     /// </summary>
     public TimeSpan? ShutdownTimeout { get; set; }
+
+    /// <summary>
+    ///     Whether the background service sends the queued emails, on by default. Set before the host starts.
+    /// </summary>
+    public bool DeliverEmails { get; set; } = true;
 
     /// <summary>
     ///     The connection string of the database, as its owner.
@@ -474,6 +480,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
             // No SMTP server: the emails are kept by the fake.
             services.Replace(ServiceDescriptor.Singleton<IEmailSender>(EmailSender));
+
+            if (!DeliverEmails)
+            {
+                services.Remove(services.Single(descriptor => descriptor.ImplementationType == typeof(BackgroundEmailDeliveryService)));
+            }
 
             if (ShutdownTimeout is { } shutdownTimeout)
             {

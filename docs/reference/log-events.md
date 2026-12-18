@@ -13,12 +13,12 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below) |
 | 7003 – 7009 | Seeding at startup |
 | 7010 – 7011 | Database migrations: applied (7010), or pending at startup (7011) |
-| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8006, pending sign-ins and passkey challenges) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
+| 8001 – 8015 | Cleanup of expired data (including email tokens and, as 8005 – 8006, pending sign-ins and passkey challenges) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour; 8015: queued emails that expired without being sent |
 | 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10003, 10006 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
-| 14001 – 14006, 14011 – 14014, 14021 – 14035 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops |
+| 14001 – 14006, 14011 – 14014, 14021 – 14037 | Email delivery; one-time tokens of email links; background delivery (14021, 14022, 14036, 14037) and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops. 14023, 14027 and 14029 are no longer used. |
 | 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
@@ -48,21 +48,20 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 14012 | Information | Email token … for … of User … was used | |
 | 14013 | Warning | An unknown email token was presented for … | A mistyped or forged link. Many in a row suggest guessing. |
 | 14014 | Warning | Email token … of User … was rejected for …: … | Expired, already used or replaced, for another purpose, or the User's address or security stamp (e.g. after a password change) changed since it was sent. Also logged when a reset link is only opened, not used. |
-| 14021 | Error | The email queue is full (… emails). The email "…" is not sent | Emails sent in the background (notifications after a reset, verification links after a User was created or their Email changed) wait in memory; the mail server is too slow or unreachable. |
-| 14022 | Error | The queued email "…" could not be sent: … | A background email failed and is not retried. 14004 has the details. |
-| 14023 | Warning | … queued emails were not sent, because the shutdown timeout passed before the queue was empty | Queued emails are kept only in memory. A stopping server sends them first (14027), within the host's shutdown timeout (30 seconds by default). |
+| 14021 | Error | The email queue is full: … emails wait for delivery. The … email is not sent | Emails sent in the background (codes to sign in, verification links, notices) wait in the database, at most 10,000; the mail server is too slow or unreachable. |
+| 14022 | Warning | The queued email … (…) could not be sent and will be retried at …: … | 14004 has the details. Tried again after 30 seconds, then after twice the time, at most 15 minutes, until the email expires. |
 | 14024 | Error | The queue of password reset requests is full (… requests). The request is dropped | Requests at `/account/forgot-password` wait in memory until the background handling looks up the address and sends the link. Nothing is stored or counted for a dropped request. |
 | 14025 | Error | A queued password reset request failed and is not retried | E.g. the database was unavailable. The exception has the details. |
-| 14026 | Warning | … queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty | Queued requests are kept only in memory. A stopping server handles them first (14028). |
-| 14027 | Information | The server is stopping. Sending the … queued emails first | Logged when the server stops with emails in the queue; it accepts no new ones. |
+| 14026 | Warning | … queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty | Queued requests are kept only in memory. A stopping server handles them first (14028), within the host's shutdown timeout (30 seconds by default). |
 | 14028 | Information | The server is stopping. Handling the … queued password reset requests first | Logged when the server stops with requests in the queue; it accepts no new ones. Their links are sent within the shutdown timeout. |
-| 14029 | Error | The email "…" is not sent, because the server is stopping and the email queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
-| 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | As 14029, for a request at `/account/forgot-password`. |
+| 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
 | 14031 | Error | The queue of registration requests is full (… requests). The request is dropped | Registrations at `/account/register` wait in memory until the background handling looks up the address and sends the link or the notice. Nothing is stored or counted for a dropped request. |
 | 14032 | Error | A queued registration request failed and is not retried | E.g. the database was unavailable. The exception has the details. |
 | 14033 | Warning | … queued registration requests were not handled, because the shutdown timeout passed before the queue was empty | As 14026, for registrations. |
 | 14034 | Information | The server is stopping. Handling the … queued registration requests first | As 14028, for registrations. |
 | 14035 | Error | A registration request is dropped, because the server is stopping and its queue is closed | As 14030, for a request at `/account/register`. |
+| 14036 | Error | The queued email … (…) is deleted without being sent after … failed attempts, because it expires at … | The code or link in it works no longer, or the next attempt would be too late. The User asks for a new one; a notice (e.g. of an Email change) is lost. |
+| 14037 | Error | The queued emails could not be read or updated in the database | E.g. the database was unavailable. The exception has the details. Tried again every 5 seconds, and logged again only after it succeeded. |
 
 ## Invitations
 
@@ -265,7 +264,7 @@ See [Metrics and traces](telemetry.md).
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
-| 26001 | Warning | The value of the gauge … could not be read from the database | `authora.sessions.active` or `authora.audit.unsealed_events`, e.g. while the database is unavailable. The gauge reports nothing until a later read succeeds. Only when metrics are exported. |
+| 26001 | Warning | The value of the gauge … could not be read from the database | `authora.sessions.active`, `authora.audit.unsealed_events`, `authora.email.pending` or `authora.email.oldest_pending_age`, e.g. while the database is unavailable. The gauge reports nothing until a later read succeeds. Only when metrics are exported. |
 
 ## Events worth alerting on
 
@@ -294,10 +293,12 @@ See [Metrics and traces](telemetry.md).
 | 25005 | Warning | Signing key … was revoked | Expected only after a key was compromised. |
 | 25013, 25014 | Error | The signing keys could not be loaded / The maintenance of the signing keys failed | Retried with the next run; a rotation may be stuck. |
 | 14004 | Error | Email … could not be sent through … | The email did not reach the User. Check the SMTP settings and the server. |
-| 14021 | Error | The email queue is full | Notifications are dropped until the mail server catches up. |
+| 14021 | Error | The email queue is full | Codes, links and notices are dropped until the mail server catches up. |
+| 14036 | Error | A queued email expired without being sent | The mail server failed for the whole lifetime of the email, e.g. 10 minutes for a code to sign in. |
+| 14037 | Error | The queued emails could not be read or updated | No emails are sent until the database answers. |
 | 14024 | Error | The queue of password reset requests is full | Requests at `/account/forgot-password` are dropped until the background handling catches up. |
 | 14025 | Error | A queued password reset request failed | E.g. the database was unavailable; the User asks again. |
-| 14023, 14026 | Warning | … queued emails / password reset requests were not sent / handled … | A server stopped before its queue was empty; give it more time to stop. |
+| 14026 | Warning | … queued password reset requests were not handled … | A server stopped before its queue was empty; give it more time to stop. |
 | 14031, 14032 | Error | The queue of registration requests is full / A queued registration request failed | Registrations are dropped; the person registers again. |
 | 11002 | Error | Sealing the audit events failed | Retried with the next run. |
 | 11011 | Critical | The audit chain is broken at Sequence … | The audit log was changed in the database. |

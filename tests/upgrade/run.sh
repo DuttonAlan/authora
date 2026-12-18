@@ -100,7 +100,7 @@ restore() {
     echo 'CREATE DATABASE authora OWNER authora_migrator;' | sql postgres postgres
     compose exec -T db pg_restore --exit-on-error --username postgres --dbname=authora "/tmp/$1.dump" < /dev/null
     migrate
-    echo 'TRUNCATE auth.access_tokens, auth.refresh_tokens, auth.grants, auth.authorization_codes, auth.sessions, auth.email_tokens;' \
+    echo 'TRUNCATE auth.access_tokens, auth.refresh_tokens, auth.grants, auth.authorization_codes, auth.sessions, auth.email_tokens, auth.email_outbox;' \
         | sql authora_migrator authora
     start
 }

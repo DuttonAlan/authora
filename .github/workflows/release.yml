@@ -1,7 +1,7 @@
 name: Release
 
 # Publishes the container image to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0, once the
-# build, the tests, the OpenID conformance suite and the upgrade test passed for the tagged commit:
+# build, the tests, the OpenID conformance suite, the upgrade test and the image scan passed for the tagged commit:
 #   ghcr.io/<owner>/authora:0.1.0
 # Then it publishes the website (docs.yml) with the documentation of the new release.
 
@@ -22,8 +22,15 @@ jobs:
   upgrade:
     uses: ./.github/workflows/upgrade.yml
 
+  image-scan:
+    uses: ./.github/workflows/image-scan.yml
+    permissions:
+      contents: read
+      # Requested by the jobs of the workflow, so it must be granted, although only runs on main upload a report.
+      security-events: write
+
   image:
-    needs: [build, conformance, upgrade]
+    needs: [build, conformance, upgrade, image-scan]
     name: Publish the image
     runs-on: ubuntu-latest
     timeout-minutes: 45

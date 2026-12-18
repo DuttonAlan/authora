@@ -56,7 +56,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddDbContext<AuthoraContext>((serviceProvider, options) =>
         {
             options.UseNpgsql(connectionString);
-            options.AddInterceptors(serviceProvider.GetRequiredService<ModifiedAtInterceptor>());
+            options.AddInterceptors(
+                serviceProvider.GetRequiredService<ModifiedAtInterceptor>(),
+                serviceProvider.GetRequiredService<EmailOutboxSignal>());
         });
 
         serviceCollection.AddTransient<DatabaseMigrator>();
@@ -88,8 +90,11 @@ public static class ServiceCollectionExtensions
             serviceProvider.GetRequiredService<AuthoraMetrics>()));
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailOptions>, EmailCertificateValidator>());
         serviceCollection.AddHostedService<EmailStatusService>();
-        serviceCollection.AddSingleton<BackgroundEmailQueue>();
-        serviceCollection.AddSingleton<IEmailQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundEmailQueue>());
+
+        // The encryption of the stored emails (IEmailMessageProtector) comes from the host, like ISigningKeyProtector.
+        serviceCollection.AddSingleton<EmailOutboxSignal>();
+        serviceCollection.AddTransient<IEmailQueue, EmailOutbox>();
+        serviceCollection.AddTransient<EmailOutboxDispatcher>();
         serviceCollection.AddHostedService<BackgroundEmailDeliveryService>();
         serviceCollection.AddSingleton<BackgroundPasswordResetQueue>();
         serviceCollection.AddSingleton<IPasswordResetRequestQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundPasswordResetQueue>());

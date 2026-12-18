@@ -22,7 +22,8 @@ namespace Authora.Core.Application.Account.EmailCode;
 /// </summary>
 /// <remarks>
 ///     The caller always gets a token, whether a code was sent or not, and the email is sent in the background, so
-///     neither the response nor its time tells whether an account exists.
+///     neither the response nor its time tells whether an account exists. For the same reason, a refused request does the
+///     same work, including storing an email, which is then discarded.
 /// </remarks>
 /// <param name="codeRepository">The repository of the codes.</param>
 /// <param name="lockout">The lockout of the User.</param>
@@ -44,6 +45,9 @@ public sealed class EmailCodeIssuer(
     IAuditLog auditLog,
     ILogger<EmailCodeIssuer> logger)
 {
+    // Stands for the User of an unknown Email in the email that is built and discarded. Never saved.
+    private static readonly User Nobody = User.CreateWithoutPassword("nobody@example.com", "Unknown", "User");
+
     /// <summary>
     ///     Sends a code, if the User can sign in and has a verified Email.
     /// </summary>
@@ -98,15 +102,20 @@ public sealed class EmailCodeIssuer(
                 lifetime),
             cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        // Built and stored whether or not a code is sent, so both take the same queries; a refused one is discarded. In
+        // the transaction of the code, so there is never a code without its email.
+        var email = await emailComposer.ComposeAsync(EmailContents.SignInCode(user ?? Nobody, code, lifetime), cancellationToken);
 
-        // Loaded whether or not a code is sent, so both take the same queries.
-        var email = await emailComposer.LoadAsync(EmailType.SignInCode, user?.Locale, cancellationToken);
-
-        if (refusal is null && !emailQueue.TryEnqueue(email.Render(EmailContents.SignInCode(user!, code, lifetime))))
+        if (refusal is not null)
+        {
+            await emailQueue.EnqueueAndDiscardAsync(email, lifetime, cancellationToken);
+        }
+        else if (!await emailQueue.TryEnqueueAsync(email, lifetime, cancellationToken))
         {
             refusal = "The email queue is full";
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         // The address is not recorded: whoever typed it may not have an account.
         var entry = user is null

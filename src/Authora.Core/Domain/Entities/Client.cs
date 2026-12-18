@@ -574,7 +574,8 @@ public sealed class Client
     }
 
     /// <summary>
-    ///     Registers a new Redirect URI. Does nothing if the URI is already registered.
+    ///     Registers a new Redirect URI. Does nothing if the URI is already registered, also if a registered loopback URI
+    ///     differs only in the port, because it already allows any port.
     /// </summary>
     /// <param name="uri">The Redirect URI to register.</param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="uri"/> is not a valid Redirect URI.</exception>
@@ -582,7 +583,7 @@ public sealed class Client
     {
         var redirectUri = RedirectUri.Create(uri);
 
-        if (!_redirectUris.Contains(redirectUri))
+        if (!IsRedirectUriAllowed(redirectUri.Value))
         {
             _redirectUris.Add(redirectUri);
         }
@@ -598,13 +599,14 @@ public sealed class Client
     }
 
     /// <summary>
-    ///     Checks whether the requested Redirect URI exactly matches one of the registered ones.
+    ///     Checks whether the requested Redirect URI exactly matches one of the registered ones, apart from the port of a
+    ///     loopback URI, see <see cref="RedirectUri.MatchesWithAnyLoopbackPort"/>.
     /// </summary>
     /// <param name="requested">The <c>redirect_uri</c> from the authorization request.</param>
     /// <returns><see langword="true"/> if the Redirect URI is registered, otherwise <see langword="false"/>.</returns>
     public bool IsRedirectUriAllowed(string requested)
     {
-        return _redirectUris.Any(x => x.Matches(requested));
+        return _redirectUris.Any(x => x.MatchesWithAnyLoopbackPort(requested));
     }
 
     /// <summary>

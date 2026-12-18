@@ -92,7 +92,7 @@ public sealed class EmailVerificationSender(
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.EmailVerificationSent, user.Id, $"Sent automatically, because {reason}");
 
-        if (!emailQueue.TryEnqueue(message))
+        if (!await emailQueue.TryEnqueueAsync(message, EmailVerificationOptions.LinkLifetime, cancellationToken))
         {
             logger.EmailVerificationNotQueued(user.Id);
 

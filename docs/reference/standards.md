@@ -6,6 +6,7 @@
 |---|---|
 | [OAuth 2.1](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/) | Authorization Code grant with PKCE, Refresh Token grant with rotation, Client Credentials grant for Confidential Clients (opt-in per Client, no User, no Refresh Token). No implicit or password grant. |
 | [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) PKCE | Required for every Client, unless an administrator makes it optional for a Confidential Client; `S256` only. |
+| [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252) OAuth 2.0 for Native Apps | Loopback Redirect URIs for desktop and command-line programs: `http://127.0.0.1` and `http://[::1]` are accepted with any port (Section 7.3), everything else in the URI must match exactly. `localhost` is rejected (Section 8.3). No private-use URI schemes, see [Not supported](#not-supported). |
 | [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009) Token Revocation | Access and Refresh Tokens. |
 | [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662) Token Introspection | For the Client the token was issued to, and Confidential Clients in its audience that serve one of its Scopes; `aud` as an array of Resource Identifiers. |
 | [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) Resource Indicators | `resource` (repeatable) at the authorization and token endpoints for all grant types, with downscoping and `invalid_target`. APIs are Confidential Clients with a Resource Identifier; Authora itself is `{Issuer}/api`. The Scopes of an Access Token are cut to its audience. Without `resource`, a token is meant for every Client that serves one of its Scopes, unless that API requires the parameter. |
@@ -67,6 +68,7 @@ Authora deliberately keeps a small feature set. Not supported today:
 - Response modes other than `query`, e.g. `form_post`.
 - The `claims` parameter, the `address` and `phone` Scopes, and Access Tokens in the body of UserInfo requests.
 - Dynamic Client registration.
+- Private-use URI schemes as Redirect URIs for mobile apps, e.g. `com.example.app:/callback` (RFC 8252, Section 7.1): Authora does not target mobile apps.
 - Pairwise subject identifiers.
 - JWT Access Tokens for several audiences, for Authora itself, or for tokens requested without `resource`: these are always opaque and checked through introspection.
 - Signing algorithms other than `RS256`.
