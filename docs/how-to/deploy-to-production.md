@@ -143,6 +143,9 @@ Authora refuses to start when a setting is invalid, with a message that names th
 | `AllowedHosts` | Set, and without `*`. `appsettings.json` contains `*` for development, so you must override it. |
 | `Authora:ForwardedHeaders` | Valid addresses and networks, none broader than `/8` (IPv4) or `/7` (IPv6). Checked in every environment. |
 | `Authora:Email:TlsMode` | Not `None` while `Authora:Email:Host` is set: email links contain one-time tokens, and the SMTP password is sent too. |
+| `Authora:DataProtection:KeysPath` | Set. The container image sets it to `/var/lib/authora/keys`; mount a volume there, see [Persist Data Protection keys](persist-data-protection-keys.md). |
+| `Authora:ExternalSignIn:AllowHttp` | Not `true`: requests to identity providers carry the Client Secret, and their responses identify the User. |
+| `Authora:OAuth:AllowHttpResourceIdentifiers` | Not `true`: outside `Development`, APIs are reached over HTTPS. |
 
 Swagger UI and the OpenAPI document are only served in `Development`.
 

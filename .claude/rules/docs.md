@@ -14,6 +14,7 @@ Diátaxis; `docs/README.md` is the index:
 Website: VitePress builds `docs/` into https://getauthora.dev/. `.github/workflows/docs.yml` combines two versions:
 - The homepage and the design (`docs/index.md`, `docs/.vitepress/`, `docs/public/`) come from `main` and go online when merged. Do not mention features there that are not released yet.
 - The documentation pages and their sidebar (`docs/.vitepress/sidebar.mts`) come from the latest release, so changes to them go online with the next one.
+- The build copies `examples/quick-start/compose.yaml` from `main` to https://getauthora.dev/compose.yaml (`buildEnd` in `docs/.vitepress/config.mts`). The homepage, `README.md` and the Getting started tutorial download it from there, so keep that address working.
 
 Working on it:
 - A new page must be added to the sidebar in `docs/.vitepress/sidebar.mts`.

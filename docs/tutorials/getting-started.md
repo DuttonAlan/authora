@@ -1,6 +1,6 @@
 # Getting started
 
-In this tutorial you run Authora on your own computer with Docker Compose, sign in to the admin interface as the first administrator, and look around. It takes about ten minutes.
+In this tutorial you run Authora on your own computer with Docker Compose, sign in to the admin interface as the first administrator, and look around. It takes a few minutes.
 
 When you are done, you will have Authora running at `https://localhost:8443`, with a PostgreSQL database and an administrator account. The [next tutorial](first-application.md) builds on it.
 
@@ -9,26 +9,24 @@ When you are done, you will have Authora running at `https://localhost:8443`, wi
 ## What you need
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 (`docker compose version` prints a version)
-- Git
 
-## 1. Get the code
+## 1. Get the Compose file
+
+Download [`compose.yaml`](../../examples/quick-start/compose.yaml) into a new folder. It runs the published image of the latest release, so you do not need the source code:
 
 ```sh
-git clone https://github.com/DuttonAlan/Authora.git
-cd Authora
+mkdir authora
+cd authora
+curl -O https://getauthora.dev/compose.yaml
 ```
+
+In Windows PowerShell, write `curl.exe` instead of `curl`.
 
 ## 2. Choose the passwords
 
-Copy the example settings:
+In the same folder, create a file named `.env` with two passwords of your own:
 
-```sh
-cp .env.example .env
-```
-
-Open `.env` and fill in two passwords:
-
-```sh
+```ini
 POSTGRES_PASSWORD=a-long-random-database-password
 AUTHORA_ADMIN_EMAIL=admin@example.com
 AUTHORA_ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
@@ -39,17 +37,17 @@ AUTHORA_ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
 ## 3. Start Authora
 
 ```sh
-docker compose up --build
+docker compose up
 ```
 
-The first start takes a few minutes, because Docker builds Authora from the source. You see four services start:
+The first start takes a moment, because Docker downloads the images. You see four services start:
 
 1. `certificates`, which creates two self-signed certificates in the folder `secrets` and then exits. Authora needs them because it works only over HTTPS and sends email only over an encrypted connection.
 2. `db`, the PostgreSQL database.
 3. `mailpit`, the mail catcher. Every email Authora sends ends up there instead of in a real mailbox; you read them at <http://localhost:8025>.
 4. `authora`, the server. On its first start, it creates the database tables.
 
-The private keys in `secrets` are readable by every user of your computer. That is fine for trying Authora out, but not in production. Git ignores the folder. The certificates are valid for one year; to renew them, delete the folder and start Authora again.
+The private keys in `secrets` are readable by every user of your computer. That is fine for trying Authora out, but not in production. The certificates are valid for one year; to renew them, delete the folder and start Authora again.
 
 Authora is ready when the log shows:
 

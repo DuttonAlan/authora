@@ -1,4 +1,5 @@
-import { posix } from 'node:path'
+import { copyFileSync } from 'node:fs'
+import { join, posix } from 'node:path'
 import { defineConfig } from 'vitepress'
 import { sidebar } from './sidebar.mts'
 
@@ -21,6 +22,11 @@ export default defineConfig({
   // docs/README.md is the index on GitHub; on the website it is the documentation overview, index.md is the homepage.
   rewrites: {
     'README.md': 'overview.md',
+  },
+
+  // The homepage, README and tutorial download the quick start from https://getauthora.dev/compose.yaml.
+  buildEnd({ srcDir, outDir }) {
+    copyFileSync(join(srcDir, '../examples/quick-start/compose.yaml'), join(outDir, 'compose.yaml'))
   },
 
   head: [

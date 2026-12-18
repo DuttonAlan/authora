@@ -1,7 +1,7 @@
 # Two Authora instances behind Caddy on https://localhost:8443, against one PostgreSQL database, for trying out a
 # deployment with several instances. Guide: docs/how-to/run-several-instances.md.
 #
-# Uses the .env of the repository root, created as in docs/tutorials/getting-started.md, and the certificate in its
+# Uses the .env of the repository root (cp .env.example .env, then set the passwords), and the certificate in its
 # secrets/, created on the first start. Email is not configured. From the repository root:
 #
 #   docker compose -f examples/several-instances/compose.yaml --env-file .env up --build

@@ -1,0 +1,119 @@
+# Runs the latest release of Authora with PostgreSQL on https://localhost:8443 and a mail catcher on
+# http://localhost:8025, for trying it out. It needs only this file and Docker, not the source code.
+# Step by step: https://getauthora.dev/tutorials/getting-started
+# For production: https://getauthora.dev/how-to/deploy-to-production
+#
+# Create a file .env next to this one:
+#   POSTGRES_PASSWORD=a-long-random-database-password
+#   AUTHORA_ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
+# Then start it:
+#   docker compose up
+#
+# Optional in .env: AUTHORA_ADMIN_EMAIL (default admin@example.com) and AUTHORA_VERSION (e.g. 0.8.0, default latest).
+#
+# For maintainers: people download this file from main, also as https://getauthora.dev/compose.yaml, so it must work
+# with the latest release. The docker-compose.yml in the repository root is the same, but builds Authora from the source.
+
+name: authora-quick-start
+
+services:
+  # Creates the self-signed certificates in ./secrets if they are missing, then exits. To renew one, delete its files.
+  # Uses the base image of Authora, which contains openssl.
+  certificates:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    # Root, because Docker creates ./secrets as root on Linux. Needs no network.
+    user: "0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        create() {
+          if [ -s "$$1.crt" ] && [ -s "$$1.key" ]; then
+            echo "$$1.crt exists."
+            return
+          fi
+          openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj "/CN=$$2" -addext "subjectAltName=$$3" \
+            -keyout "$$1.key" -out "$$1.crt" 2> /dev/null
+          # Authora runs as another user. Only acceptable for local evaluation.
+          chmod 644 "$$1.key" "$$1.crt"
+          echo "$$1.crt created."
+        }
+        cd /secrets
+        create tls localhost DNS:localhost,IP:127.0.0.1
+        # In its own directory, so that the mail catcher cannot read the key of Authora.
+        mkdir -p mail
+        create mail/tls mailpit DNS:mailpit
+    volumes:
+      - ./secrets:/secrets
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: authora
+      POSTGRES_USER: authora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep the data in a versioned subdirectory of this mount.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authora -d authora"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Catches every email Authora sends; read them at http://localhost:8025. Requires STARTTLS with the certificate
+  # from ./secrets/mail, like a real mail server outside Development.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+    environment:
+      MP_SMTP_TLS_CERT: /run/mailpit/tls.crt
+      MP_SMTP_TLS_KEY: /run/mailpit/tls.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+    ports:
+      - "127.0.0.1:8025:8025"
+    volumes:
+      # The whole directory: Docker would create a directory for each single file that does not exist yet.
+      - ./secrets/mail:/run/mailpit:ro
+
+  authora:
+    image: ghcr.io/duttonalan/authora:${AUTHORA_VERSION:-latest}
+    depends_on:
+      certificates:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "8443:8443"
+    environment:
+      # Kestrel terminates TLS with the self-signed certificate from ./secrets.
+      ASPNETCORE_URLS: https://+:8443
+      Kestrel__Certificates__Default__Path: /run/authora/tls.crt
+      Kestrel__Certificates__Default__KeyPath: /run/authora/tls.key
+      AllowedHosts: localhost
+      ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
+      # Creates and updates the tables when Authora starts. Off by default, see
+      # https://getauthora.dev/how-to/upgrade-authora.
+      Authora__Database__MigrateAtStartup: "true"
+      Authora__OAuth__Issuer: https://localhost:8443
+      Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
+      # Only needed until the first administrator exists. Remove it from .env afterwards.
+      Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
+      # Only for local evaluation: administrators sign in without a second factor. Never turn this off in production.
+      Authora__Mfa__RequireForAdministrators: "false"
+      # Emails go to Mailpit, whose self-signed certificate is trusted explicitly.
+      Authora__Email__Host: mailpit
+      Authora__Email__Port: "1025"
+      Authora__Email__SenderAddress: no-reply@example.com
+      Authora__Email__TrustedCertificatePath: /run/authora/mail/tls.crt
+    volumes:
+      - ./secrets:/run/authora:ro
+      - dataprotection-keys:/var/lib/authora/keys
+
+volumes:
+  db-data:
+  dataprotection-keys:

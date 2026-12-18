@@ -3,7 +3,8 @@ name: Docs
 # Builds the website from docs/ with VitePress and publishes it to GitHub Pages:
 #   https://getauthora.dev/
 # The published website always combines
-#   - the homepage and the design (docs/index.md, docs/.vitepress/, docs/public/) from main, and
+#   - the homepage, the design (docs/index.md, docs/.vitepress/, docs/public/) and the quick start that people
+#     download (examples/quick-start/compose.yaml, served as /compose.yaml) from main, and
 #   - the documentation pages and their sidebar (docs/.vitepress/sidebar.mts) from the latest release.
 # So a new design is online as soon as it is merged, and the documentation describes the version people can install.
 #
@@ -14,7 +15,7 @@ name: Docs
 on:
   pull_request:
     branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
+    paths: ["docs/**", "examples/quick-start/compose.yaml", ".github/workflows/docs.yml"]
   push:
     branches: [main]
     paths:
@@ -23,6 +24,7 @@ on:
       - "docs/public/**"
       - "docs/package.json"
       - "docs/package-lock.json"
+      - "examples/quick-start/compose.yaml"
       - ".github/workflows/docs.yml"
   workflow_call:
   workflow_dispatch:

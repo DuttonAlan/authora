@@ -16,7 +16,10 @@ dotnet test --solution Authora.slnx   # all tests
 dotnet run --project src/Authora.Api --launch-profile https   # sign-in needs HTTPS; admin UI at https://localhost:7178/admin/
 ```
 
-Containers: `docs/tutorials/getting-started.md` (Docker Compose) and `docs/how-to/deploy-to-production.md` (images).
+Containers:
+- `docker-compose.yml` builds this source: `docker compose up --build`, with `.env` from `.env.example`.
+- `examples/quick-start/compose.yaml` runs the published image. Users download it from `main` as https://getauthora.dev/compose.yaml, so it must work with the latest release: no unreleased settings. Keep the two files in step otherwise.
+- Production: `docs/how-to/deploy-to-production.md`.
 
 While working, run only the test classes that cover the change. Run all tests once at the end of a larger change.
 

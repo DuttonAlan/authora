@@ -65,9 +65,11 @@ In Prometheus, the names have underscores, counters end in `_total` and duration
 
 ### Try it locally
 
-The Docker Compose stack of the [Getting started](../tutorials/getting-started.md) tutorial has a `telemetry` profile with a Collector, Prometheus and Jaeger:
+The `docker-compose.yml` of the repository builds Authora from the source and has a `telemetry` profile with a Collector, Prometheus and Jaeger. It uses the same ports as the [Getting started](../tutorials/getting-started.md) tutorial, so stop that one first:
 
 ```sh
+git clone https://github.com/DuttonAlan/Authora.git && cd Authora
+cp .env.example .env    # then set the passwords in .env
 AUTHORA_TELEMETRY=true docker compose --profile telemetry up --build
 ```
 
