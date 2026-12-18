@@ -151,7 +151,7 @@ public sealed class ExpiredDataCleaner(
             cancellationToken);
 
         // Used tokens are kept until the cutoff like the others; they cannot be used again anyway.
-        var linkTokens = await DeleteExpiredLinkTokensAsync(cutoff, cancellationToken);
+        var linkTokens = await DeleteInBatchesAsync(EmailTokenConfiguration.DeleteExpiredBatchSql, cutoff, cancellationToken);
 
         logger.ExpiredDataDeleted(authorizationCodes, accessTokens, refreshTokens, grants, sessions, linkTokens, cutoff);
 
@@ -190,10 +190,7 @@ public sealed class ExpiredDataCleaner(
 
         // The delivery deletes expired emails itself and counts them. These are left over, e.g. because email delivery
         // was turned off. An hour later, so the delivery comes first.
-        var queuedMessages = await DeleteInBatchesAsync(
-            context.OutboxEmails.Where(email => email.ExpiresAt < codeCutoff).Select(email => email.Id),
-            ids => context.OutboxEmails.Where(email => ids.Contains(email.Id)),
-            cancellationToken);
+        var queuedMessages = await DeleteInBatchesAsync(OutboxEmailConfiguration.DeleteExpiredBatchSql, codeCutoff, cancellationToken);
 
         logger.QueuedMessagesDeleted(queuedMessages, codeCutoff);
 
@@ -297,15 +294,16 @@ public sealed class ExpiredDataCleaner(
     }
 
     /// <summary>
-    ///     Deletes the one-time tokens of email links that expired before the cutoff, in batches like
-    ///     <see cref="DeleteInBatchesAsync{TEntity}"/>.
+    ///     Deletes the one-time tokens of email links or the queued emails that expired before the cutoff, in batches
+    ///     like <see cref="DeleteInBatchesAsync{TEntity}"/>.
     /// </summary>
     /// <remarks>
-    ///     SQL instead of <c>DeleteInBatchesAsync&lt;EmailToken&gt;</c>, whose count would reach the log through a
-    ///     call that static analysis (CodeQL) reads as returning an email address because of the type name. The table
-    ///     and columns come from <see cref="EmailTokenConfiguration"/>; the values are parameters.
+    ///     SQL instead of e.g. <c>DeleteInBatchesAsync&lt;EmailToken&gt;</c>, whose count would reach the log through a
+    ///     call that static analysis (CodeQL) reads as returning an email address because of the type name. The SQL is
+    ///     a constant of <see cref="EmailTokenConfiguration"/> or <see cref="OutboxEmailConfiguration"/>; the values
+    ///     are parameters.
     /// </remarks>
-    private async Task<int> DeleteExpiredLinkTokensAsync(DateTime cutoff, CancellationToken cancellationToken)
+    private async Task<int> DeleteInBatchesAsync(string deleteExpiredBatchSql, DateTime cutoff, CancellationToken cancellationToken)
     {
         var batchSize = options.Value.BatchSize;
         var total = 0;
@@ -314,7 +312,7 @@ public sealed class ExpiredDataCleaner(
         do
         {
             deleted = await context.Database.ExecuteSqlRawAsync(
-                EmailTokenConfiguration.DeleteExpiredBatchSql,
+                deleteExpiredBatchSql,
                 [cutoff, batchSize],
                 cancellationToken);
             total += deleted;

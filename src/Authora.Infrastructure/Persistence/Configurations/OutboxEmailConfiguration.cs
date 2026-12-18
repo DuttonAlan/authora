@@ -43,6 +43,13 @@ public sealed class OutboxEmailConfiguration : IEntityTypeConfiguration<OutboxEm
         + "\" = {0}, \"" + nameof(OutboxEmail.Attempts) + "\" = email.\"" + nameof(OutboxEmail.Attempts)
         + "\" + 1 FROM due WHERE email.\"" + nameof(OutboxEmail.Id) + "\" = due.id RETURNING email.*";
 
+    /// <summary>
+    ///     Deletes a batch of emails that expired before a time. Parameters: the time, the batch size.
+    /// </summary>
+    internal const string DeleteExpiredBatchSql =
+        "DELETE FROM " + Table + " WHERE \"" + nameof(OutboxEmail.Id) + "\" IN (SELECT \"" + nameof(OutboxEmail.Id)
+        + "\" FROM " + Table + " WHERE \"" + nameof(OutboxEmail.ExpiresAt) + "\" < {0} LIMIT {1})";
+
     private const string Table = Schemas.Auth + "." + TableName;
 
     private const int PurposeMaxLength = 50;
