@@ -117,7 +117,7 @@ services:
 
   # The 'telemetry' profile: receives OTLP from Authora, offers the metrics to Prometheus and sends the traces to Jaeger.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.166.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     profiles: [telemetry]
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
