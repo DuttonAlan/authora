@@ -60,7 +60,7 @@ services:
   # Catches every email Authora sends; read them at http://localhost:8025. Requires STARTTLS with the certificate
   # from ./secrets/mail, like a real mail server outside Development.
   mailpit:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     depends_on:
       certificates:
         condition: service_completed_successfully
