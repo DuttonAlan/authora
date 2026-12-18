@@ -102,7 +102,7 @@ public sealed class SmtpEmailSender(
         {
             await client.DisconnectAsync(quit: true, timeout.Token);
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             logger.EmailDisconnectFailed(messageId, DescribeFailure(exception));
         }

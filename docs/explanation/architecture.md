@@ -85,14 +85,15 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 | Cleanup | Deletes expired and revoked codes, tokens, Grants and Sessions after a retention period, and old audit events. |
 | Audit chain sealer | Seals new audit events into the hash chain every few seconds. |
 | Signing key maintenance | Creates, promotes, retires and removes signing keys on schedule, and reads them again on every instance. |
-| Email delivery | Sends emails queued in memory, e.g. verification links, and handles password reset and registration requests. |
+| Email delivery | Sends the emails stored in the database, e.g. codes to sign in and verification links, and tries failed ones again until they expire. Handles password reset and registration requests, which are queued in memory. |
 
 ## Instances and background work
 
 Authora runs as one or several identical instances against one database. There is no leader: every instance runs every background service, and work that must happen once is coordinated in PostgreSQL rather than in the instances.
 
 - **Advisory locks** make the work wait or skip: seeding at startup waits for the instance that seeds first; the sealing of the audit log runs under one lock, so the chain has no gaps or forks; a cleanup run holds a lock for its whole duration, and an instance that finds it held skips its run; the maintenance of the signing keys runs under a lock, so only one instance changes them at a time.
-- **Per instance** are the in-memory rate limits, the email queues (an instance sends what it queued, and sends the rest before it stops), the loaded signing keys, and short-lived caches of the Branding and of the CORS origins.
+- **Claimed rows:** emails waiting for delivery are rows of `auth.email_outbox`. Each instance claims a few at a time with `FOR UPDATE SKIP LOCKED`, so each email is sent by one instance, and the emails of an instance that crashed are sent by another one after two minutes.
+- **Per instance** are the in-memory rate limits, the queues of password reset and registration requests (an instance handles what it queued, and handles the rest before it stops), the loaded signing keys, and short-lived caches of the Branding and of the CORS origins.
 
 Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
 

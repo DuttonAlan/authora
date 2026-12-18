@@ -35,9 +35,9 @@ When an instance receives `SIGTERM` (`docker stop`, a Kubernetes rollout), it:
 
 1. reports `Unhealthy` at `/health`, so the load balancer stops routing to it,
 2. stops accepting connections and completes the requests in progress,
-3. sends the emails that are still queued and handles the queued password reset requests,
+3. finishes the email it is sending and handles the queued password reset and registration requests,
 
-all within the host's shutdown timeout, 30 seconds by default (`DOTNET_SHUTDOWNTIMEOUTSECONDS`). Whatever is still queued afterwards is lost and logged (14023, 14026): the email queues are kept only in memory, because the links in them carry one-time tokens that Authora stores only as hashes. A crash or `SIGKILL` loses the queued emails at once; Users then request the link again.
+all within the host's shutdown timeout, 30 seconds by default (`DOTNET_SHUTDOWNTIMEOUTSECONDS`). Emails that wait for delivery are stored in the database, so another instance sends them, or the next one that starts; after a crash or `SIGKILL`, the emails the instance had claimed follow after two minutes, and an email that was just being sent can arrive twice. Requests for a password reset or a registration are kept only in memory, because they can name addresses without an account, which Authora does not record: those still queued after the timeout, or at a crash, are lost (logged as 14026 and 14033), and Users ask again.
 
 Give the orchestrator more time than the shutdown timeout before it kills the instance: `stop_grace_period: 40s` in Docker Compose (the default is 10 seconds), `terminationGracePeriodSeconds` above 30 in Kubernetes.
 
@@ -57,12 +57,13 @@ Every instance runs the same background services. Work that must happen once tak
 
 | Work | Runs | How it is coordinated |
 |---|---|---|
-| Migrations, if `Authora:Database:MigrateAtStartup` is on | Every instance, at startup | Lock on the migration history: one instance applies them, the others wait. |
+| Migrations, if `Authora:Database:MigrateAtStartup` is on | Every instance, at startup | Advisory lock: one instance applies them, the others wait. |
 | Seeding at startup | Every instance | Advisory lock: instances that start at the same time seed one after another; the later ones find everything in place. |
 | Sealing the audit log into the hash chain | Every instance, every 5 seconds | Advisory lock: one chain without gaps or forks. |
 | Cleanup of expired data | Every instance, every hour | Advisory lock for the whole run: an instance that finds a run in progress skips its own (log event 8009). |
 | Maintaining the signing keys (first key, next key, promotion, removal) | Every instance, at startup and every minute | Advisory lock: one instance changes the key set at a time; an instance that finds it held skips its run (log event 25015). Every instance then reads the keys again. |
-| Sending queued emails and password reset links | The instance that queued them | In memory, see [step 4](#_4-let-instances-shut-down-cleanly). |
+| Sending queued emails | Every instance, when it queued one and every 5 seconds | Claimed rows (`FOR UPDATE SKIP LOCKED`): one instance sends an email. |
+| Handling password reset and registration requests | The instance that queued them | In memory, see [step 4](#_4-let-instances-shut-down-cleanly). |
 
 Some data is cached per instance and changes through the admin API reach the other instances with a delay:
 

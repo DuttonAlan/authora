@@ -34,9 +34,11 @@ Authora is maintained by one person in their spare time, so these are targets, n
 |---|---|
 | Acknowledgement of your report | within 5 days |
 | First assessment (accepted or not, severity) | within 14 days |
-| Fix released for critical and high severity issues | within 90 days |
+| Fix released for critical and high severity issues | within 30 days |
 
-You will be kept informed in the advisory. Once a fix is released, a GitHub Security Advisory is published and, if you wish, you are credited. Please do not disclose the issue publicly before the advisory is published or 90 days have passed, whichever comes first; if more time is needed, we will ask you.
+The same 30 days apply to critical and high severity vulnerabilities in a dependency or in the base image of the container that Dependabot or the [scan of the image](CONTRIBUTING.md#image-scan) reports: once a fix for them is available, it is released as a patch version. The published image is scanned every week, and no release is published with such a vulnerability.
+
+You will be kept informed in the advisory. Once a fix is released, a GitHub Security Advisory is published and, if you wish, you are credited. Please do not disclose the issue publicly before the advisory is published or 90 days have passed, whichever comes first (these 90 days are the time for a coordinated disclosure, not the target for the fix); if more time is needed, we will ask you.
 
 ## Scope
 

@@ -65,7 +65,7 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 | Parameter | Rule |
 |---|---|
 | `client_id` | Required. Unknown or disabled Clients are rejected on an error page. |
-| `redirect_uri` | Must exactly match a registered Redirect URI. May be omitted only if exactly one is registered. A wrong value is shown as an error and never redirected to. |
+| `redirect_uri` | Must exactly match a registered Redirect URI, apart from the port of a [loopback URI](#loopback-redirect-uris). May be omitted only if exactly one is registered, and it is not a loopback URI. A wrong value is shown as an error and never redirected to. |
 | `response_type` | Required, must be `code`. |
 | `code_challenge` | Required, unless PKCE is optional for the Client (see [PKCE](#pkce)). Base64url-encoded SHA-256 hash of the code verifier. |
 | `code_challenge_method` | Required with `code_challenge`, must be `S256`. `plain` is rejected. |
@@ -80,6 +80,15 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 - Until `client_id` and `redirect_uri` are valid, errors are shown to the User. After that, they are sent to the Redirect URI with `error`, `error_description`, `state` and `iss`.
 - The request is validated before the User signs in, and again when the consent form is submitted.
 - The pages of the request, from the sign-in to the consent screen, are shown in the language chosen as described in [Languages](openid-connect.md#languages): `ui_locales`, the User's chosen language, `Accept-Language`, the default language.
+
+### Loopback Redirect URIs
+
+A registered Redirect URI with `http://127.0.0.1` or `http://[::1]` is accepted with any port, or none ([RFC 8252, Section 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)), because a desktop or command-line program only learns its port when it starts. Registered as `http://127.0.0.1/callback`, the request may use `http://127.0.0.1:49152/callback`.
+
+- Everything else, e.g. the address, path and query, must match exactly. `127.0.0.1` and `[::1]` do not stand for each other, and `localhost` cannot be registered.
+- `redirect_uri` is required, also if only one is registered.
+- The token request must repeat the `redirect_uri` of the authorization request, including the port.
+- Post-logout Redirect URIs always match exactly, including the port.
 
 ### Consent
 

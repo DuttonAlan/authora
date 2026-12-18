@@ -161,19 +161,4 @@ public sealed class CachedGaugeTests : IDisposable
                 return result;
             });
     }
-
-    private sealed class MutableTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        private long _ticks = now.UtcTicks;
-
-        public override DateTimeOffset GetUtcNow()
-        {
-            return new DateTimeOffset(Interlocked.Read(ref _ticks), TimeSpan.Zero);
-        }
-
-        public void Advance(TimeSpan by)
-        {
-            Interlocked.Add(ref _ticks, by.Ticks);
-        }
-    }
 }

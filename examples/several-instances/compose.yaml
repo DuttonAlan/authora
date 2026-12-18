@@ -33,7 +33,7 @@ x-authora: &authora
     Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
   volumes:
     - dataprotection-keys:/var/lib/authora/keys
-  # Longer than the shutdown timeout of 30 seconds, so an instance can finish its requests and send its queued emails.
+  # Longer than the shutdown timeout of 30 seconds, so an instance can finish its requests and handle its queued ones.
   stop_grace_period: 40s
   networks: [authora]
 

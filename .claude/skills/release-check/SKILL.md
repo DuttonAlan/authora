@@ -26,4 +26,6 @@ Check and report; do not change files, commit or tag unless the user asks. Keep 
    bash tests/conformance/run.sh   # OpenID conformance suite; KEEP_RUNNING=1 keeps its UI at https://localhost.emobix.co.uk:8443
    ```
 
+6. **Image scan:** the last runs of the workflow on `main` and of the weekly scan (`gh run list --workflow image-scan.yml --limit 5`) succeeded; a failed scan blocks the release. List the entries of `.trivyignore` whose `exp:` date has passed or that are no longer needed.
+
 Report a table with each check and its result, then what must be fixed before the release. The user commits, tags and pushes.

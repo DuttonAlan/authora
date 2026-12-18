@@ -166,7 +166,7 @@ Wire the health checks to your orchestrator:
 
 See [Health checks](../reference/health-checks.md).
 
-Allow an instance more time to stop than its shutdown timeout of 30 seconds, e.g. `stop_grace_period: 40s` in Docker Compose (whose default is 10 seconds), so it completes its requests and sends its queued emails.
+Allow an instance more time to stop than its shutdown timeout of 30 seconds, e.g. `stop_grace_period: 40s` in Docker Compose (whose default is 10 seconds), so it completes its requests and handles its queued password reset and registration requests.
 
 To run more than one instance, for availability or upgrades without downtime, follow [Run several instances](run-several-instances.md).
 

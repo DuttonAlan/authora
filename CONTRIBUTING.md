@@ -42,6 +42,16 @@ CI runs the build in Release, the tests, and a check that every model change has
 
 CI also runs the OpenID Foundation conformance suite against the container (`tests/conformance/run.sh`, needs only Docker, bash, curl and OpenSSL). It fails when a result differs from `tests/conformance/expected-*.json`, also when a recorded warning disappears; then update the file. See [Run the conformance tests](docs/how-to/run-the-conformance-tests.md).
 
+### Image scan
+
+The workflow *Image scan* checks the container image with [Trivy](https://trivy.dev/) for known vulnerabilities, in the operating system packages, the .NET runtime and the NuGet packages. It runs for pull requests that change the image, on `main`, before every release, and every week on the published image, so a new vulnerability in the base image is noticed without a change to the code. It fails for critical and high severity vulnerabilities that have a fix; the log lists the package, the CVE and the fixed version.
+
+To deal with a finding:
+
+- **A NuGet package:** update it. For a transitive package, update the package that brings it, or reference the fixed version directly.
+- **The .NET runtime or an operating system package:** run the workflow again. The base image is rebuilt with the fixes, usually within days, and the next build uses it. If the weekly scan of the published image found it, release a patch version.
+- **Neither is possible, or Authora is not affected:** add the CVE to [`.trivyignore`](.trivyignore) with the reason and a date to review it. After that date, the scan fails again.
+
 ## Project structure
 
 ```

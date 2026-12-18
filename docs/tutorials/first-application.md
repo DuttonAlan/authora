@@ -30,7 +30,7 @@ CLIENT_ID=paste-the-client-id-here
 A few things to note:
 
 - An app that runs on the device of the user cannot keep a Secret, so this is a *Public* Client without one. It proves that it started the sign-in with PKCE instead, which you set up next.
-- The redirect address (*Redirect URI*) is where Authora sends the browser back. Authora only redirects to registered Redirect URIs, and they must match exactly. Plain HTTP is only allowed for `127.0.0.1` and `[::1]`, so local test apps work.
+- The redirect address (*Redirect URI*) is where Authora sends the browser back. Authora only redirects to registered Redirect URIs, and they must match exactly. Plain HTTP is only allowed for `127.0.0.1` and `[::1]`, with any port, so local test apps work.
 - *Scopes* limit what the Client may ask for. A new application may ask for `openid`, `profile` and `email`. `openid` makes this an OpenID Connect sign-in, `profile` releases the name and `email` the Email address.
 
 ## 2. Create a PKCE pair

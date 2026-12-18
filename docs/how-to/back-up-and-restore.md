@@ -43,10 +43,10 @@ The backup user needs read access to the schemas `identity`, `auth` and `audit`.
 4. **Revoke what the backup brings back.** A backup also contains Sessions, Grants and tokens that were signed out or revoked after it was taken. End them all, so every User signs in again and every Client gets new tokens:
 
    ```sql
-   TRUNCATE auth.access_tokens, auth.refresh_tokens, auth.grants, auth.authorization_codes, auth.sessions, auth.email_tokens;
+   TRUNCATE auth.access_tokens, auth.refresh_tokens, auth.grants, auth.authorization_codes, auth.sessions, auth.email_tokens, auth.email_outbox;
    ```
 
-   This also ends open invitations and reset links; send those invitations again.
+   This also ends open invitations and reset links; send those invitations again. Emails that waited for delivery when the backup was taken are dropped, because most of them were sent since.
 
 5. **Check for changes the backup undid.** Users who were deactivated or deleted, admin roles that were removed or Client Secrets that were revoked after the backup was taken are back. So are authenticator apps that were removed or reset, and recovery codes that were used or replaced. Use the audit events of that period, if you still have them in your log system, and repeat those changes.
 6. **Start Authora** and check `GET /health`.

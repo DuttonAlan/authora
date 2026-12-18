@@ -27,7 +27,7 @@
 
 ## Shutdown
 
-When the process receives `SIGTERM`, `/health` reports `Unhealthy` (`503`) at once, so a load balancer that polls it stops sending requests to the instance. The instance then stops accepting connections, completes the requests in progress and sends the emails still queued in memory, within the host's shutdown timeout (30 seconds by default, `DOTNET_SHUTDOWNTIMEOUTSECONDS`). `/health/live` stays `Healthy` until the process exits, so the orchestrator does not restart an instance that is stopping on purpose.
+When the process receives `SIGTERM`, `/health` reports `Unhealthy` (`503`) at once, so a load balancer that polls it stops sending requests to the instance. The instance then stops accepting connections, completes the requests in progress, finishes the email it is sending and handles the password reset and registration requests still queued in memory, within the host's shutdown timeout (30 seconds by default, `DOTNET_SHUTDOWNTIMEOUTSECONDS`). `/health/live` stays `Healthy` until the process exits, so the orchestrator does not restart an instance that is stopping on purpose.
 
 The instance stops listening right after `SIGTERM`, so a load balancer may not see the `503` before connections fail. Delay `SIGTERM` until it has noticed (e.g. a Kubernetes `preStop` hook that sleeps a few seconds), or let it retry failed connections on another instance. See [Run several instances](../how-to/run-several-instances.md#_4-let-instances-shut-down-cleanly).
 

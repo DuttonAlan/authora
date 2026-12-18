@@ -6,13 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Upgrading
+
+- A new migration adds the table `auth.email_outbox`. The previous version runs with it, so no downtime is needed.
+- Alerts on log events 14023, 14027 and 14029 can be removed: these events no longer exist. 14022 is now a warning, because the email is tried again. Alert on 14036 instead, or on the new gauge for the [age of the oldest waiting email](docs/how-to/monitor-authora.md#_4-alert-on-these).
+- An application whose only Redirect URI is a loopback address (`http://127.0.0.1` or `http://[::1]`) must send `redirect_uri` in the authorization request.
+
 ### Added
 
+- Emails survive a restart and an outage of the mail server: codes to sign in, verification links sent automatically and notices are stored encrypted in the database and tried again until they expire. With several instances, any of them sends the emails. The gauges `authora.email.pending` and `authora.email.oldest_pending_age` show the backlog.
+- Desktop and command-line programs can sign Users in on a free port: a registered Redirect URI with `http://127.0.0.1` or `http://[::1]` is accepted with any port ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)).
+- The container image is scanned for known vulnerabilities before every release, and the published image every week.
 - A [Compose file](examples/quick-start/compose.yaml) that starts the published image, so you can try Authora without downloading or building the source.
 
 ### Changed
 
+- The [security policy](SECURITY.md) now aims to fix critical and high severity issues within 30 days instead of 90, including those in dependencies and the base image.
 - The documentation pages of the website have a new look: sections of the sidebar that open and close, breadcrumbs, and wider pages. The homepage is unchanged.
+
+### Fixed
+
+- Several instances or `migrate` commands that start at the same time no longer fail when more than one migration is pending.
 
 ## [0.8.0] - 2026-12-18
 

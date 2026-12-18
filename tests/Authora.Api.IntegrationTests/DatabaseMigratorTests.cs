@@ -67,6 +67,31 @@ public sealed class DatabaseMigratorTests(AuthoraApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task Command_SeveralAtOnce_AllSucceed()
+    {
+        for (var round = 0; round < 5; round++)
+        {
+            var connectionString = await CreateDatabaseAsync();
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => RunAsync(connectionString, MigrateCommand.Name)));
+
+            Assert.All(results, result => Assert.Equal((0, ""), (result.ExitCode, result.Error)));
+            Assert.Empty(await GetPendingAsync(connectionString));
+        }
+    }
+
+    [Fact]
+    public async Task Command_WithoutDatabase_CreatesIt()
+    {
+        var missing = new NpgsqlConnectionStringBuilder(factory.ConnectionString) { Database = $"missing_{Guid.NewGuid():N}" };
+
+        var result = await RunAsync(missing.ConnectionString, MigrateCommand.Name);
+
+        Assert.Equal((0, ""), (result.ExitCode, result.Error));
+        Assert.Empty(await GetPendingAsync(missing.ConnectionString));
+    }
+
+    [Fact]
     public async Task Command_WithoutRights_Fails()
     {
         var owner = new NpgsqlConnectionStringBuilder(await CreateDatabaseAsync());

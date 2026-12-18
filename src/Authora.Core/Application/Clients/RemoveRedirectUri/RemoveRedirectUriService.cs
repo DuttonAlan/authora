@@ -37,7 +37,8 @@ public sealed class RemoveRedirectUriService(
         var client = await clientRepository.GetClientById(id, cancellationToken)
             ?? throw new NotFoundException($"Client '{id}' was not found.");
 
-        if (!client.IsRedirectUriAllowed(uri))
+        // Exactly, not with IsRedirectUriAllowed: that also accepts a loopback URI with another port.
+        if (!client.RedirectUris.Any(redirectUri => redirectUri.Matches(uri)))
         {
             return;
         }

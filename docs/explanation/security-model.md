@@ -39,7 +39,7 @@ Outside development, Authora refuses to start with an HTTP Issuer, with `Allowed
 
 ### Nothing in the database is directly usable
 
-Passwords are hashed with PBKDF2-HMAC-SHA512 (210,000 iterations). Codes, tokens, Session tokens, the one-time tokens of email links and Client Secrets are random 256-bit values stored only as SHA-256 hashes. The secrets of authenticator apps and the Client Secrets of external identity providers cannot be hashed, so they are encrypted with the Data Protection keys, which are not in the database. So are the private signing keys. A stolen backup of the database therefore gives an attacker neither working tokens nor the ability to forge ID Tokens.
+Passwords are hashed with PBKDF2-HMAC-SHA512 (210,000 iterations). Codes, tokens, Session tokens, the one-time tokens of email links and Client Secrets are random 256-bit values stored only as SHA-256 hashes. The secrets of authenticator apps and the Client Secrets of external identity providers cannot be hashed, so they are encrypted with the Data Protection keys, which are not in the database. So are the private signing keys, and the emails that wait for delivery, because they contain codes, links and addresses; an email is deleted as soon as it is sent or expires. A stolen backup of the database therefore gives an attacker neither working tokens nor the ability to forge ID Tokens.
 
 ### Opaque Access Tokens by default
 
@@ -51,7 +51,7 @@ Every Client must use PKCE with `S256`, Confidential Clients included. PKCE prot
 
 An administrator can make PKCE optional for a single Confidential Client, for OpenID Connect libraries that do not send it; the OpenID conformance suite's Basic OP tests are one such Client. OAuth 2.1 (Section 7.5.1) allows this for Confidential Clients that check the `nonce` in the ID Token, which stops code injection, while the Secret stops others from redeeming the code. It stays an exception: Public Clients always need PKCE, a request that does send PKCE is checked in full, and a `code_verifier` for a code issued without PKCE is rejected, so an attacker cannot downgrade a flow that uses PKCE.
 
-Redirect URIs must match a registered URI exactly; there are no wildcards or prefix matches. An invalid Redirect URI is shown as an error and never redirected to, so Authora cannot be used as an open redirector. The authorization response includes `iss`, so Clients can detect mix-up attacks.
+Redirect URIs must match a registered URI exactly; there are no wildcards or prefix matches. The only exception is the one the standards require ([RFC 8252, Section 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3); [RFC 9700, Section 2.1](https://www.rfc-editor.org/rfc/rfc9700#section-2.1)): a loopback URI (`http://127.0.0.1` or `http://[::1]`) is accepted with any port, because a desktop or command-line program only learns its port when it starts. The code still only reaches the user's own machine, PKCE keeps another program there from redeeming it, and the token request must name the same port as the authorization request. An invalid Redirect URI is shown as an error and never redirected to, so Authora cannot be used as an open redirector. The authorization response includes `iss`, so Clients can detect mix-up attacks.
 
 ### Reuse revokes everything
 
@@ -94,7 +94,7 @@ Existing passwords are not checked at sign-in.
 
 ### Sign-in does not leak who has an account
 
-Every failed sign-in shows the same message, and unknown Emails still go through a password check, so neither the message nor the response time reveals whether an account exists. The registration page answers every address the same way too, see [Registration starts with the mailbox](#registration-starts-with-the-mailbox). The one exception is the prompt to link an account at an external identity provider, which only the owner of a verified Email at the provider sees, see [An Email never links an account](#an-email-never-links-an-account). The lockout after repeated failures is short (15 minutes by default, at most 1 hour), because anyone who knows an Email can trigger it.
+Every failed sign-in shows the same message, and unknown Emails still go through a password check, so neither the message nor the response time reveals whether an account exists. A request for a code by email does the same work for every address, including storing an email, which is discarded if no code is sent. The registration page answers every address the same way too, see [Registration starts with the mailbox](#registration-starts-with-the-mailbox). The one exception is the prompt to link an account at an external identity provider, which only the owner of a verified Email at the provider sees, see [An Email never links an account](#an-email-never-links-an-account). The lockout after repeated failures is short (15 minutes by default, at most 1 hour), because anyone who knows an Email can trigger it.
 
 ### A stranger cannot lock you out of your own browser
 
@@ -191,7 +191,7 @@ Every change is recorded in the same transaction as the change itself, and event
 
 - Multi-factor authentication is required for administrators by default, but not for other Users. Require it for [everyone](../how-to/configure-sign-in.md) or for single Clients, see [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md); other applications can check `acr` and `amr` in the ID Token. TOTP codes can still be phished in real time by a proxy that relays them at once; passkeys cannot, because the browser only uses them on Authora's own origin. The recovery codes of Users with passkeys can be phished too, but a sign-in with one does not reach the level `phr`. With email delivery configured, the mailbox is a second way in through the password reset: protect it as well as the password, or turn the self-service reset off (`Authora:PasswordReset:SelfServiceEnabled`).
 - Codes sent by email can be phished, and are only as safe as the mailbox. They never count as a second factor.
-- Reset requests from the sign-in page and the emails sent in the background are kept in memory and lost if the server stops before they are handled; the User asks again.
+- Requests for a password reset or a registration are kept in memory and lost if the server stops before they are handled, and their emails are not tried again if the mail server fails; the User asks again. They are deliberately not stored like other emails: they can name addresses that have no account, which Authora does not record.
 - `prompt=login` and `max_age` travel through the browser and can be stripped. Clients that need a recent sign-in must check `auth_time` themselves.
 - A script running on the admin interface could act as the signed-in administrator while the page is open, like on any web application. The Content Security Policy is what keeps such scripts out.
 - Someone with write access to the database can change audit events in the few seconds before they are sealed, or rebuild the whole chain. Only the checkpoints in a separate log system reveal a rebuilt chain.

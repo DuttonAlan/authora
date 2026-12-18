@@ -40,3 +40,12 @@ groups:
           severity: warning
         annotations:
           summary: More than 1000 audit events have not been sealed for 10 minutes.
+
+      # Emails wait because the mail server fails. Codes to sign in expire after 10 minutes. max, as above.
+      - alert: AuthoraEmailsNotDelivered
+        expr: max(authora_email_oldest_pending_age_seconds) > 300
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: An email has been waiting for delivery for more than 5 minutes.

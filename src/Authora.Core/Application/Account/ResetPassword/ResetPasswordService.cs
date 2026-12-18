@@ -122,12 +122,17 @@ public sealed class ResetPasswordService(
         // Throws a ConflictException if the User was changed since it was loaded, e.g. by a concurrent password change;
         // the used token and the revocation of the Sessions are rolled back then.
         await userRepository.SaveChangesAsync(cancellationToken);
+
+        // In the transaction, so the notification is sent if and only if the password is set. While the queue is full,
+        // the password is set anyway, and the queue logs that the notification is missing.
+        _ = await emailQueue.TryEnqueueAsync(
+            await emailComposer.ComposeAsync(EmailContents.PasswordWasReset(user, timeProvider.GetUtcNow().UtcDateTime), cancellationToken),
+            IEmailQueue.NoticeLifetime,
+            cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         logger.PasswordReset(user.Id);
-
-        // The password is set either way; a lost notification is only logged by the queue.
-        _ = emailQueue.TryEnqueue(await emailComposer.ComposeAsync(EmailContents.PasswordWasReset(user, timeProvider.GetUtcNow().UtcDateTime), cancellationToken));
 
         return ResetPasswordResult.Reset;
     }

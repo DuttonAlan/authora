@@ -127,6 +127,9 @@ builder.Services.AddSingleton<IProviderSecretProtector, DataProtectionProviderSe
 builder.Services.AddSingleton<ExternalSignInCookie>();
 builder.Services.AddSingleton<ExternalLinkCookie>();
 
+// So are the emails that wait for delivery: they contain codes and links.
+builder.Services.AddSingleton<IEmailMessageProtector, DataProtectionEmailMessageProtector>();
+
 // So are the private signing keys.
 builder.Services.AddSingleton<ISigningKeyProtector, DataProtectionSigningKeyProtector>();
 

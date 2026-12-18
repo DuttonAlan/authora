@@ -32,15 +32,19 @@ internal static partial class EmailLog
     [LoggerMessage(EventId = 14005, Level = LogLevel.Warning, Message = "Email delivery is unencrypted (TLS mode None). Links and SMTP credentials travel in plain text.")]
     public static partial void EmailUnencrypted(this ILogger logger);
 
-    [LoggerMessage(EventId = 14021, Level = LogLevel.Error, Message = "The email queue is full ({Capacity} emails). The email \"{Subject}\" is not sent.")]
-    public static partial void EmailQueueFull(this ILogger logger, int capacity, string subject);
+    // 14023, 14027 and 14029 were about emails queued in memory. Their numbers are not used again.
+    [LoggerMessage(EventId = 14021, Level = LogLevel.Error, Message = "The email queue is full: {Capacity} emails wait for delivery. The {Purpose} email is not sent.")]
+    public static partial void EmailOutboxFull(this ILogger logger, int capacity, string purpose);
 
     // Only the message: the inner SMTP error can quote addresses, see SmtpEmailSender.
-    [LoggerMessage(EventId = 14022, Level = LogLevel.Error, Message = "The queued email \"{Subject}\" could not be sent: {Reason}")]
-    public static partial void QueuedEmailFailed(this ILogger logger, string subject, string reason);
+    [LoggerMessage(EventId = 14022, Level = LogLevel.Warning, Message = "The queued email {EmailId} ({Purpose}) could not be sent and will be retried at {NextAttemptAt:O}: {Reason}")]
+    public static partial void QueuedEmailFailed(this ILogger logger, Guid emailId, string purpose, DateTime nextAttemptAt, string reason);
 
-    [LoggerMessage(EventId = 14023, Level = LogLevel.Warning, Message = "{Count} queued emails were not sent, because the shutdown timeout passed before the queue was empty.")]
-    public static partial void QueuedEmailsDropped(this ILogger logger, int count);
+    [LoggerMessage(EventId = 14036, Level = LogLevel.Error, Message = "The queued email {EmailId} ({Purpose}) is deleted without being sent after {Attempts} failed attempts, because it expires at {ExpiresAt:O}.")]
+    public static partial void QueuedEmailExpired(this ILogger logger, Guid emailId, string purpose, int attempts, DateTime expiresAt);
+
+    [LoggerMessage(EventId = 14037, Level = LogLevel.Error, Message = "The queued emails could not be read or updated in the database. This is retried every few seconds and not logged again until it succeeded.")]
+    public static partial void EmailOutboxFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(EventId = 14024, Level = LogLevel.Error, Message = "The queue of password reset requests is full ({Capacity} requests). The request is dropped.")]
     public static partial void PasswordResetQueueFull(this ILogger logger, int capacity);
@@ -51,14 +55,8 @@ internal static partial class EmailLog
     [LoggerMessage(EventId = 14026, Level = LogLevel.Warning, Message = "{Count} queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty.")]
     public static partial void QueuedPasswordResetsDropped(this ILogger logger, int count);
 
-    [LoggerMessage(EventId = 14027, Level = LogLevel.Information, Message = "The server is stopping. Sending the {Count} queued emails first.")]
-    public static partial void DrainingEmails(this ILogger logger, int count);
-
     [LoggerMessage(EventId = 14028, Level = LogLevel.Information, Message = "The server is stopping. Handling the {Count} queued password reset requests first.")]
     public static partial void DrainingPasswordResets(this ILogger logger, int count);
-
-    [LoggerMessage(EventId = 14029, Level = LogLevel.Error, Message = "The email \"{Subject}\" is not sent, because the server is stopping and the email queue is closed.")]
-    public static partial void EmailQueueClosed(this ILogger logger, string subject);
 
     [LoggerMessage(EventId = 14030, Level = LogLevel.Error, Message = "A password reset request is dropped, because the server is stopping and its queue is closed.")]
     public static partial void PasswordResetQueueClosed(this ILogger logger);

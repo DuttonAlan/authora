@@ -17,7 +17,7 @@ namespace Authora.Infrastructure.Email;
 /// <remarks>
 ///     Works like <see cref="BackgroundPasswordResetService"/>: when the server stops, the queue is closed and the
 ///     requests already in it are still handled, until the shutdown timeout of the host passes; the rest is lost.
-///     The emails are sent directly through the email sender, not through <see cref="BackgroundEmailQueue"/>.
+///     The emails are sent directly through the email sender, not through <see cref="EmailOutbox"/>.
 /// </remarks>
 /// <param name="queue">The queue to read.</param>
 /// <param name="scopeFactory">Creates a scope with its own DbContext per request.</param>

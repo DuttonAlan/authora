@@ -101,7 +101,17 @@ public sealed class ValidateAuthorizationRequestService(
                     "The redirect_uri parameter is required.");
             }
 
-            redirectUri = client.RedirectUris.Single().Value;
+            var registered = client.RedirectUris.Single();
+
+            // RFC 8252, Section 7.3: the port is chosen when the program starts, so only the request can tell it.
+            if (registered.IsLoopback)
+            {
+                return AuthorizationRequestValidationResult.NotRedirectable(
+                    OAuthErrors.InvalidRequest,
+                    "The redirect_uri parameter is required, because the port of a loopback Redirect URI is not fixed.");
+            }
+
+            redirectUri = registered.Value;
         }
         else if (client.IsRedirectUriAllowed(request.RedirectUri))
         {

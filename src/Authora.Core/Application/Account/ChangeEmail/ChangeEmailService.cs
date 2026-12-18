@@ -210,7 +210,10 @@ public sealed class ChangeEmailService(
 
         // Only if the address really changed; a change of case reaches the same mailbox.
         if (!string.Equals(User.Normalize(oldEmail), user.NormalizedEmail, StringComparison.Ordinal)
-            && !emailQueue.TryEnqueue(await emailComposer.ComposeAsync(EmailContents.EmailChanged(user, oldEmail, now), cancellationToken)))
+            && !await emailQueue.TryEnqueueAsync(
+                await emailComposer.ComposeAsync(EmailContents.EmailChanged(user, oldEmail, now), cancellationToken),
+                IEmailQueue.NoticeLifetime,
+                cancellationToken))
         {
             logger.EmailChangeNotificationNotQueued(user.Id);
         }
