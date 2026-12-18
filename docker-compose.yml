@@ -60,7 +60,7 @@ services:
   # Catches every email Authora sends; read them at http://localhost:8025. Requires STARTTLS with the certificate
   # from ./secrets/mail, like a real mail server outside Development.
   mailpit:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     depends_on:
       certificates:
         condition: service_completed_successfully
@@ -117,14 +117,14 @@ services:
 
   # The 'telemetry' profile: receives OTLP from Authora, offers the metrics to Prometheus and sends the traces to Jaeger.
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.166.0
+    image: otel/opentelemetry-collector-contrib:0.167.0
     profiles: [telemetry]
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
       - ./examples/telemetry/otel-collector.yaml:/etc/otelcol/config.yaml:ro
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     profiles: [telemetry]
     depends_on:
       - otel-collector
