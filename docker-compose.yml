@@ -124,7 +124,7 @@ services:
       - ./examples/telemetry/otel-collector.yaml:/etc/otelcol/config.yaml:ro
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     profiles: [telemetry]
     depends_on:
       - otel-collector
