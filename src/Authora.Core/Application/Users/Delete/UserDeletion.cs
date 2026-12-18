@@ -16,8 +16,7 @@ namespace Authora.Core.Application.Users.Delete;
 /// <remarks>
 ///     This is a soft delete: the User is set to <see cref="UserState.Deleted"/> and kept for history, with the Email
 ///     and Name anonymized, so the Email can be used by a new User. The Security Stamp is rotated, so all Sessions and
-///     Refresh Tokens of the User become invalid. The Sessions and their Grants are revoked, and their Clients notified
-///     (back-channel logout). The Consents, the authenticator app, the recovery codes, the passkeys and the linked
+///     Refresh Tokens of the User become invalid. The Sessions and their Grants are revoked. The Consents, the authenticator app, the recovery codes, the passkeys and the linked
 ///     accounts at identity providers of the User are deleted.
 /// </remarks>
 /// <param name="consentRepository">An Instance of a IConsentRepository to delete the Consents of the User.</param>

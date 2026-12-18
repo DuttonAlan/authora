@@ -54,22 +54,6 @@ Because a JWT cannot be revoked offline, Authora limits where it issues them:
 
 For a small, self-hosted deployment, immediate revocation and a smaller attack surface are usually worth an extra request, so opaque stays the default. JWTs suit APIs where that request is too expensive, and where a few minutes of revoked access are acceptable. ID Tokens, which are meant to be read by the application once at sign-in, are signed JWTs as OpenID Connect requires; their header `typ: JWT` differs from `at+jwt`, so an API that checks the type never accepts one as an Access Token.
 
-## Bearer and DPoP-bound tokens
-
-By default an Access Token is a **bearer** token: like cash, whoever holds it can spend it. Every place it passes through is a place it can leak from: a log line, a browser extension, a proxy that terminates TLS, an API that is compromised and replays the tokens it receives at another API. The short lifetime and Refresh Token rotation limit the damage, but not within the hour a token lives.
-
-With DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) the application binds its tokens to a key pair it creates and never sends away. Each request carries a **proof**: a small JWT signed with the private key, naming the method and URL of that very request, the time, a unique Id and, at a resource, the hash of the token. Authora stores the key's thumbprint with the token (`cnf.jkt`), and whoever checks the token, Authora or an API, accepts it only with a proof of that key. A stolen token without the key is worthless, and so is a captured proof: it fits only its own request, expires within a minute and is accepted once.
-
-Why Authora applies it this way (exact rules: [DPoP](../reference/oauth-endpoints.md#dpop)):
-
-- **Optional by default.** Every API that receives the tokens has to understand the `DPoP` scheme first, so Bearer stays the default. An administrator can require DPoP for a Client once it always sends proofs.
-- **Refresh Tokens of Public Clients are bound too.** An SPA or native app cannot keep a Secret, so its Refresh Token was the most valuable thing to steal; bound to the key, it needs a proof on every refresh. A Confidential Client already proves itself with its Secret on refresh, so its Refresh Token stays unbound.
-- **Codes can be bound before they exist**, because the Authorization Code travels through the browser on its way to the key that will redeem it.
-- **Replays are caught across instances.** Accepted proofs are recorded in the database, not in memory, so a proof replayed to another instance behind the load balancer fails as well.
-- **The admin interface stays on Bearer.** Its tokens never leave the server (they sit in an encrypted cookie), so a key would protect nothing a browser could steal.
-
-DPoP does not protect against an attacker who controls the application itself: malware that can ask the key to sign can make proofs. It complements, rather than replaces, short lifetimes and revocation.
-
 ## Only hashes are stored
 
 Codes, Access Tokens, Refresh Tokens, Session tokens, the one-time tokens of email links and Client Secrets are stored only as SHA-256 hashes. Someone with a copy of the database cannot use any of them.
@@ -115,7 +99,7 @@ The Grant's lifetime is absolute. Refreshing does not extend it, so a stolen Ref
 
 ## Signing keys
 
-ID Tokens, Logout Tokens and JWT Access Tokens are signed; an application checks them with the public keys of the JWKS, which it may cache for an hour. A rotation must therefore never sign with a key an application cannot know yet, and never drop a key while tokens it signed are still valid.
+ID Tokens and JWT Access Tokens are signed; an application checks them with the public keys of the JWKS, which it may cache for an hour. A rotation must therefore never sign with a key an application cannot know yet, and never drop a key while tokens it signed are still valid.
 
 Authora [rotates its keys itself](../how-to/rotate-signing-keys.md). Every key goes through four states that follow from its timestamps:
 
@@ -143,14 +127,9 @@ A Session ends in two ways, and they are treated differently on purpose.
 **It is ended on purpose.** The User signs out at `/account/logout` or through an application (`/oauth/logout`), signs out another device or all other devices at `/account/security`, changes or resets the password, removes a second factor, or an administrator signs the User out of one Session or everywhere, deactivates or deletes them, sets their password or resets their second factors. Then Authora, in one database transaction:
 
 1. marks the Sessions as revoked (for a password change, a removed second factor or *Sign out all other devices*, all except the one the User is using),
-2. revokes every Grant approved in those Sessions, so their Access and Refresh Tokens stop working at once, and
-3. writes a notification for every application that received tokens in those Sessions and registered a Back-Channel Logout URI.
+2. revokes every Grant approved in those Sessions, so their Access and Refresh Tokens stop working at once.
 
-A background service on each instance then sends each notification as a signed Logout Token ([OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html)) and retries with a growing delay if the application does not answer. Because the notifications are rows in the database rather than a queue in memory, they survive a restart and any instance can send them; a claim on each row keeps two instances from sending the same one at once.
-
-The Logout Token names the User (`sub`) and the Session (`sid`). Every ID Token carries the same `sid`, a random value that is not the Session's database Id (whose time-ordered Guid would reveal when the User signed in). An application that stored the `sid` from the ID Token can end exactly the local session that belongs to it; see [Receive back-channel logout](../how-to/receive-back-channel-logout.md).
-
-Revoking the Grants also covers applications without a Back-Channel Logout URI: they are not told, but their Refresh Token stops working, and introspection reports their Access Token as inactive.
+Applications are not told, but their Refresh Token stops working, and introspection reports their Access Token as inactive. An application that must end its own session at once checks its tokens with introspection or refreshes them often.
 
 ### Devices
 

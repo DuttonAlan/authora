@@ -28,7 +28,7 @@ namespace Authora.Core.Application.Account.DeleteAccount;
 ///     </para>
 ///     <para>
 ///         The deletion is the one of an administrator, see <see cref="UserDeletion"/>: the User is anonymized, their
-///         Sessions, Grants and Consents revoked with back-channel logout, and their linked accounts, passkeys,
+///         Sessions, Grants and Consents revoked, and their linked accounts, passkeys,
 ///         authenticator app and recovery codes removed. A notice goes to the address the account had, so its owner
 ///         notices if someone else did it.
 ///     </para>

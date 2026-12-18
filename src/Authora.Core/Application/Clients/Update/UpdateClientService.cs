@@ -3,9 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.AdminUi;
 using Authora.Core.Application.Audit;
-using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Domain;
@@ -22,19 +20,19 @@ namespace Authora.Core.Application.Clients.Update;
 ///     The Service to update an existing Client.
 /// </summary>
 /// <param name="clientRepository">An Instance of a IClientRepository to update a Client.</param>
-/// <param name="backchannelLogoutOptions">The back-channel logout settings, whether HTTP is allowed.</param>
+
 /// <param name="oauthOptions">The OAuth settings with the Issuer and whether Resource Identifiers may use HTTP.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the update.</param>
 public sealed class UpdateClientService(
     IClientRepository clientRepository,
-    IOptions<BackchannelLogoutOptions> backchannelLogoutOptions,
+
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
     ILogger<UpdateClientService> logger)
 {
     /// <summary>
-    ///     Updates the Name, Grant Types, token lifetimes, back-channel logout and API settings of an existing Client.
+    ///     Updates the Name, Grant Types, token lifetimes and API settings of an existing Client.
     /// </summary>
     /// <param name="id">Id of the Client.</param>
     /// <param name="request">The request to update the Client.</param>
@@ -43,8 +41,8 @@ public sealed class UpdateClientService(
     /// <exception cref="NotFoundException">Thrown when the Client does not exist.</exception>
     /// <exception cref="DomainValidationException">Thrown when a value is invalid.</exception>
     /// <exception cref="ConflictException">
-    ///     Thrown when client_credentials should be allowed for a first-party Client, another Client has the Resource
-    ///     Identifier, or DPoP should be required for the Client of the admin interface.
+    ///     Thrown when client_credentials should be allowed for a first-party Client, or another Client has the
+    ///     Resource Identifier.
     /// </exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -53,14 +51,12 @@ public sealed class UpdateClientService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // The Resource Identifier and the settings that require it are checked against each other, and so is DPoP against
-        // the Redirect URI of the admin interface (see AddRedirectUriService); each request writes only what it changed.
-        // Locked before loading, so concurrent changes see each other's saved values.
+        // The Resource Identifier and the settings that require it are checked against each other; each request writes
+        // only what it changed. Locked before loading, so concurrent changes see each other's saved values.
         var changesCheckedSettings = request.ResourceIdentifier is not null
             || request.RequiresResourceIndicator is not null
             || request.AccessTokenFormat is not null
-            || request.MaxAccessTokenLifetime is not null
-            || request.RequiresDpop is not null;
+            || request.MaxAccessTokenLifetime is not null;
 
         await using var transaction = changesCheckedSettings
             ? await clientRepository.BeginSettingsChangeAsync(id, cancellationToken)
@@ -97,16 +93,6 @@ public sealed class UpdateClientService(
             request.AccessTokenTTL ?? client.AccessTokenTTL,
             request.RefreshTokenTTL ?? client.RefreshTokenTTL);
 
-        // An empty string removes the URI; null leaves it unchanged.
-        if (request.BackchannelLogoutUri is not null)
-        {
-            client.SetBackchannelLogoutUri(request.BackchannelLogoutUri, backchannelLogoutOptions.Value.AllowHttp);
-        }
-
-        if (request.BackchannelLogoutSessionRequired is { } sessionRequired)
-        {
-            client.SetBackchannelLogoutSessionRequired(sessionRequired);
-        }
 
         // The Resource Identifier decides which tokens the Client sees at introspection, like a served Scope.
         if (request.ResourceIdentifier is not null)
@@ -129,24 +115,6 @@ public sealed class UpdateClientService(
             client.SetMaxAccessTokenLifetime(maxAccessTokenLifetime);
         }
 
-        if (request.RequiresPushedAuthorizationRequests is { } requiresPushedAuthorizationRequests)
-        {
-            client.SetRequiresPushedAuthorizationRequests(requiresPushedAuthorizationRequests);
-        }
-
-        if (request.RequiresDpop is { } requiresDpop)
-        {
-            // The admin interface keeps its tokens on the server and sends no proofs: requiring them would lock every
-            // administrator out of it, with no way back through the interface.
-            if (requiresDpop && !client.RequiresDpop && AdminUiOptions.IsAdminUiClient(client, oauthOptions.Value.Issuer))
-            {
-                throw new ConflictException(
-                    $"Client '{id}' is the Client of the admin interface, which sends no DPoP proofs, so DPoP cannot be required.");
-            }
-
-            client.SetRequiresDpop(requiresDpop);
-        }
-
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.Updated, client.Id, GetUpdatedDetails(client)));
 
         await clientRepository.SaveChangesAsync(cancellationToken);
@@ -160,9 +128,9 @@ public sealed class UpdateClientService(
     }
 
     /// <summary>
-    ///     The Details of <see cref="AuditEventTypes.Clients.Updated"/>. Both URIs may be 2048 characters long, more than
-    ///     <see cref="AuditEvent.DetailsMaxLength"/>, so each is shortened visibly to <see cref="MaxAuditedUriLength"/>,
-    ///     and the short settings come first. Name (at most 100) and the fixed text fit with both shortened URIs.
+    ///     The Details of <see cref="AuditEventTypes.Clients.Updated"/>. The Resource Identifier may be 2048 characters
+    ///     long, more than <see cref="AuditEvent.DetailsMaxLength"/>, so it is shortened visibly to
+    ///     <see cref="MaxAuditedUriLength"/>, and the short settings come first.
     /// </summary>
     private static string GetUpdatedDetails(Client client)
     {
@@ -172,14 +140,7 @@ public sealed class UpdateClientService(
                 + $"Access Token format {client.AccessTokenFormat}, maximum JWT Access Token lifetime {client.MaxAccessTokenLifetime} s, "
                 + $"Resource Identifier {Quote(client.ResourceIdentifier)}";
 
-        var backchannelLogout = client.BackchannelLogoutUri is null
-            ? "no Back-Channel Logout URI"
-            : $"Back-Channel Logout URI {Quote(client.BackchannelLogoutUri)}";
-
-        var pushedAuthorizationRequests = client.RequiresPushedAuthorizationRequests ? "required" : "optional";
-        var dpop = client.RequiresDpop ? "required" : "optional";
-
-        return $"Name '{client.Name}', pushed authorization requests {pushedAuthorizationRequests}, DPoP {dpop}, {resource}, {backchannelLogout}";
+        return $"Name '{client.Name}', {resource}";
     }
 
     private static string Quote(string uri)

@@ -15,10 +15,9 @@ using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.AdminUi;
 using Authora.Core.Application.AdminUi.GetSettings;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.ClientAuthentication;
 using Authora.Core.Application.OAuth.Introspect;
-using Authora.Core.Application.OAuth.PushedAuthorization.Push;
+
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.Token;
 using Authora.Core.Domain.Enums;
@@ -45,7 +44,7 @@ namespace Authora.Api.Controllers;
 /// <param name="getAdminUiSettingsService">The Service to find the Client of the admin interface.</param>
 /// <param name="issueTokenService">The Service to exchange the code and the Refresh Token.</param>
 /// <param name="revokeTokenService">The Service to revoke the Grant on sign-out.</param>
-/// <param name="pushAuthorizationRequestService">The Service to push the authorization request.</param>
+
 /// <param name="cookies">Reads and writes the encrypted cookies.</param>
 /// <param name="secretGenerator">Generates the <c>state</c> and the <c>code_verifier</c>.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer.</param>
@@ -60,7 +59,7 @@ public sealed partial class AdminUiController(
     GetAdminUiSettingsService getAdminUiSettingsService,
     IssueTokenService issueTokenService,
     RevokeTokenService revokeTokenService,
-    PushAuthorizationRequestService pushAuthorizationRequestService,
+
     AdminUiCookies cookies,
     ISecretGenerator secretGenerator,
     IOptions<OAuthOptions> oauthOptions,
@@ -96,10 +95,8 @@ public sealed partial class AdminUiController(
     private static readonly TimeSpan RefreshSkipWindow = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    ///     Starts signing in: pushes an authorization request with a new <c>state</c> and PKCE challenge (RFC 9126)
-    ///     and sends the browser to the authorization endpoint with its <c>request_uri</c>, so signing in works even
-    ///     when pushed authorization requests are required. The admin interface is a first-party Client, so a
-    ///     signed-in User comes right back.
+    ///     Starts signing in: sends the browser to the authorization endpoint with a new <c>state</c> and PKCE
+    ///     challenge. The admin interface is a first-party Client, so a signed-in User comes right back.
     /// </summary>
     /// <param name="returnTo" example="#/users">The view to show after signing in.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -126,7 +123,9 @@ public sealed partial class AdminUiController(
             secretGenerator.Generate(),
             returnTo is not null && ReturnToPattern().IsMatch(returnTo) ? returnTo : string.Empty);
 
-        var parameters = new Dictionary<string, string>
+        cookies.AppendSignIn(Response, signIn);
+
+        var location = QueryHelpers.AddQueryString($"{Request.PathBase}/oauth/authorize", new Dictionary<string, string?>
         {
             ["response_type"] = "code",
             ["client_id"] = settings.ClientId.ToString(),
@@ -135,34 +134,6 @@ public sealed partial class AdminUiController(
             ["state"] = signIn.State,
             ["code_challenge"] = Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(signIn.CodeVerifier))),
             ["code_challenge_method"] = Pkce.MethodS256
-        };
-
-        PushedAuthorizationResponse pushed;
-
-        try
-        {
-            // The Client of the admin interface is a Public Client, so its client_id authenticates it. Its tokens stay
-            // on the server, so they are Bearer tokens: no DPoP proof.
-            pushed = await pushAuthorizationRequestService.ExecuteAsync(
-                new ClientCredentials(settings.ClientId.ToString(), null),
-                AuthorizationRequest.FromParameters(name => parameters.TryGetValue(name, out var value) ? [value] : []),
-                dpopProofs: [],
-                cancellationToken);
-        }
-        catch (OAuthException exception)
-        {
-            // E.g. the Client was disabled or lost its Scope in the meantime.
-            logger.AdminUiSignInFailed(exception.Error);
-
-            return RedirectToAdminUi(string.Empty, UnavailableError);
-        }
-
-        cookies.AppendSignIn(Response, signIn);
-
-        var location = QueryHelpers.AddQueryString($"{Request.PathBase}/oauth/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = settings.ClientId.ToString(),
-            [AuthorizationRequest.RequestUriParameter] = pushed.RequestUri
         });
 
         return Redirect(location);

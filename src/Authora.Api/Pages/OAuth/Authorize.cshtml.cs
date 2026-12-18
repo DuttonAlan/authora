@@ -11,7 +11,6 @@ using Authora.Core.Application.Consents.Check;
 using Authora.Core.Application.Consents.Remember;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
-using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
 using Authora.Core.Telemetry;
 
 using Microsoft.AspNetCore.Antiforgery;
@@ -47,19 +46,12 @@ namespace Authora.Api.Pages.OAuth;
 ///         enough factors is stepped up first, and a User without a second factor sets one up, see
 ///         <see cref="CheckAuthenticationRequirementService"/>. Both pages return to the same request.
 ///     </para>
-///     <para>
-///         Pushed authorization requests (RFC 9126): a request with <c>client_id</c> and a <c>request_uri</c> from
-///         <c>POST /oauth/par</c> is loaded from the database; its other parameters are ignored. The sign-in, second
-///         factor and consent pages return to the same reference, and the request is consumed when the authorization
-///         response (code or error) is sent, so it leads to exactly one response.
-///     </para>
 /// </remarks>
 /// <param name="validateAuthorizationRequestService">The Service to validate the request.</param>
 /// <param name="checkConsentService">The Service to check whether the User must be asked for consent.</param>
 /// <param name="rememberConsentService">The Service to remember the approval of the User.</param>
 /// <param name="checkAuthenticationRequirementService">The Service to check whether the Session is strong enough.</param>
 /// <param name="issueAuthorizationCodeService">The Service to issue the Authorization Code.</param>
-/// <param name="consumePushedAuthorizationRequestService">The Service to consume a pushed request before an error response.</param>
 /// <param name="options">The OAuth settings with the Issuer.</param>
 /// <param name="timeProvider">The clock for <c>max_age</c>.</param>
 /// <param name="antiforgery">Validates the antiforgery token of the consent form.</param>
@@ -71,7 +63,6 @@ public sealed class AuthorizeModel(
     RememberConsentService rememberConsentService,
     CheckAuthenticationRequirementService checkAuthenticationRequirementService,
     IssueAuthorizationCodeService issueAuthorizationCodeService,
-    ConsumePushedAuthorizationRequestService consumePushedAuthorizationRequestService,
     IOptions<OAuthOptions> options,
     TimeProvider timeProvider,
     IAntiforgery antiforgery,
@@ -96,7 +87,7 @@ public sealed class AuthorizeModel(
 
     /// <summary>
     ///     The request parameters, repeated as hidden fields of the consent form. <c>resource</c> can occur more than
-    ///     once. For a pushed request only <c>client_id</c> and <c>request_uri</c>.
+    ///     once.
     /// </summary>
     public IReadOnlyList<KeyValuePair<string, string>> Parameters { get; private set; } = [];
 
@@ -131,7 +122,7 @@ public sealed class AuthorizeModel(
 
         if (!result.IsValid)
         {
-            return await ErrorAsync(request, result, cancellationToken);
+            return Error(result);
         }
 
         var validated = result.Request;
@@ -164,22 +155,22 @@ public sealed class AuthorizeModel(
                     ? (OAuthErrors.InteractionRequired, "The User must complete or set up another factor.")
                     : (OAuthErrors.ConsentRequired, "The User must consent.");
 
-            return await RedirectToClientAsync(validated, new Dictionary<string, string?>
+            return RedirectToClientWithError(validated, new Dictionary<string, string?>
             {
                 ["error"] = error,
                 ["error_description"] = description,
                 ["state"] = validated.State
-            }, cancellationToken);
+            });
         }
 
         if (mustSignIn)
         {
-            return SignIn(request, validated);
+            return SignIn(request);
         }
 
         if (requirement != AuthenticationRequirement.Satisfied)
         {
-            return RedirectToMissingFactor(request, validated, requirement);
+            return RedirectToMissingFactor(request, requirement);
         }
 
         if (!mustConsent)
@@ -217,7 +208,7 @@ public sealed class AuthorizeModel(
 
         if (!result.IsValid)
         {
-            return await ErrorAsync(request, result, cancellationToken);
+            return Error(result);
         }
 
         var validated = result.Request;
@@ -226,24 +217,24 @@ public sealed class AuthorizeModel(
         if (User.Identity?.IsAuthenticated != true)
         {
             // Start over from the GET request, so the User sees the consent screen again after signing in.
-            return SignIn(request, validated);
+            return SignIn(request);
         }
 
         if (decision != AllowDecision)
         {
-            return await RedirectToClientAsync(validated, new Dictionary<string, string?>
+            return RedirectToClientWithError(validated, new Dictionary<string, string?>
             {
                 ["error"] = OAuthErrors.AccessDenied,
                 ["error_description"] = "The User denied the request.",
                 ["state"] = validated.State
-            }, cancellationToken);
+            });
         }
 
         // Checked again, because the consent screen may have been open for longer than max_age allows. Denying needs
         // no recent sign-in, so only approving is checked.
         if (validated.RequiresSignIn(GetAuthenticatedAt(), timeProvider.GetUtcNow().UtcDateTime))
         {
-            return SignIn(request, validated);
+            return SignIn(request);
         }
 
         // Checked again: the Client may require multi-factor authentication since the consent screen was shown.
@@ -251,7 +242,7 @@ public sealed class AuthorizeModel(
 
         if (requirement != AuthenticationRequirement.Satisfied)
         {
-            return RedirectToMissingFactor(request, validated, requirement);
+            return RedirectToMissingFactor(request, requirement);
         }
 
         // Remembered before the code is issued, so the code of a third-party Client is bound to the Consent.
@@ -293,11 +284,6 @@ public sealed class AuthorizeModel(
             GetAuthenticationMethods(),
             cancellationToken);
 
-        if (code is null)
-        {
-            return PushedRequestUsed();
-        }
-
         _activity.SetResult("code_issued");
 
         return RedirectToClient(validated.RedirectUri, new Dictionary<string, string?>
@@ -313,28 +299,23 @@ public sealed class AuthorizeModel(
     /// <remarks>
     ///     The way back leaves out the values of <c>prompt</c> that require a new sign-in and <c>max_age</c>, which the
     ///     new sign-in satisfies, so the User is not sent to the sign-in page again and again. The ID Token always
-    ///     contains <c>auth_time</c>, so the Client can still check them. A pushed request cannot be changed; a sign-in
-    ///     during its interaction satisfies them instead, see <see cref="ValidatedAuthorizationRequest.RequiresSignIn"/>.
+    ///     contains <c>auth_time</c>, so the Client can still check them.
     /// </remarks>
-    private ChallengeResult SignIn(AuthorizationRequest request, ValidatedAuthorizationRequest validated)
+    private ChallengeResult SignIn(AuthorizationRequest request)
     {
         _activity.SetResult("sign_in_required");
 
-        var parameters = GetReturnParameters(request, validated);
+        var parameters = request.ToParameters();
+        var prompts = (request.Prompt ?? string.Empty)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(prompt => prompt is not (PromptValues.Login or PromptValues.SelectAccount))
+            .ToList();
 
-        if (!validated.IsPushed)
+        parameters.RemoveAll(parameter => parameter.Key is "max_age" or "prompt");
+
+        if (prompts.Count > 0)
         {
-            var prompts = (request.Prompt ?? string.Empty)
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Where(prompt => prompt is not (PromptValues.Login or PromptValues.SelectAccount))
-                .ToList();
-
-            parameters.RemoveAll(parameter => parameter.Key is "max_age" or "prompt");
-
-            if (prompts.Count > 0)
-            {
-                parameters.Add(new("prompt", string.Join(' ', prompts)));
-            }
+            parameters.Add(new("prompt", string.Join(' ', prompts)));
         }
 
         return Challenge(new AuthenticationProperties { RedirectUri = GetAuthorizeUrl(parameters) });
@@ -346,13 +327,12 @@ public sealed class AuthorizeModel(
     /// </summary>
     private LocalRedirectResult RedirectToMissingFactor(
         AuthorizationRequest request,
-        ValidatedAuthorizationRequest validated,
         AuthenticationRequirement requirement)
     {
         _activity.SetResult(requirement == AuthenticationRequirement.Enrollment ? "enrollment_required" : "step_up_required");
 
         var page = requirement == AuthenticationRequirement.Enrollment ? AuthenticatorModel.PagePath : StepUpModel.PagePath;
-        var returnUrl = GetAuthorizeUrl(GetReturnParameters(request, validated));
+        var returnUrl = GetAuthorizeUrl(request.ToParameters());
 
         return LocalRedirect($"{page}?returnUrl={Uri.EscapeDataString(returnUrl)}");
     }
@@ -398,15 +378,12 @@ public sealed class AuthorizeModel(
         _activity.SetResult("consent_required");
 
         ConsentRequest = validated;
-        Parameters = GetReturnParameters(request, validated);
+        Parameters = request.ToParameters();
 
         return Page();
     }
 
-    private async Task<IActionResult> ErrorAsync(
-        AuthorizationRequest request,
-        AuthorizationRequestValidationResult result,
-        CancellationToken cancellationToken)
+    private IActionResult Error(AuthorizationRequestValidationResult result)
     {
         CountError(result.Error);
 
@@ -414,12 +391,6 @@ public sealed class AuthorizeModel(
         {
             // The Client or Redirect URI is invalid, so the error must not be sent anywhere (RFC 6749, Section 4.1.2.1).
             return ShowError(result.ErrorDescription);
-        }
-
-        if (result.PushedAuthorizationRequestId is { } pushedRequestId
-            && !await consumePushedAuthorizationRequestService.ExecuteAsync(pushedRequestId, request.ClientId!, cancellationToken))
-        {
-            return PushedRequestUsed();
         }
 
         return RedirectToClient(result.ErrorRedirectUri, new Dictionary<string, string?>
@@ -431,21 +402,13 @@ public sealed class AuthorizeModel(
     }
 
     /// <summary>
-    ///     Sends an error response to the Client. A pushed request is consumed first, so its reference leads to only
-    ///     one response.
+    ///     Sends an error response to the Client.
     /// </summary>
-    private async Task<IActionResult> RedirectToClientAsync(
+    private StatusCodeResult RedirectToClientWithError(
         ValidatedAuthorizationRequest validated,
-        Dictionary<string, string?> parameters,
-        CancellationToken cancellationToken)
+        Dictionary<string, string?> parameters)
     {
         CountError(parameters.GetValueOrDefault("error"));
-
-        if (validated.PushedAuthorizationRequestId is { } pushedRequestId
-            && !await consumePushedAuthorizationRequestService.ExecuteAsync(pushedRequestId, validated.Client.Id.ToString(), cancellationToken))
-        {
-            return PushedRequestUsed();
-        }
 
         return RedirectToClient(validated.RedirectUri, parameters);
     }
@@ -463,17 +426,6 @@ public sealed class AuthorizeModel(
         metrics.TokenError(AuthoraMetrics.Endpoints.Authorize, error);
         _activity.SetResult("error");
         _activity.SetOAuthError(error);
-    }
-
-    /// <summary>
-    ///     Shows that the reference of a pushed request was used for another response, e.g. in a second tab, or expired
-    ///     while the User was signing in. Nothing is sent to the Client.
-    /// </summary>
-    private PageResult PushedRequestUsed()
-    {
-        _activity.SetResult("request_used");
-
-        return ShowError("The request was already completed or has expired. Return to the application and start again.");
     }
 
     private PageResult ShowError(string? description)
@@ -499,21 +451,5 @@ public sealed class AuthorizeModel(
         Response.Headers.Location = location;
 
         return StatusCode(StatusCodes.Status303SeeOther);
-    }
-
-    /// <summary>
-    ///     The parameters that lead back to the same request after the sign-in, second factor or consent page: those
-    ///     of the request, or for a pushed request only <c>client_id</c> and <c>request_uri</c>, so its parameters
-    ///     never pass through the browser.
-    /// </summary>
-    private static List<KeyValuePair<string, string>> GetReturnParameters(AuthorizationRequest request, ValidatedAuthorizationRequest validated)
-    {
-        return validated.IsPushed
-            ?
-            [
-                new("client_id", request.ClientId!),
-                new(AuthorizationRequest.RequestUriParameter, request.RequestUri!)
-            ]
-            : request.ToParameters();
     }
 }

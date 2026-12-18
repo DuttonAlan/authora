@@ -72,16 +72,14 @@ public sealed class GetClientService(
             client.IsFirstParty,
             client.IsPkceOptional,
             client.RequiresMfa,
-            client.RequiresPushedAuthorizationRequests,
-            client.RequiresDpop,
+
             AdminUiOptions.IsAdminUiClient(client, oauthOptions.Value.Issuer),
             GrantTypeNames.ToNames(client.AllowedGrantTypes),
             client.AccessTokenTTL,
             client.RefreshTokenTTL,
             client.RedirectUris.Select(redirectUri => redirectUri.Value).Order(StringComparer.Ordinal).ToList(),
             client.PostLogoutRedirectUris.Select(redirectUri => redirectUri.Value).Order(StringComparer.Ordinal).ToList(),
-            client.BackchannelLogoutUri,
-            client.BackchannelLogoutSessionRequired,
+
             client.ResourceIdentifier,
             client.RequiresResourceIndicator,
             client.AccessTokenFormat,

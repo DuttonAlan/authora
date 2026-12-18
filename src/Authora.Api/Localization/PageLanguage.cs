@@ -125,7 +125,7 @@ internal static class PageLanguage
 /// <summary>
 ///     Takes the language from the <c>ui_locales</c> of the authorization request the page belongs to: the request
 ///     itself at the authorization endpoint, or the one the ReturnUrl of a sign-in page leads back to (also through
-///     other pages, e.g. the second factor), including a pushed request. At the end-session endpoint, from its own
+///     other pages, e.g. the second factor). At the end-session endpoint, from its own
 ///     <c>ui_locales</c>.
 /// </summary>
 internal sealed class UiLocalesRequestCultureProvider : RequestCultureProvider
@@ -165,7 +165,7 @@ internal sealed class UiLocalesRequestCultureProvider : RequestCultureProvider
                 ? values.ToArray()
                 : context.Request.Query[name].ToArray());
 
-            return await ReadAsync(context, request);
+            return Read(request);
         }
 
         var returnUrl = await PageLanguage.ReadFieldAsync(context, PageLanguage.ReturnUrlField);
@@ -187,7 +187,7 @@ internal sealed class UiLocalesRequestCultureProvider : RequestCultureProvider
             {
                 var request = AuthorizationRequest.FromParameters(name => query.TryGetValue(name, out var values) ? values.ToArray() : []);
 
-                return await ReadAsync(context, request);
+                return Read(request);
             }
 
             returnUrl = query.TryGetValue(PageLanguage.ReturnUrlField, out var next) ? next.FirstOrDefault() : null;
@@ -196,14 +196,9 @@ internal sealed class UiLocalesRequestCultureProvider : RequestCultureProvider
         return [];
     }
 
-    private static async Task<IReadOnlyList<string>> ReadAsync(HttpContext context, AuthorizationRequest request)
+    private static string[] Read(AuthorizationRequest request)
     {
-        if (request.UiLocales is null && !request.IsPushedReference)
-        {
-            return [];
-        }
-
-        return await context.RequestServices.GetRequiredService<GetUiLocalesService>().ExecuteAsync(request, context.RequestAborted);
+        return request.UiLocales?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
     }
 
     private static async Task<IFormCollection?> ReadFormAsync(HttpContext context)

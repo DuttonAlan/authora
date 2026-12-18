@@ -29,18 +29,8 @@ The connection string is under [Required settings](#required-settings).
 |---|---|---|---|
 | `Authora:OAuth:AllowHttpResourceIdentifiers` | `false` | `false` outside `Development` | Whether the Resource Identifiers of APIs may use plain HTTP, e.g. `http://localhost:5000`. `appsettings.Development.json` sets it to `true` for local APIs. Authora does not start with `true` in any other environment. |
 | `Authora:OAuth:GrantLifetime` | `90.00:00:00` | at most 365 days | Absolute lifetime of a Grant, counted from the code exchange. No token of the Grant expires later, so rotating Refresh Tokens cannot keep it alive; afterwards the User has to approve the Client again. |
-| `Authora:OAuth:RequirePushedAuthorizationRequests` | `false` | | Whether every Client must push its authorization requests to `POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)); a request to `/oauth/authorize` without `request_uri` is then rejected. Published as `require_pushed_authorization_requests` in the discovery document. Can also be required per Client, see [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests). The admin interface always pushes its requests. |
 
 Lifetimes of Access and Refresh Tokens are set per Client, in the admin interface or API: Access Tokens 3600 seconds by default (at most 1 day), Refresh Tokens 86400 seconds by default (at most 90 days, and always longer than the Access Token lifetime).
-
-## Back-channel logout
-
-How Logout Tokens are sent to the Back-Channel Logout URIs of Clients, see [Back-channel logout](openid-connect.md#back-channel-logout).
-
-| Setting | Default | Limits | Description |
-|---|---|---|---|
-| `Authora:BackchannelLogout:AllowHttp` | `false` | `false` outside `Development` | Whether Back-Channel Logout URIs may use plain HTTP. `appsettings.Development.json` sets it to `true` for local Clients. Authora does not start with `true` in any other environment, because a Logout Token identifies the User. Checked again before each delivery: with `false`, notifications to an HTTP URI saved earlier are given up without being sent. |
-| `Authora:BackchannelLogout:AllowPrivateNetworks` | `false` | | Whether Logout Tokens may be sent to loopback, private (RFC 1918, unique local), shared (RFC 6598), link-local and other non-public addresses. Off, so whoever manages Clients cannot make Authora send requests into its own network, e.g. to a cloud metadata service. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. A refused delivery is retried like any other failure. `appsettings.Development.json` sets it to `true` for local Clients; set it to `true` if Clients run inside your network. |
 
 ## External identity providers
 
@@ -78,7 +68,7 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, codes by email at `/account/email-code`, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove`, `/account/security/recovery-codes`, `/account/security/passkeys` and `/account/security/external-accounts` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
-| `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
+| `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
 | `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
 
 The other limits are fixed, see [Fixed values](#fixed-values). Requests over a limit get `429 Too Many Requests`.
@@ -176,7 +166,7 @@ A background service deletes expired data.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs are deleted as soon as they expired (or, for pushed requests, were used). Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
+| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins and passkey challenges are deleted as soon as they expired. Reuse of a consumed code or Refresh Token is only detected while its row exists. |
 | `Authora:Cleanup:AuditRetention` | `365.00:00:00` | at least 30 days | How long audit events are kept. |
 
 ## Metrics and traces
@@ -204,12 +194,9 @@ These values cannot be changed. They are listed here because applications, firew
 | Area | Value |
 |---|---|
 | Authorization Codes | Work for 1 minute. |
-| Pushed authorization requests | The `request_uri` must be used within 1 minute; from then on the User has 30 minutes to sign in and consent. |
 | ID Tokens | Valid for 5 minutes. |
 | CORS | The allowed origins (from the Redirect URIs of enabled Clients) are cached for 1 minute. |
-| DPoP | The `iat` of a proof may lie at most 1 minute before or after the server's time. An accepted proof is remembered that long in `auth.dpop_proofs` to reject its reuse. |
 | Signing keys | RSA with 3072 bits. A key is published 2 days before it signs, signs for 90 days and stays published for 2 more days. Every instance maintains and reads the keys every minute. See [Rotate signing keys](../how-to/rotate-signing-keys.md). |
-| Back-channel logout | Each instance looks for due notifications every 5 seconds and sends up to 20 at the same time. A Client has 5 seconds to answer. Up to 10 attempts within 1 day after the Session ended: the first retry after 10 seconds, then twice as long each time, at most 1 hour. |
 | External identity providers | A request to a provider may take 10 seconds, including reading the whole response. Requests use the default proxy settings of the host and never follow redirects. |
 | Sign-in | 5 minutes after the password to complete the second factor. Sensitive changes to the own account need a sign-in within the last 10 minutes. A code by email works for 10 minutes and can be tried 5 times; a User gets at most 5 per hour, counted separately for browsers in which they signed in before and for all others. |
 | Invitations | The link works for 7 days. |

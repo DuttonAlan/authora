@@ -36,7 +36,7 @@ public sealed class DeleteUserService(
     ///     This is a soft delete: the User is set to <see cref="UserState.Deleted"/> and kept for history, with the
     ///     Email and Name anonymized, so the Email can be used by a new User.
     ///     The Security Stamp is rotated, so all Sessions and Refresh Tokens of the User become invalid. The Sessions
-    ///     and their Grants are revoked, and their Clients notified (back-channel logout).
+    ///     and their Grants are revoked.
     ///     The Consents, the authenticator app, the recovery codes, the passkeys and the linked accounts at identity
     ///     providers of the User are deleted, see <see cref="UserDeletion"/>.
     ///     Does nothing if the User does not exist or is already deleted.

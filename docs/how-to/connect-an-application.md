@@ -93,7 +93,6 @@ await HttpContext.SignOutAsync(
 
 To sign out of the application only and keep the Authora Session, sign out of the cookie scheme alone.
 
-To also be told when the User signs out at Authora or in another application, see [Receive back-channel logout](receive-back-channel-logout.md).
 
 ## Example: single-page application
 
@@ -142,7 +141,6 @@ The consent screen names your application, and the sign-in pages do too if you t
 | Authora shows *The request cannot be processed* | Unknown or disabled Client, or a `redirect_uri` that does not exactly match a registered one. Authora never redirects to an unregistered URI, so it shows the error itself. |
 | `error=invalid_scope` at the Redirect URI | The application asked for a Scope that is not allowed for the Client. |
 | `error=invalid_request` mentioning PKCE | `code_challenge` missing, or the method is not `S256`. |
-| `error=invalid_request` saying the Client must push the request | The Client or Authora requires pushed authorization requests; send the request to `/oauth/par` first. |
 | An error page about the `request_uri`, or *The request was already completed or has expired* | The `request_uri` was used before (e.g. a reload or a second tab after the sign-in finished), was not used within `expires_in`, or was sent with another `client_id`. Start a new sign-in. |
 | `invalid_client` from `/oauth/token` | Wrong or expired Secret, or both `client_secret_basic` and `client_secret_post` sent. |
 | `invalid_grant` from `/oauth/token` | The code expired (after 1 minute), was already used, or the `code_verifier` or `redirect_uri` does not match. A `code_verifier` sent for a code requested without `code_challenge` is rejected too. |

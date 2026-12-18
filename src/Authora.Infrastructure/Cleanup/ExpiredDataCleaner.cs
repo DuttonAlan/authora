@@ -18,12 +18,11 @@ namespace Authora.Infrastructure.Cleanup;
 
 /// <summary>
 ///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were
-///     revoked more than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
-///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain, as well as signing keys removed from the JWKS more than that ago.
+///     revoked more than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins and passkey challenges as soon
+///     as they expired, and audit events older than <see cref="CleanupOptions.AuditRetention"/> with their links of
+///     the hash chain, as well as signing keys removed from the JWKS more than that ago.
 /// </summary>
 /// <remarks>
-///     Grants approved in a Session that is not revoked are kept until it is, even without tokens, so the Clients that
-///     received tokens in the Session are still notified when it ends (back-channel logout).
 ///     Rows are deleted in batches of <see cref="CleanupOptions.BatchSize"/>, each in its own statement, so a large
 ///     backlog does not lock a table for long. The audit events are deleted in one transaction under the lock of
 ///     <see cref="Auditing.AuditChainSealer"/>. A run holds the advisory lock <see cref="AdvisoryLockKeys.Cleanup"/>,
@@ -135,18 +134,13 @@ public sealed class ExpiredDataCleaner(
             ids => context.RefreshTokens.Where(token => ids.Contains(token.Id)),
             cancellationToken);
 
-        // After the tokens: a Grant without tokens can no longer be used, and a revoked Grant has none left. A Grant
-        // approved in a Session that has not been revoked is kept nonetheless: it is the only record that its Client
-        // received tokens in the Session, and the Client must get a back-channel logout notification when the Session
-        // is revoked. It goes once the Session is revoked or deleted below, at most the Session lifetime later.
+        // After the tokens: a Grant without tokens can no longer be used, and a revoked Grant has none left.
         var grants = await DeleteInBatchesAsync(
             context.Grants
                 .Where(grant => grant.RevokedAt < cutoff
                     || (grant.CreatedAt < cutoff
                         && !context.AccessTokens.Any(token => token.GrantId == grant.Id)
                         && !context.RefreshTokens.Any(token => token.GrantId == grant.Id)))
-                .Where(grant => grant.SessionId == null
-                    || !context.Sessions.Any(session => session.Id == grant.SessionId && session.RevokedAt == null))
                 .Select(grant => grant.Id),
             ids => context.Grants.Where(grant => ids.Contains(grant.Id)),
             cancellationToken);
@@ -210,23 +204,6 @@ public sealed class ExpiredDataCleaner(
 
         logger.PasskeyChallengesDeleted(passkeyChallenges, now);
 
-        // Without the retention as well: an expired or consumed pushed authorization request can never be used again.
-        var pushedRequests = await DeleteInBatchesAsync(
-            context.PushedAuthorizationRequests
-                .Where(request => request.ExpiresAt < now || request.ConsumedAt != null)
-                .Select(request => request.Id),
-            ids => context.PushedAuthorizationRequests.Where(request => ids.Contains(request.Id)),
-            cancellationToken);
-
-        logger.PushedAuthorizationRequestsDeleted(pushedRequests, now);
-
-        // Without the retention as well: a DPoP proof that expired is rejected for its age, so its record is not needed.
-        var dpopProofs = await DeleteInBatchesAsync(
-            context.UsedDpopProofs.Where(proof => proof.ExpiresAt < now).Select(proof => proof.Id),
-            ids => context.UsedDpopProofs.Where(proof => ids.Contains(proof.Id)),
-            cancellationToken);
-
-        logger.DpopProofsDeleted(dpopProofs, now);
 
         var auditCutoff = now - options.Value.AuditRetention;
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);

@@ -15,9 +15,9 @@ namespace Authora.Core.Application.Account.SignOutOtherSessions;
 ///     devices</i>).
 /// </summary>
 /// <remarks>
-///     Like a sign-out on each device, the Grants approved in the ended Sessions are revoked with them, and Clients
-///     with a Back-Channel Logout URI that received tokens in them are notified, see <see cref="SessionRevoker"/>. Unlike
-///     a password change, the Security Stamp stays, so Grants approved in the current Session keep working.
+///     Like a sign-out on each device, the Grants approved in the ended Sessions are revoked with them, see
+///     <see cref="SessionRevoker"/>. Unlike a password change, the Security Stamp stays, so Grants approved in the
+///     current Session keep working.
 /// </remarks>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to save the audit events.</param>
 /// <param name="sessionRevoker">Revokes the Sessions and their Grants and notifies their Clients.</param>

@@ -391,11 +391,9 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
         var clientId = await CreateServiceAsync();
         var host = $"https://{Guid.NewGuid():N}.example.com/";
         var identifier = host + new string('r', 1900);
-        var logoutUri = host + new string('b', 1900);
 
         using (var response = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{clientId}", adminToken, new
         {
-            backchannelLogoutUri = logoutUri,
             resourceIdentifier = identifier,
             requiresResourceIndicator = true
         }))
@@ -406,7 +404,7 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
         var details = await GetAuditDetailsAsync(clientId, AuditEventTypes.Clients.Updated);
 
         Assert.Contains($"resource parameter required, Access Token format Opaque, maximum JWT Access Token lifetime 900 s, Resource Identifier '{identifier[..300]}…' (shortened)", details, StringComparison.Ordinal);
-        Assert.Contains($"Back-Channel Logout URI '{logoutUri[..300]}…' (shortened)", details, StringComparison.Ordinal);
+
     }
 
     [Fact]

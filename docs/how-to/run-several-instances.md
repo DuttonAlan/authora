@@ -8,7 +8,7 @@ A runnable example with two instances behind Caddy is in [`examples/several-inst
 
 Every instance needs:
 
-- **The same database.** All state lives in PostgreSQL: Sessions, codes, tokens, Grants, Consents, used DPoP proofs, the audit log and the back-channel logout outbox. Give every instance the same connection string.
+- **The same database.** All state lives in PostgreSQL: Sessions, codes, tokens, Grants, Consents and the audit log. Give every instance the same connection string.
 - **The same Data Protection keys.** They protect the antiforgery tokens of the sign-in and consent forms, the cookies of the admin interface and of a sign-in through an external identity provider, the signing keys in the database, the secrets of authenticator apps and the Client Secrets of identity providers. Put `Authora:DataProtection:KeysPath` on a volume that every instance mounts, and give every instance the same certificate, see [Persist Data Protection keys](persist-data-protection-keys.md). Without a shared directory, a form loaded from one instance fails when it is sent to another, and administrators are signed out whenever the load balancer picks another instance. Outside `Development`, an instance without `KeysPath` does not start.
 - **The same settings**, above all `Authora:OAuth:Issuer` and `AllowedHosts`. The Issuer is the public URL of the load balancer, not of an instance.
 
@@ -61,7 +61,6 @@ Every instance runs the same background services. Work that must happen once tak
 | Seeding at startup | Every instance | Advisory lock: instances that start at the same time seed one after another; the later ones find everything in place. |
 | Sealing the audit log into the hash chain | Every instance, every 5 seconds | Advisory lock: one chain without gaps or forks. |
 | Cleanup of expired data | Every instance, every hour | Advisory lock for the whole run: an instance that finds a run in progress skips its own (log event 8009). |
-| Back-channel logout delivery | Every instance, every 5 seconds | Notifications are claimed with `SKIP LOCKED`: each is sent by one instance. |
 | Maintaining the signing keys (first key, next key, promotion, removal) | Every instance, at startup and every minute | Advisory lock: one instance changes the key set at a time; an instance that finds it held skips its run (log event 25015). Every instance then reads the keys again. |
 | Sending queued emails and password reset links | The instance that queued them | In memory, see [step 4](#_4-let-instances-shut-down-cleanly). |
 

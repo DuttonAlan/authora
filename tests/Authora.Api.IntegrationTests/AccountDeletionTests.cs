@@ -58,12 +58,11 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
     }
 
     [Fact]
-    public async Task Delete_AnonymizesTheUser_RevokesEverything_NotifiesClients_AndSendsANotice()
+    public async Task Delete_AnonymizesTheUser_RevokesEverything_AndSendsANotice()
     {
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         var session = await factory.CreateSessionAsync(userId);
-        var sessionId = await GetSessionIdAsync(session);
-        var (clientId, redirectUri, logoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
         var providerId = (await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create(), $"IdP {Guid.NewGuid():N}")).Id;
         await factory.LinkExternalIdentityAsync(userId, providerId, $"subject-{Guid.NewGuid():N}");
 
@@ -118,18 +117,6 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
             Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
         }
 
-        // The Client of the first Session learns that it ended.
-        await factory.DeliverBackchannelLogoutsAsync();
-        var received = Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(logoutUri));
-        var (_, claims) = await AuthorizationCodeFlow.VerifyIdTokenAsync(_client, received.LogoutToken!);
-        Assert.Equal(userId.ToString(), claims.GetProperty("sub").GetString());
-
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var sid = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Sessions
-                .Where(s => s.Id == sessionId).Select(s => s.Sid).SingleAsync(Cancellation);
-            Assert.Equal(sid, claims.GetProperty("sid").GetString());
-        }
 
         // The notice goes to the address the account had.
         var notice = Assert.Single(await factory.EmailSender.WaitForAsync(email));
@@ -368,29 +355,7 @@ public sealed class AccountDeletionTests(AuthoraApiFactory factory) : IClassFixt
         return response.StatusCode;
     }
 
-    private async Task<(Guid ClientId, string RedirectUri, string LogoutUri)> CreateClientWithBackchannelLogoutAsync()
-    {
-        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
-        var logoutUri = redirectUri.Replace("/callback", "/backchannel-logout", StringComparison.Ordinal);
 
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-        var client = await context.Clients.SingleAsync(client => client.Id == clientId, Cancellation);
-
-        client.SetBackchannelLogoutUri(logoutUri, allowHttp: false);
-        await context.SaveChangesAsync(Cancellation);
-
-        return (clientId, redirectUri, logoutUri);
-    }
-
-    private async Task<Guid> GetSessionIdAsync(string sessionToken)
-    {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-        var hash = scope.ServiceProvider.GetRequiredService<Core.Abstractions.ISecretHasher>().Hash(sessionToken);
-
-        return await context.Sessions.Where(session => session.TokenHash == hash).Select(session => session.Id).SingleAsync(Cancellation);
-    }
 
     private async Task<User> GetUserAsync(Guid userId)
     {

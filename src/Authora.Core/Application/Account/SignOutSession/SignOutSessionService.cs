@@ -14,9 +14,8 @@ namespace Authora.Core.Application.Account.SignOutSession;
 ///     The Service for a signed-in User to end their Session on another device, e.g. a lost phone or a shared computer.
 /// </summary>
 /// <remarks>
-///     Like a sign-out there, the Grants approved in the Session are revoked with it, and Clients with a
-///     Back-Channel Logout URI that received tokens in it are notified, see <see cref="SessionRevoker"/>. The Session the
-///     User acts in stays; see <see cref="SignOutOtherSessions.SignOutOtherSessionsService"/> for all other Sessions.
+///     Like a sign-out there, the Grants approved in the Session are revoked with it, see <see cref="SessionRevoker"/>.
+///     The Session the User acts in stays; see <see cref="SignOutOtherSessions.SignOutOtherSessionsService"/> for all other Sessions.
 /// </remarks>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to find the Session.</param>
 /// <param name="sessionRevoker">Revokes the Session and its Grants and notifies its Clients.</param>

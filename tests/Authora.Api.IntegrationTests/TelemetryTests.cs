@@ -111,9 +111,9 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
 
         await AuthorizationCodeFlow.ExchangeAsync(_client, clientId, redirectUri, code);
 
-        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "access_token"), ("format", "opaque"), ("dpop", "false")));
-        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "refresh_token"), ("format", "opaque"), ("dpop", "false")));
-        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "id_token"), ("format", "jwt"), ("dpop", "false")));
+        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "access_token"), ("format", "opaque")));
+        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "refresh_token"), ("format", "opaque")));
+        Assert.Equal(1, Sum(issued, ("grant_type", "authorization_code"), ("token_type", "id_token"), ("format", "jwt")));
         Assert.Equal(3, Sum(issued));
     }
 

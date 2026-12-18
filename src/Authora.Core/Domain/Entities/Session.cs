@@ -39,8 +39,7 @@ public sealed class Session
     private const int SidBytes = 16;
 
     /// <summary>
-    ///     The Session ID of OpenID Connect: a random, opaque value, sent as <c>sid</c> in ID Tokens and Logout Tokens
-    ///     (OpenID Connect Back-Channel Logout 1.0), so Clients can tell which of their sessions ended. Not
+    ///     The Session ID of OpenID Connect: a random, opaque value, sent as <c>sid</c> in ID Tokens. Not
     ///     <see cref="Id"/>, whose Guid v7 reveals when the Session started.
     /// </summary>
     /// <remarks>

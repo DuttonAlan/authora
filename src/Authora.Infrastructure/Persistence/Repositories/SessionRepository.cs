@@ -106,7 +106,6 @@ public sealed class SessionRepository(AuthoraContext context) : ISessionReposito
 
         var ids = sessionIds.ToList();
 
-        // The Grants the back-channel logout notifies the Clients of, see BackchannelLogoutRepository.
         var clients = await context.Grants
             .AsNoTracking()
             .Where(grant => grant.SessionId != null && ids.Contains(grant.SessionId.Value))

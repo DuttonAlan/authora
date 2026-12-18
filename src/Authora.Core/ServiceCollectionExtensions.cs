@@ -44,7 +44,7 @@ using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
 using Authora.Core.Application.Users.RecoverAdministrator;
 using Authora.Core.Application.Authorization;
-using Authora.Core.Application.BackchannelLogout;
+
 using Authora.Core.Application.Clients;
 using Authora.Core.Application.Clients.AddPostLogoutRedirectUri;
 using Authora.Core.Application.Clients.AddRedirectUri;
@@ -79,10 +79,7 @@ using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
-using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Introspect;
-using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
-using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.SignInTarget;
@@ -320,11 +317,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<TokenIssuer>();
         serviceCollection.AddTransient<ApplicationClaimsReader>();
         serviceCollection.AddTransient<ValidateAuthorizationRequestService>();
-        serviceCollection.AddTransient<GetUiLocalesService>();
-        serviceCollection.AddTransient<PushAuthorizationRequestService>();
-        serviceCollection.AddTransient<ConsumePushedAuthorizationRequestService>();
-
-        serviceCollection.AddTransient<DpopProofValidator>();
         serviceCollection.AddTransient<ResourceAccessValidator>();
 
         serviceCollection.AddTransient<GetUserInfoService>();
@@ -336,7 +328,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<RotateSigningKeyService>();
         serviceCollection.AddTransient<RevokeSigningKeyService>();
 
-        serviceCollection.AddTransient<LogoutTokenIssuer>();
         serviceCollection.AddTransient<IdTokenHintReader>();
         serviceCollection.AddTransient<ValidateEndSessionRequestService>();
 

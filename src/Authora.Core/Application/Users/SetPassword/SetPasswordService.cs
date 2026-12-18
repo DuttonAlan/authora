@@ -36,7 +36,7 @@ public sealed class SetPasswordService(
 {
     /// <summary>
     ///     Sets a new password. This rotates the Security Stamp, which ends all Sessions and invalidates all tokens
-    ///     of the User. The Sessions are revoked explicitly, so their Clients are notified (back-channel logout).
+    ///     of the User. The Sessions are revoked explicitly, together with their Grants.
     /// </summary>
     /// <param name="id">Id of the User.</param>
     /// <param name="request">The request with the new password.</param>

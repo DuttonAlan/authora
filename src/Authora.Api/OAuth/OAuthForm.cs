@@ -82,16 +82,6 @@ internal sealed class OAuthForm
         return _form[name].Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList();
     }
 
-    /// <summary>
-    ///     Gets all values of a parameter as sent, including empty ones, e.g. to read an authorization request with
-    ///     <see cref="Core.Application.OAuth.Authorize.AuthorizationRequest.FromParameters"/>.
-    /// </summary>
-    /// <param name="name">The name of the parameter.</param>
-    /// <returns>The values in the order sent, or an empty list.</returns>
-    public IReadOnlyList<string?> GetValues(string name)
-    {
-        return _form[name].ToArray();
-    }
 
     /// <summary>
     ///     Gets the Client credentials from the Authorization header (<c>client_secret_basic</c>) or from the body

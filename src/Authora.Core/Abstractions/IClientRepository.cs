@@ -57,9 +57,8 @@ public interface IClientRepository
     ///     Starts the transaction for changing settings of a Client that are checked against each other and locks them
     ///     until the transaction ends, so that concurrent changes run one after the other and each checks the other
     ///     setting as saved: the API settings (<see cref="Client.ResourceIdentifier"/> and
-    ///     <see cref="Client.RequiresResourceIndicator"/>), and <see cref="Client.RequiresDpop"/> against the Redirect
-    ///     URI of the admin interface. Load the Client after this call. Joins the transaction of the request if there is
-    ///     one.
+    ///     <see cref="Client.RequiresResourceIndicator"/>). Load the Client after this call. Joins the transaction of the
+    ///     request if there is one.
     /// </summary>
     /// <param name="clientId">Id of the Client.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

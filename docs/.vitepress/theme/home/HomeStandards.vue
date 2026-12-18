@@ -6,7 +6,6 @@ import { withBase } from 'vitepress'
 const plans = [
   { name: 'Basic OP', modules: 35 },
   { name: 'RP-Initiated Logout OP', modules: 11 },
-  { name: 'Back-Channel Logout OP', modules: 2 },
 ]
 
 const total = plans.reduce((sum, plan) => sum + plan.modules, 0)
@@ -31,7 +30,6 @@ const groups = [
       { id: 'Core 1.0', name: 'ID Tokens and UserInfo' },
       { id: 'Discovery 1.0', name: 'openid-configuration' },
       { id: 'RP-Initiated Logout 1.0', name: 'Sign-out from apps' },
-      { id: 'Back-Channel Logout 1.0', name: 'Sign-out notifications' },
     ],
   },
   {

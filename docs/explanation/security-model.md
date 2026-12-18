@@ -59,9 +59,7 @@ A code or Refresh Token used twice revokes the whole Grant, because Authora cann
 
 ### Signing out ends what the sign-in gave
 
-When a Session is ended on purpose (signing out, signing out another device at `/account/security`, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction, and applications with a Back-Channel Logout URI are told. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
-
-The notifications carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators can set the URI.
+When a Session is ended on purpose (signing out, signing out another device at `/account/security`, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
 
 ### Users see where they are signed in
 
@@ -76,13 +74,13 @@ A User downloads what Authora keeps about them at `/account/data` and deletes th
 - **Both need the person, not just their browser.** They ask for a sign-in within the last 10 minutes, and for the User's second factor if they have one (a step-up). The export shows where and when the User signed in, so a taken-over Session alone must not get it.
 - **The export reveals nothing that signs in.** It contains no password, code, key or hash, only names, dates and addresses, so a stolen file cannot be turned into access. Of events where an administrator acted, it leaves out who and from where: that is the administrator's data, not the User's. Downloads are limited per User and recorded as `user.data-exported`, so repeated scraping stands out.
 - **Deleting also needs the Email typed out**, because it is final. A notice goes to the address the account had, so the owner learns of a deletion they did not make. The last administrator cannot delete themselves, under the same lock as every privilege change, so Authora is never left without one.
-- **Deleting ends everything at once.** It is the same soft delete an administrator uses: Sessions, Grants and tokens are revoked in one transaction and applications are told by back-channel logout; passkeys, the authenticator app, recovery codes and linked accounts are removed, so they cannot be reused; the name and Email are replaced, so the address is free for a new account. The audit log keeps the User Id, because it is insert-only by design and must still explain what happened.
+- **Deleting ends everything at once.** It is the same soft delete an administrator uses: Sessions, Grants and tokens are revoked in one transaction; passkeys, the authenticator app, recovery codes and linked accounts are removed, so they cannot be reused; the name and Email are replaced, so the address is free for a new account. The audit log keeps the User Id, because it is insert-only by design and must still explain what happened.
 
 Organizations that manage accounts centrally turn self-service deletion off in the registration policy (`allowAccountDeletion`); the export stays available. It is on by default.
 
 ### Outgoing requests stay out of your network
 
-Authora sends HTTP requests to two kinds of addresses that administrators choose: Back-Channel Logout URIs and external identity providers. A third, the service that knows breached passwords, is set by the operator and off by default. None of them follows redirects, and all refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `AllowPrivateNetworks` turns this off for each kind separately; if you use it, restrict Authora's outgoing traffic.
+Authora sends HTTP requests to the external identity providers that administrators add, and to the service that knows breached passwords, which the operator sets and which is off by default. Neither follows redirects, and both refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `Authora:ExternalSignIn:AllowPrivateNetworks` turns this off for identity providers; if you use it, restrict Authora's outgoing traffic.
 
 ### Breached passwords are refused without sending them
 
@@ -194,7 +192,6 @@ Every change is recorded in the same transaction as the change itself, and event
 - Multi-factor authentication is required for administrators by default, but not for other Users. Require it for [everyone](../how-to/configure-sign-in.md) or for single Clients, see [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md); other applications can check `acr` and `amr` in the ID Token. TOTP codes can still be phished in real time by a proxy that relays them at once; passkeys cannot, because the browser only uses them on Authora's own origin. The recovery codes of Users with passkeys can be phished too, but a sign-in with one does not reach the level `phr`. With email delivery configured, the mailbox is a second way in through the password reset: protect it as well as the password, or turn the self-service reset off (`Authora:PasswordReset:SelfServiceEnabled`).
 - Codes sent by email can be phished, and are only as safe as the mailbox. They never count as a second factor.
 - Reset requests from the sign-in page and the emails sent in the background are kept in memory and lost if the server stops before they are handled; the User asks again.
-- A back-channel logout that cannot be delivered within a day is given up (audit event `client.backchannel-logout-failed`); the application keeps its own session until it ends. Its tokens are revoked either way.
 - `prompt=login` and `max_age` travel through the browser and can be stripped. Clients that need a recent sign-in must check `auth_time` themselves.
 - A script running on the admin interface could act as the signed-in administrator while the page is open, like on any web application. The Content Security Policy is what keeps such scripts out.
 - Someone with write access to the database can change audit events in the few seconds before they are sealed, or rebuild the whole chain. Only the checkpoints in a separate log system reveal a rebuilt chain.

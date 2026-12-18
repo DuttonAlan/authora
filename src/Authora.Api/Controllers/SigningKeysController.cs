@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Authora.Api.Controllers;
 
 /// <summary>
-///     Provides the Endpoints to see the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, and to rotate
+///     Provides the Endpoints to see the keys that sign ID Tokens and JWT Access Tokens, and to rotate
 ///     and revoke the keys Authora manages itself.
 /// </summary>
 /// <param name="getService">The Service to get the keys.</param>

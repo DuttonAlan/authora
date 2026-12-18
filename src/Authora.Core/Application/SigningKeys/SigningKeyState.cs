@@ -12,7 +12,7 @@ public enum SigningKeyState
     /// <summary>Published in the JWKS, but does not sign yet.</summary>
     Next,
 
-    /// <summary>The one key that signs ID Tokens, Logout Tokens and JWT Access Tokens.</summary>
+    /// <summary>The one key that signs ID Tokens and JWT Access Tokens.</summary>
     Active,
 
     /// <summary>No longer signs, but stays published until the tokens it signed have expired.</summary>

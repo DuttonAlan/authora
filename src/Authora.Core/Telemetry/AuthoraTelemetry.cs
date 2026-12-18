@@ -99,10 +99,6 @@ public static class AuthoraTelemetry
         /// </summary>
         public const string ExternalSignInCallback = "ExternalSignInCallback";
 
-        /// <summary>
-        ///     The delivery of one Logout Token to a Client's Back-Channel Logout URI.
-        /// </summary>
-        public const string BackchannelLogoutDelivery = "BackchannelLogoutDelivery";
 
         /// <summary>
         ///     The sealing of a batch of audit events into the hash chain.

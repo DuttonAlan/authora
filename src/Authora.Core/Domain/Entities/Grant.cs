@@ -68,8 +68,7 @@ public sealed class Grant
 
     /// <summary>
     ///     Id of the <see cref="Session"/> in which the User approved the request, or <see langword="null"/> for a Grant
-    ///     of the Client itself and for Grants from before it was recorded. When the Session ends, the Grant is revoked
-    ///     and its Client notified (OpenID Connect Back-Channel Logout 1.0).
+    ///     of the Client itself and for Grants from before it was recorded. When the Session ends, the Grant is revoked.
     /// </summary>
     /// <remarks>
     ///     Not a foreign key: the cleanup may delete an ended Session before the Grant.

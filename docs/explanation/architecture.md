@@ -85,7 +85,6 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 | Cleanup | Deletes expired and revoked codes, tokens, Grants and Sessions after a retention period, and old audit events. |
 | Audit chain sealer | Seals new audit events into the hash chain every few seconds. |
 | Signing key maintenance | Creates, promotes, retires and removes signing keys on schedule, and reads them again on every instance. |
-| Back-channel logout delivery | Sends the Logout Tokens of ended Sessions to the Clients. |
 | Email delivery | Sends emails queued in memory, e.g. verification links, and handles password reset and registration requests. |
 
 ## Instances and background work
@@ -93,10 +92,9 @@ A Session cookie alone never grants access to the admin API. Even the admin inte
 Authora runs as one or several identical instances against one database. There is no leader: every instance runs every background service, and work that must happen once is coordinated in PostgreSQL rather than in the instances.
 
 - **Advisory locks** make the work wait or skip: seeding at startup waits for the instance that seeds first; the sealing of the audit log runs under one lock, so the chain has no gaps or forks; a cleanup run holds a lock for its whole duration, and an instance that finds it held skips its run; the maintenance of the signing keys runs under a lock, so only one instance changes them at a time.
-- **`FOR UPDATE SKIP LOCKED`** spreads the back-channel logout outbox over the instances: each instance claims a batch of due notifications, and a notification claimed by one is invisible to the others until its claim expires.
 - **Per instance** are the in-memory rate limits, the email queues (an instance sends what it queued, and sends the rest before it stops), the loaded signing keys, and short-lived caches of the Branding and of the CORS origins.
 
-Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents, used DPoP proofs) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
+Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
 
 ## Observability
 

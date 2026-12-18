@@ -826,9 +826,7 @@
   <data name="The request cannot be processed" xml:space="preserve">
     <value>Die Anfrage kann nicht verarbeitet werden</value>
   </data>
-  <data name="The request was already completed or has expired. Return to the application and start again." xml:space="preserve">
-    <value>Die Anfrage wurde bereits abgeschlossen oder ist abgelaufen. Kehren Sie zur Anwendung zurück und starten Sie den Vorgang erneut.</value>
-  </data>
+
   <data name="The setup has expired. Remove the entry from your app, then scan the new QR code." xml:space="preserve">
     <value>Die Einrichtung ist abgelaufen. Entfernen Sie den Eintrag aus Ihrer App und scannen Sie anschließend den neuen QR-Code.</value>
   </data>

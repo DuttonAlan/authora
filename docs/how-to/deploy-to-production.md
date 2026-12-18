@@ -129,7 +129,6 @@ If a firewall restricts what Authora may reach, allow the connections of the fea
 |---|---|
 | The database | Always. |
 | The SMTP server, port 587 or 465 | [Email](#email) |
-| The hosts of the Back-Channel Logout URIs, HTTPS | [Back-channel logout](receive-back-channel-logout.md) |
 | The external identity providers, HTTPS | [External identity providers](add-an-external-identity-provider.md) |
 | `api.pwnedpasswords.com`, HTTPS | [Breached passwords](#breached-passwords) |
 | The OpenTelemetry collector | [Metrics and traces](monitor-authora.md) |

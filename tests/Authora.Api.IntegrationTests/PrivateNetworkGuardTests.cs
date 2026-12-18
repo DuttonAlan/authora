@@ -9,7 +9,7 @@ using Authora.Infrastructure.Security;
 namespace Authora.Api.IntegrationTests;
 
 /// <summary>
-///     Checks that requests to URLs administrators configure (Back-Channel Logout URIs, Issuers of identity providers)
+///     Checks that requests to URLs administrators configure (the Issuers of identity providers)
 ///     cannot reach loopback, private and link-local addresses unless private networks are allowed.
 /// </summary>
 public sealed class PrivateNetworkGuardTests

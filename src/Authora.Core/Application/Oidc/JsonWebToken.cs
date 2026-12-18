@@ -15,15 +15,11 @@ internal static class JsonWebToken
 {
     /// <summary>
     ///     The <c>typ</c> header of ID Tokens. Every other kind of JWT signed with the same keys needs its own type,
-    ///     e.g. <c>at+jwt</c> for Access Tokens (RFC 9068) or <c>logout+jwt</c> for Logout Tokens, so that a token of
-    ///     one kind is never accepted as another (RFC 8725, Section 3.11).
+    ///     e.g. <c>at+jwt</c> for Access Tokens (RFC 9068), so that a token of one kind is never accepted as another
+    ///     (RFC 8725, Section 3.11).
     /// </summary>
     public const string IdTokenType = "JWT";
 
-    /// <summary>
-    ///     The <c>typ</c> header of Logout Tokens (OpenID Connect Back-Channel Logout 1.0, Section 2.4).
-    /// </summary>
-    public const string LogoutTokenType = "logout+jwt";
 
     /// <summary>
     ///     The <c>typ</c> header of JWT Access Tokens (RFC 9068, Section 2.1).

@@ -37,7 +37,7 @@ internal static class TelemetryServiceCollectionExtensions
     ];
 
     // Attributes of the ASP.NET Core and HttpClient spans that can contain personal data: the path can contain a User
-    // Id (e.g. /api/users/{id}), the full URL of an outgoing request (e.g. a Back-Channel Logout URI) its path, and the
+    // Id (e.g. /api/users/{id}), the full URL of an outgoing request (e.g. to an identity provider) its path, and the
     // address is the IP address of the caller. The route template (http.route) stays. The query string is redacted by
     // the instrumentation and removed here too.
     internal static readonly string[] RemovedRequestAttributes =

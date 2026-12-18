@@ -263,12 +263,6 @@ public static class AuditEventTypes
         ///     A consumed Refresh Token was used again. Its Grant was revoked.
         /// </summary>
         public const string RefreshTokenReused = "oauth.refresh-token-reused";
-
-        /// <summary>
-        ///     A DPoP proof (RFC 9449) that was already accepted was sent again, at the token endpoint or with an Access
-        ///     Token. The request was rejected. The Details name the thumbprint of the proof's key, never the proof.
-        /// </summary>
-        public const string DpopProofReplayed = "oauth.dpop-proof-replayed";
     }
 
     /// <summary>
@@ -498,15 +492,6 @@ public static class AuditEventTypes
         ///     the Grant, the Scopes and the expiry, never the token.
         /// </summary>
         public const string TokenIssued = "client.token-issued";
-
-        /// <summary>
-        ///     Authora gave up sending a Logout Token to the Back-Channel Logout URI of a Client after the last attempt,
-        ///     or without sending once it was older than a day or the URI does not use
-        ///     HTTPS while HTTP is not allowed. Recorded with <see cref="Domain.Enums.AuditOutcome.Failed"/>.
-        ///     The Details name the User, the number of attempts and the last error, never the token. The Client may
-        ///     still consider the User signed in.
-        /// </summary>
-        public const string BackchannelLogoutFailed = "client.backchannel-logout-failed";
     }
 
     /// <summary>
@@ -576,7 +561,7 @@ public static class AuditEventTypes
         /// <summary>A key was generated and published; the Details name when it starts to sign.</summary>
         public const string Created = "signing-key.created";
 
-        /// <summary>A key started to sign ID Tokens, Logout Tokens and JWT Access Tokens.</summary>
+        /// <summary>A key started to sign ID Tokens and JWT Access Tokens.</summary>
         public const string Activated = "signing-key.activated";
 
         /// <summary>A key stopped signing because a newer one took over; it stays published for a while.</summary>

@@ -35,7 +35,7 @@ public sealed class DeactivateUserService(
     /// </summary>
     /// <remarks>
     ///     The Security Stamp is rotated, so all Sessions and Refresh Tokens of the User become invalid. The Sessions
-    ///     and their Grants are revoked, and their Clients notified (back-channel logout).
+    ///     and their Grants are revoked.
     ///     Does nothing if the User is already deactivated.
     /// </remarks>
     /// <param name="id">Id of the User.</param>

@@ -95,8 +95,7 @@ The gauges `authora.sessions.active` and `authora.audit.unsealed_events` are rea
 |---|---|---|
 | Failed sign-ins | `sum(rate(authora_sign_ins_total{result="failed"}[5m])) > 1` for 10 minutes | Password guessing or credential stuffing across many accounts. |
 | Lockouts | `sum(increase(authora_lockouts_total[15m])) > 5` | Guessing against particular Users. |
-| Token reuse | `sum by (kind) (increase(authora_token_reuse_detected_total[5m])) > 0` | A stolen Authorization Code or Refresh Token (its Grant was revoked) or a replayed DPoP proof. Look up the audit events `oauth.authorization-code-reused`, `oauth.refresh-token-reused` and `oauth.dpop-proof-replayed`. |
-| Back-channel logout given up | `sum(increase(authora_backchannel_logout_deliveries_total{result="given_up"}[15m])) > 0` | A Client was not told that a Session ended; see [Receive back-channel logout](receive-back-channel-logout.md). |
+| Token reuse | `sum by (kind) (increase(authora_token_reuse_detected_total[5m])) > 0` | A stolen Authorization Code or Refresh Token (its Grant was revoked). Look up the audit events `oauth.authorization-code-reused` and `oauth.refresh-token-reused`. |
 | Unsealed audit backlog | `max(authora_audit_unsealed_events) > 1000` for 10 minutes | The hash chain of the audit log falls behind; see [Check the integrity of the audit log](verify-the-audit-log.md). |
 
 Keep alerting on the [log events worth alerting on](../reference/log-events.md#events-worth-alerting-on) as well: the logs cover events, such as a signing key that cannot be decrypted, that have no metric.

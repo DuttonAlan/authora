@@ -14,22 +14,15 @@ namespace Authora.Core.Application.OAuth.SignInTarget;
 ///     The Service to find the application a User signs in to from the authorization request they came with.
 /// </summary>
 /// <remarks>
-///     Only reads: unlike <see cref="ValidateAuthorizationRequestService"/>, it does not start the interaction of a
-///     pushed authorization request and logs nothing, because the sign-in page only shows the result. It returns only
-///     what an administrator configured: the Name of an enabled Client and the origin of one of its registered Redirect
+///     Only reads: unlike <see cref="ValidateAuthorizationRequestService"/>, it logs nothing, because the sign-in page
+///     only shows the result. It returns only what an administrator configured: the Name of an enabled Client and the origin of one of its registered Redirect
 ///     URIs. Text from the request itself is never shown, so a crafted link cannot name another application.
 /// </remarks>
 /// <param name="clientRepository">An Instance of a IClientRepository to find the Client.</param>
 /// <param name="clientLogoRepository">An Instance of a IClientLogoRepository to find the logo of the Client.</param>
-/// <param name="pushedAuthorizationRequestRepository">An Instance of a IPushedAuthorizationRequestRepository to read a pushed request.</param>
-/// <param name="secretHasher">Hashes the request_uri, which is stored as a hash.</param>
-/// <param name="timeProvider">The current time.</param>
 public sealed class GetSignInTargetService(
     IClientRepository clientRepository,
-    IClientLogoRepository clientLogoRepository,
-    IPushedAuthorizationRequestRepository pushedAuthorizationRequestRepository,
-    ISecretHasher secretHasher,
-    TimeProvider timeProvider)
+    IClientLogoRepository clientLogoRepository)
 {
     /// <summary>
     ///     Finds the application of an authorization request.
@@ -47,23 +40,6 @@ public sealed class GetSignInTargetService(
         }
 
         var redirectUri = request.RedirectUri;
-
-        // A pushed request (RFC 9126) carries its parameters in the stored request, not in the URL.
-        if (request.RequestUri is not null)
-        {
-            var pushed = await pushedAuthorizationRequestRepository.GetPushedAuthorizationRequestByHash(
-                secretHasher.Hash(request.RequestUri),
-                cancellationToken);
-
-            if (pushed is null || pushed.ClientId != clientId || pushed.ConsumedAt is not null
-                || !pushed.IsUsable(timeProvider.GetUtcNow().UtcDateTime))
-            {
-                return null;
-            }
-
-            redirectUri = pushed.GetValues("redirect_uri") is [var stored] ? stored : null;
-        }
-
         var client = await clientRepository.GetClientById(clientId, cancellationToken);
 
         if (client is null || client.Status != ClientStatus.Enabled)

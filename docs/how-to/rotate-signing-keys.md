@@ -1,6 +1,6 @@
 # Rotate signing keys
 
-Authora signs ID Tokens, Logout Tokens and [JWT Access Tokens](validate-jwt-access-tokens.md) with an RSA key. It generates its keys itself, publishes them, rotates them on a schedule and retires them, without a restart and without breaking tokens already issued. This guide explains the schedule and shows how to rotate early and what to do if a key is compromised.
+Authora signs ID Tokens and [JWT Access Tokens](validate-jwt-access-tokens.md) with an RSA key. It generates its keys itself, publishes them, rotates them on a schedule and retires them, without a restart and without breaking tokens already issued. This guide explains the schedule and shows how to rotate early and what to do if a key is compromised.
 
 Opaque Access Tokens and Refresh Tokens are not signed, so rotating keys never affects them.
 

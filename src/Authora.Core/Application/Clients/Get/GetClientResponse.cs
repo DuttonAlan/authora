@@ -16,16 +16,13 @@ namespace Authora.Core.Application.Clients.Get;
 /// <param name="IsFirstParty" example="false">Whether the Client is first-party, so Users are not asked for consent.</param>
 /// <param name="IsPkceOptional" example="false">Whether the Client may send authorization requests without PKCE. Only possible for Confidential Clients.</param>
 /// <param name="RequiresMfa" example="false">Whether Users must sign in with multi-factor authentication to use the Client.</param>
-/// <param name="RequiresPushedAuthorizationRequests" example="false">Whether the Client must push its authorization requests to POST /oauth/par (RFC 9126). Authora:OAuth:RequirePushedAuthorizationRequests requires it for all Clients.</param>
-/// <param name="RequiresDpop" example="false">Whether every token request of the Client must carry a DPoP proof (RFC 9449), so all its Access Tokens are bound to its key.</param>
-/// <param name="IsAdminInterface" example="false">Whether the Client is the Client of the admin interface (a Public Client with the Redirect URI {Issuer}/admin/callback), for which DPoP cannot be required.</param>
+/// <param name="IsAdminInterface" example="false">Whether the Client is the Client of the admin interface (a Public Client with the Redirect URI {Issuer}/admin/callback).</param>
 /// <param name="GrantTypes" example="[&quot;authorization_code&quot;, &quot;refresh_token&quot;]">Allowed Grant Types.</param>
 /// <param name="AccessTokenTTL" example="3600">Lifetime of Access Tokens in seconds.</param>
 /// <param name="RefreshTokenTTL" example="86400">Lifetime of Refresh Tokens in seconds.</param>
 /// <param name="RedirectUris" example="[&quot;https://shop.example.com/callback&quot;]">Registered Redirect URIs.</param>
 /// <param name="PostLogoutRedirectUris" example="[&quot;https://shop.example.com/signed-out&quot;]">Registered Post-logout Redirect URIs, for RP-initiated logout.</param>
-/// <param name="BackchannelLogoutUri" example="https://shop.example.com/backchannel-logout">Back-Channel Logout URI, to which Authora sends a Logout Token when a Session ends in which the Client received tokens, or null.</param>
-/// <param name="BackchannelLogoutSessionRequired" example="false">Whether the Client requires the sid claim in Logout Tokens. Authora always sends it.</param>
+
 /// <param name="ResourceIdentifier" example="https://api.example.com">Resource Identifier (RFC 8707) that makes the Client an API, named by other Clients with the resource parameter, or null.</param>
 /// <param name="RequiresResourceIndicator" example="false">Whether Access Tokens are only meant for the API if the resource parameter named it.</param>
 /// <param name="AccessTokenFormat" example="Opaque">Format of the Access Tokens the API receives: Opaque, or Jwt (RFC 9068) for tokens meant for exactly this API.</param>
@@ -47,16 +44,13 @@ public sealed record GetClientResponse(
     bool IsFirstParty,
     bool IsPkceOptional,
     bool RequiresMfa,
-    bool RequiresPushedAuthorizationRequests,
-    bool RequiresDpop,
     bool IsAdminInterface,
     IReadOnlyList<string> GrantTypes,
     int AccessTokenTTL,
     int RefreshTokenTTL,
     IReadOnlyList<string> RedirectUris,
     IReadOnlyList<string> PostLogoutRedirectUris,
-    string? BackchannelLogoutUri,
-    bool BackchannelLogoutSessionRequired,
+
     string? ResourceIdentifier,
     bool RequiresResourceIndicator,
     AccessTokenFormat AccessTokenFormat,

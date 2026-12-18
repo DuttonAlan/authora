@@ -25,7 +25,7 @@ using Authora.Core;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.AdminUi;
-using Authora.Core.Application.BackchannelLogout;
+
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Localization;
@@ -157,9 +157,7 @@ dataProtection.Apply(builder.Services.AddDataProtection().SetApplicationName("Au
 builder.Services.AddOptions<OAuthOptions>()
     .Bind(builder.Configuration.GetSection(OAuthOptions.SectionName))
     .ValidateOnStart();
-builder.Services.AddOptions<BackchannelLogoutOptions>()
-    .Bind(builder.Configuration.GetSection(BackchannelLogoutOptions.SectionName))
-    .ValidateOnStart();
+
 builder.Services.AddOptions<SignInOptions>()
     .Bind(builder.Configuration.GetSection(SignInOptions.SectionName))
     .ValidateOnStart();
@@ -321,7 +319,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 
 // After the authentication, which tells the language the signed-in User chose, and after the rate limits: choosing the
-// language can read the form and a pushed request, which a rejected request must not cause.
+// language can read the form, which a rejected request must not cause.
 app.UsePageLocalization();
 app.UseAuthorization();
 

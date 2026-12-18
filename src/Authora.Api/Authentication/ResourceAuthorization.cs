@@ -2,17 +2,13 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Application.OAuth;
-using Authora.Core.Application.OAuth.Dpop;
-
 using Microsoft.Net.Http.Headers;
 
 namespace Authora.Api.Authentication;
 
 /// <summary>
 ///     Reads the Access Token of a request to a resource of Authora (UserInfo, admin API) from the Authorization header,
-///     sent as <c>Bearer</c> (RFC 6750) or <c>DPoP</c> with a proof (RFC 9449, Section 7), and writes the
-///     <c>WWW-Authenticate</c> challenges.
+///     sent as <c>Bearer</c> (RFC 6750), and writes the <c>WWW-Authenticate</c> challenges.
 /// </summary>
 internal static class ResourceAuthorization
 {
@@ -22,88 +18,41 @@ internal static class ResourceAuthorization
     public const string BearerScheme = "Bearer";
 
     /// <summary>
-    ///     The scheme of DPoP-bound tokens, and the name of the header with the proof (RFC 9449).
-    /// </summary>
-    public const string DpopScheme = "DPoP";
-
-    /// <summary>
-    ///     The challenge of the DPoP scheme without an error, naming the accepted algorithms (RFC 9449, Section 7.1).
-    /// </summary>
-    public static readonly string DpopChallenge = $"{DpopScheme} algs=\"{string.Join(' ', DpopAlgorithms.All)}\"";
-
-    /// <summary>
-    ///     Reads the token, its scheme and the DPoP proofs of a request.
+    ///     Reads the Bearer token of a request.
     /// </summary>
     /// <param name="request">The request.</param>
-    /// <returns>The token and the proofs, or null if the request has no Authorization header of either scheme.</returns>
-    public static ResourceAccessRequest? Read(HttpRequest request)
+    /// <returns>The token, empty if the header has none, or null if the request has no Bearer Authorization header.</returns>
+    public static string? Read(HttpRequest request)
     {
         string? authorization = request.Headers.Authorization;
 
-        if (authorization is null)
+        if (authorization is null || !authorization.StartsWith(BearerScheme + " ", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        bool isDpop;
-
-        if (authorization.StartsWith(BearerScheme + " ", StringComparison.OrdinalIgnoreCase))
-        {
-            isDpop = false;
-        }
-        else if (authorization.StartsWith(DpopScheme + " ", StringComparison.OrdinalIgnoreCase))
-        {
-            isDpop = true;
-        }
-        else
-        {
-            return null;
-        }
-
-        var token = authorization[((isDpop ? DpopScheme : BearerScheme).Length + 1)..].Trim();
-
-        return new ResourceAccessRequest(
-            isDpop,
-            token,
-            ReadDpopProofs(request),
-            request.Method,
-            request.Path.HasValue ? request.Path.Value : "/");
+        return authorization[(BearerScheme.Length + 1)..].Trim();
     }
 
     /// <summary>
-    ///     The values of the <c>DPoP</c> header, one per header sent.
-    /// </summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The proofs; empty if the header was not sent.</returns>
-    public static IReadOnlyList<string> ReadDpopProofs(HttpRequest request)
-    {
-        return request.Headers[DpopScheme].Select(value => value ?? string.Empty).ToList();
-    }
-
-    /// <summary>
-    ///     Adds the challenges for a request without a token: both schemes are accepted.
+    ///     Adds the challenge for a request without a token (RFC 6750, Section 3).
     /// </summary>
     /// <param name="response">The response.</param>
-    public static void AppendChallenges(HttpResponse response)
+    public static void AppendChallenge(HttpResponse response)
     {
         response.Headers.Append(HeaderNames.WWWAuthenticate, BearerScheme);
-        response.Headers.Append(HeaderNames.WWWAuthenticate, DpopChallenge);
     }
 
     /// <summary>
-    ///     Adds the challenge for a rejected token or proof: under the DPoP scheme for errors of the proof and for
-    ///     tokens sent with that scheme, under the Bearer scheme otherwise.
+    ///     Adds the challenge for a rejected token (RFC 6750, Section 3).
     /// </summary>
     /// <param name="context">The HttpContext of the request.</param>
-    /// <param name="isDpop">Whether the token was sent with the DPoP scheme.</param>
-    /// <param name="error">The error code, see <see cref="OAuthErrors"/>.</param>
+    /// <param name="error">The error code, see <see cref="Core.Application.OAuth.OAuthErrors"/>.</param>
     /// <param name="description">The description, or null to send none.</param>
     /// <param name="parameters">Further parameters of the challenge, e.g. <c>scope="openid"</c>, or null.</param>
-    public static void AppendErrorChallenge(HttpContext context, bool isDpop, string error, string? description, string? parameters = null)
+    public static void AppendErrorChallenge(HttpContext context, string error, string? description, string? parameters = null)
     {
-        var dpop = isDpop || error == OAuthErrors.InvalidDpopProof;
-
-        var challenge = $"{(dpop ? DpopScheme : BearerScheme)} error=\"{error}\"";
+        var challenge = $"{BearerScheme} error=\"{error}\"";
 
         if (description is not null)
         {
@@ -113,11 +62,6 @@ internal static class ResourceAuthorization
         if (parameters is not null)
         {
             challenge += $", {parameters}";
-        }
-
-        if (dpop)
-        {
-            challenge += $", algs=\"{string.Join(' ', DpopAlgorithms.All)}\"";
         }
 
         context.Response.Headers.Append(HeaderNames.WWWAuthenticate, challenge);
