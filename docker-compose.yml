@@ -1,5 +1,6 @@
-# Runs Authora with PostgreSQL on https://localhost:8443 and a mail catcher on http://localhost:8025 for local evaluation.
-# Step by step: docs/tutorials/getting-started.md. For production: docs/how-to/deploy-to-production.md.
+# Builds Authora from this source and runs it with PostgreSQL on https://localhost:8443 and a mail catcher on
+# http://localhost:8025. To try out the latest release without building it: examples/quick-start/compose.yaml.
+# For production: docs/how-to/deploy-to-production.md.
 #
 # Before the first start:
 #   cp .env.example .env              # then set the passwords in .env

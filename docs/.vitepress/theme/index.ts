@@ -10,6 +10,7 @@ import HomeHero from './home/HomeHero.vue'
 import HomeValues from './home/HomeValues.vue'
 import HomeStandards from './home/HomeStandards.vue'
 import './custom.css'
+import './docs.css'
 import './home/home.css'
 
 export default {

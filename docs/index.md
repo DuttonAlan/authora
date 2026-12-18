@@ -29,11 +29,11 @@ footer: false
 </div>
 <ol class="run-steps" aria-label="Quickstart with Docker Compose">
 <li>
-<p class="run-step-title">Get the code</p>
+<p class="run-step-title">Get the Compose file</p>
 <div class="vp-doc">
 
 ```sh
-git clone https://github.com/DuttonAlan/Authora.git && cd Authora
+curl -O https://getauthora.dev/compose.yaml
 ```
 
 </div>
@@ -42,8 +42,10 @@ git clone https://github.com/DuttonAlan/Authora.git && cd Authora
 <p class="run-step-title">Set the passwords</p>
 <div class="vp-doc">
 
-```sh
-cp .env.example .env    # then set POSTGRES_PASSWORD and AUTHORA_ADMIN_PASSWORD
+```ini
+# .env, in the same folder
+POSTGRES_PASSWORD=a-long-random-password
+AUTHORA_ADMIN_PASSWORD=12-or-more-characters
 ```
 
 </div>
@@ -53,7 +55,7 @@ cp .env.example .env    # then set POSTGRES_PASSWORD and AUTHORA_ADMIN_PASSWORD
 <div class="vp-doc">
 
 ```sh
-docker compose up --build
+docker compose up
 ```
 
 </div>
@@ -62,7 +64,7 @@ docker compose up --build
 <p class="run-step-title">Sign in</p>
 <div class="run-step-text">
 
-Open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in with the administrator from `.env`. The [Getting started tutorial](tutorials/getting-started.md) walks through each step.
+Open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in as `admin@example.com` with the password from `.env`. The [Getting started tutorial](tutorials/getting-started.md) walks through each step.
 
 </div>
 </li>

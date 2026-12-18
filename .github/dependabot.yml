@@ -47,6 +47,6 @@ updates:
       interval: weekly
 
   - package-ecosystem: docker-compose
-    directory: /
+    directories: ["/", "/examples/quick-start"]
     schedule:
       interval: weekly

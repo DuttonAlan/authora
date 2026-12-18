@@ -81,15 +81,24 @@ sequenceDiagram
 One container image and a PostgreSQL database. Start it on your laptop with Docker Compose, then move the same image to production. You need Docker.
 
 ```sh
-git clone https://github.com/DuttonAlan/Authora.git && cd Authora
-
-cp .env.example .env    # then set POSTGRES_PASSWORD and AUTHORA_ADMIN_PASSWORD
-docker compose up --build
+mkdir authora && cd authora
+curl -O https://getauthora.dev/compose.yaml
 ```
 
-Open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in with the administrator from `.env`.
+Create a file `.env` next to it with two passwords of your choice:
 
-From there, the [ASP.NET Core example](examples/aspnet-core/README.md) is a small app you can sign in to, and [Your first application](docs/tutorials/first-application.md) shows each step of the protocol by hand. For production, use the published image `ghcr.io/duttonalan/authora` and follow [Deploy to production](docs/how-to/deploy-to-production.md).
+```ini
+POSTGRES_PASSWORD=a-long-random-database-password
+AUTHORA_ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
+```
+
+```sh
+docker compose up
+```
+
+Open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in as `admin@example.com` with the password from `.env`.
+
+From there, the [ASP.NET Core example](examples/aspnet-core/README.md) is a small app you can sign in to, and [Your first application](docs/tutorials/first-application.md) shows each step of the protocol by hand. For production, follow [Deploy to production](docs/how-to/deploy-to-production.md).
 
 ## Connect an application
 

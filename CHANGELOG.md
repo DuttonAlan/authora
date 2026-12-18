@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A [Compose file](examples/quick-start/compose.yaml) that starts the published image, so you can try Authora without downloading or building the source.
+
+### Changed
+
+- The documentation pages of the website have a new look: sections of the sidebar that open and close, breadcrumbs, and wider pages. The homepage is unchanged.
+
 ## [0.8.0] - 2026-12-18
 
 This release makes Authora smaller and easier to run: rarely used features are gone, and the setup and the admin interface are simpler.

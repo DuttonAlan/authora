@@ -24,8 +24,11 @@ In this folder:
 ```sh
 dotnet user-secrets set "Authora:ClientId" "paste-the-client-id"
 dotnet user-secrets set "Authora:ClientSecret" "paste-the-client-secret"
+dotnet user-secrets set "Authora:TrustedCertificate" "/path/to/your/authora/secrets/tls.crt"
 dotnet run
 ```
+
+The last setting is the certificate that Authora created in the folder of your Compose file. Skip it if you run the `docker-compose.yml` of this repository: the app finds that one itself.
 
 Open <http://127.0.0.1:5005> (not `localhost`, because the redirect address must match exactly) and click **Sign in**. Authora asks once whether the app may see your profile, then the app shows what it knows about you.
 
