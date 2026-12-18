@@ -13,7 +13,7 @@ using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Mfa;
 using Authora.Core.Domain.ValueObjects;
-using Authora.Infrastructure.BackchannelLogout;
+
 using Authora.Infrastructure.ExternalSignIn;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Security;
@@ -105,11 +105,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public FakeSecondFactor SecondFactor { get; } = new();
 
-    /// <summary>
-    ///     Receives the Logout Tokens the Api sends to Back-Channel Logout URIs. The background delivery does not run in
-    ///     the tests; they send due notifications with <see cref="DeliverBackchannelLogoutsAsync"/>.
-    /// </summary>
-    public FakeBackchannelLogoutHandler BackchannelLogoutHandler { get; } = new();
 
     /// <summary>
     ///     Answers the requests of the Api to external identity providers. Tests create a provider each with
@@ -169,18 +164,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         return identity.Id;
     }
 
-    /// <summary>
-    ///     Sends one batch of due back-channel logout notifications, like the background delivery does.
-    /// </summary>
-    /// <param name="now">The point in time of the run, now by default.</param>
-    /// <returns>The number of notifications claimed.</returns>
-    public async Task<int> DeliverBackchannelLogoutsAsync(DateTime? now = null)
-    {
-        await using var scope = Services.CreateAsyncScope();
-
-        return await scope.ServiceProvider.GetRequiredService<BackchannelLogoutDeliverer>()
-            .DeliverDueAsync(now ?? DateTime.UtcNow, TestContext.Current.CancellationToken);
-    }
 
     public async ValueTask InitializeAsync()
     {
@@ -303,7 +286,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The audience of the token, by default the one of a request without <c>resource</c>: Authora if a Scope is a
     ///     System Scope, and every Client that serves one of the Scopes.
     /// </param>
-    /// <param name="jwkThumbprint">The thumbprint of the key the token is bound to with DPoP, or null for a Bearer token.</param>
+
     /// <returns>The plain-text Access Token.</returns>
     public async Task<string> IssueAccessTokenAsync(
         Guid userId,
@@ -311,8 +294,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         DateTime? issuedAt = null,
         Guid? clientId = null,
         IReadOnlyList<string>? authenticationMethods = null,
-        IReadOnlyList<Guid>? audience = null,
-        string? jwkThumbprint = null)
+        IReadOnlyList<Guid>? audience = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
@@ -345,10 +327,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         var token = secretGenerator.Generate();
         var accessToken = AccessToken.Create(grant.Id, secretHasher.Hash(token), scopes, audience, now, TimeSpan.FromHours(1));
 
-        if (jwkThumbprint is not null)
-        {
-            accessToken.BindToKey(jwkThumbprint);
-        }
 
         context.AddRange(authorizationCode, grant, accessToken);
 
@@ -506,14 +484,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
             // the password only.
             services.AddSingleton<ISecondFactor>(SecondFactor);
 
-            // Logout Tokens go to the fake, and only when a test sends them, so the tests decide when and how often.
-            services.Remove(services.Single(descriptor =>
-                descriptor.ServiceType == typeof(IHostedService)
-                && descriptor.ImplementationType == typeof(BackchannelLogoutDeliveryService)));
-
-            services.AddHttpClient(BackchannelLogoutDeliverer.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(() => BackchannelLogoutHandler)
-                .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
             // Discovery, keys and tokens of external identity providers come from the fake.
             services.AddHttpClient(OidcRelyingParty.HttpClientName)

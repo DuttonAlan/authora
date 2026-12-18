@@ -125,13 +125,13 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task SignOutOtherSession_RevokesItsTokensAndSendsBackchannelLogout()
+    public async Task SignOutOtherSession_RevokesItsTokens()
     {
         var userId = await factory.CreateUserAsync();
         var current = await factory.CreateSessionAsync(userId, device: Laptop);
         var other = await factory.CreateSessionAsync(userId, device: Phone);
         var otherId = await GetSessionIdAsync(other);
-        var (clientId, redirectUri, logoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
 
         var tokens = await AuthorizationCodeFlow.ExchangeAsync(
             _client,
@@ -157,13 +157,6 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         Assert.NotNull(sessions.Single(session => session.Id == otherId).RevokedAt);
         Assert.Null(sessions.Single(session => session.Id != otherId).RevokedAt);
 
-        await factory.DeliverBackchannelLogoutsAsync();
-
-        var received = Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(logoutUri));
-        var (_, claims) = await AuthorizationCodeFlow.VerifyIdTokenAsync(_client, received.LogoutToken!);
-        Assert.Equal(userId.ToString(), claims.GetProperty("sub").GetString());
-        Assert.Equal(sessions.Single(session => session.Id == otherId).Sid, claims.GetProperty("sid").GetString());
-
         var auditEvent = Assert.Single(await GetAuditEventsAsync(userId));
         Assert.Equal(userId, auditEvent.ActorUserId);
         Assert.Equal(AuditTargetTypes.User, auditEvent.TargetType);
@@ -181,8 +174,8 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         var current = await factory.CreateSessionAsync(userId, device: Laptop);
         var phone = await factory.CreateSessionAsync(userId, device: Phone);
         var unknown = await factory.CreateSessionAsync(userId);
-        var (currentClientId, currentRedirectUri, currentLogoutUri) = await CreateClientWithBackchannelLogoutAsync();
-        var (phoneClientId, phoneRedirectUri, phoneLogoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var (currentClientId, currentRedirectUri) = await factory.CreatePublicClientAsync("openid");
+        var (phoneClientId, phoneRedirectUri) = await factory.CreatePublicClientAsync("openid");
         var currentAccessToken = await GetAccessTokenAsync(currentClientId, currentRedirectUri, current);
         var phoneAccessToken = await GetAccessTokenAsync(phoneClientId, phoneRedirectUri, phone);
 
@@ -217,14 +210,6 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         var sessions = await GetSessionsAsync(userId);
         Assert.All(sessions, session => Assert.Equal(session.Id == currentId, session.RevokedAt is null));
         Assert.Equal(2, (await GetAuditEventsAsync(userId)).Count);
-
-        await factory.DeliverBackchannelLogoutsAsync();
-
-        Assert.Empty(factory.BackchannelLogoutHandler.ReceivedFor(currentLogoutUri));
-        var received = Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(phoneLogoutUri));
-        var (_, claims) = await AuthorizationCodeFlow.VerifyIdTokenAsync(_client, received.LogoutToken!);
-        var phoneId = await GetSessionIdAsync(phone);
-        Assert.Equal(sessions.Single(session => session.Id == phoneId).Sid, claims.GetProperty("sid").GetString());
 
         var html = await GetPageHtmlAsync(current, $"?{SecurityModel.SignedOutOthersParameter}");
         Assert.Contains("All other devices were signed out.", html, StringComparison.Ordinal);
@@ -312,7 +297,7 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         var phone = await factory.CreateSessionAsync(userId, device: Phone);
         var laptop = await factory.CreateSessionAsync(userId, device: Laptop);
         var phoneId = await GetSessionIdAsync(phone);
-        var (clientId, redirectUri, logoutUri) = await CreateClientWithBackchannelLogoutAsync();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
 
         var tokens = await AuthorizationCodeFlow.ExchangeAsync(
             _client,
@@ -343,9 +328,6 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
 
         var remaining = Assert.Single((await GetSessionsAsAdminAsync(userId, adminToken)).EnumerateArray());
         Assert.Equal(await GetSessionIdAsync(laptop), remaining.GetProperty("id").GetGuid());
-
-        await factory.DeliverBackchannelLogoutsAsync();
-        Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(logoutUri));
 
         // Idempotent: the Session already ended.
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/sessions/{phoneId}", adminToken));
@@ -487,20 +469,6 @@ public sealed class SessionManagementTests(AuthoraApiFactory factory) : IClassFi
         return await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
     }
 
-    private async Task<(Guid ClientId, string RedirectUri, string LogoutUri)> CreateClientWithBackchannelLogoutAsync()
-    {
-        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
-        var logoutUri = redirectUri.Replace("/callback", "/backchannel-logout", StringComparison.Ordinal);
-
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-        var client = await context.Clients.SingleAsync(client => client.Id == clientId, TestContext.Current.CancellationToken);
-
-        client.SetBackchannelLogoutUri(logoutUri, allowHttp: false);
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        return (clientId, redirectUri, logoutUri);
-    }
 
     private async Task<Guid> GetSessionIdAsync(string sessionToken)
     {

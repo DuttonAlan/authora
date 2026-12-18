@@ -66,9 +66,8 @@ internal static class AdvisoryLockKeys
 
     /// <summary>
     ///     First key of the two-key locks that serialize changes to the settings of one Client that are checked against
-    ///     each other: the API settings (Resource Identifier and whether the resource parameter is required), and
-    ///     whether DPoP is required against the Redirect URI of the admin interface. The second key is derived from the
-    ///     Client's Id.
+    ///     each other: the API settings (Resource Identifier and whether the resource parameter is required). The second
+    ///     key is derived from the Client's Id.
     /// </summary>
     public const int ClientSettings = 0x4150_4953; // "APIS"
 

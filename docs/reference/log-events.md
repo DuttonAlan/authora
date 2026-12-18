@@ -10,10 +10,10 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
 | 5001 – 5041 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035), setup links used without a password (5036), other devices signed out by the User at `/account/security` (5037: one Session, 5038: all other Sessions), a User who deleted their account at `/account/delete` (5039; 5040, a warning: the notice email was not queued because the queue was full) and a User who downloaded their data at `/account/data` (5041) |
-| 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
+| 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below) |
 | 7003 – 7009 | Seeding at startup |
 | 7010 – 7011 | Database migrations: applied (7010), or pending at startup (7011) |
-| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
+| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8006, pending sign-ins and passkey challenges) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
 | 9006, 9007 | New passwords cannot be checked against known data breaches, see [below](#events-worth-alerting-on) |
 | 10001 – 10003, 10006 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -22,11 +22,10 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
-| 18001, 18011 – 18015 | Back-channel logout: Sessions ended explicitly, and the delivery of Logout Tokens, see below |
+| 18001 | Sessions ended explicitly, see below |
 | 19001 – 19007 | External identity providers: changes through the admin API, see below |
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
-| 22001 – 22003, 22005 – 22006 | DPoP: rejected and replayed proofs, key mismatches, rejected bound tokens, see below |
 | 23001 – 23003 | Branding: changed appearance and logo, see below |
 | 25001 – 25006, 25011 – 25015 | Signing keys, see below |
 | 26001 | Metrics and traces, see below |
@@ -136,17 +135,6 @@ Registrations and their emails are only logged, never audited: anyone can send t
 | 8005 | Information | Deleted … pending sign-ins that expired before … | Written by the cleanup, without the retention. |
 | 8006 | Information | Deleted … passkey challenges that expired before … | Written by the cleanup, without the retention. |
 
-## Pushed authorization requests
-
-See [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests).
-
-| Event Id | Level | Message (shortened) | Meaning |
-|---|---|---|---|
-| 6021 | Information | Pushed authorization request … of Client … was stored. Its request_uri expires at … | `POST /oauth/par` succeeded. |
-| 6022 | Information | Pushed authorization request of Client … was rejected: … | `POST /oauth/par` answered with the error, e.g. `invalid_scope`. A failed Client authentication is 6007. |
-| 6023 | Information | Authorization request of Client … was rejected, because its request_uri … | The reference is unknown, expired, already used (also when two tabs complete the same request) or belongs to another Client. Shown to the User as an error page. |
-| 8007 | Information | Deleted … pushed authorization requests that expired before … or were used | Written by the cleanup, without the retention. |
-
 ## Multi-factor authentication
 
 Codes, recovery codes and secrets are never logged.
@@ -182,18 +170,13 @@ Challenges, public keys and responses are never logged, only the Ids of passkeys
 | 17008 | Information | Passkey … of User … was removed by an administrator | `DELETE /api/users/{id}/passkeys/{passkeyId}`. All Sessions and tokens of the User were revoked. |
 | 17009 | Information | User … must complete a second factor in Session … before changing their second factors | Adding, renaming or removing a passkey, or setting up an authenticator app. The Session was signed in with the password alone, e.g. before the User had a second factor; the User is sent to the step-up. |
 
-## Back-channel logout
+## Ended Sessions
 
-See [Back-channel logout](openid-connect.md#back-channel-logout).
+See [Ending a Session](../explanation/tokens-and-sessions.md#ending-a-session).
 
 | Event Id | Level | Message (shortened) | Meaning |
 |---|---|---|---|
-| 18001 | Information | Revoked … Sessions of User … and … Grants approved in them; queued … back-channel logout notifications | A sign-out, a password change or reset, removing a second factor, or an administrator ended Sessions. Written once per change, also without Clients to notify. |
-| 18011 | Information | Sent the Logout Token of notification … for User … to Client … | The Client answered with `2xx`. |
-| 18012 | Warning | Sending the Logout Token of notification … to Client … failed in attempt …: … Retried at … | Status code, network error or timeout; retried with a growing delay. |
-| 18013 | Warning | Gave up sending the Logout Token of notification … for User … to Client … after … attempts | After 10 attempts; or without sending, once older than a day or for an HTTP URI while `AllowHttp` is off. Also recorded as `client.backchannel-logout-failed`. The Client may still consider the User signed in. |
-| 18014 | Information | Dropped notification …, because Client … no longer has a Back-Channel Logout URI | The URI was removed after the Session ended. |
-| 18015 | Error | Sending back-channel logout notifications failed | E.g. the database was unavailable; retried with the next run. |
+| 18001 | Information | Revoked … Sessions of User … and … Grants approved in them | A sign-out, a password change or reset, removing a second factor, or an administrator ended Sessions. Written once per change. |
 
 ## External identity providers
 
@@ -239,19 +222,6 @@ See [API Roles](admin-api.md#api-roles). Each event names the API Role, its API 
 | 21005 | Information | API Role … (…) of API … was removed from User … | |
 | 21006 | Information | API Role … (…) of API … was assigned to Group … (…) | |
 | 21007 | Information | API Role … (…) of API … was removed from Group … (…) | |
-
-## DPoP
-
-See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, which is public; proofs are never logged.
-
-| Event Id | Level | Message (shortened) | Meaning |
-|---|---|---|---|
-| 22001 | Information | A DPoP proof for Client … at … was rejected: … | The reason, e.g. a wrong `htu`, an `iat` more than 60 seconds off or an invalid signature. Answered with `invalid_dpop_proof`. |
-| 22002 | Warning | A DPoP proof of key … for Client … at … was used again and rejected | A replay, also from another instance; also the audit event `oauth.dpop-proof-replayed`. |
-| 22003 | Warning | The DPoP proof of Client … was signed by key …, but the … is bound to key … | An Authorization Code, Refresh Token or Access Token was used without a proof of its key, possibly after it was stolen. |
-| 22005 | Information | Access Token … of Client … was rejected: … | A bound token sent as `Bearer`, or a Bearer token sent with the `DPoP` scheme, at UserInfo or the admin API. |
-| 22006 | Information | Token request of Client … was rejected, because the Client requires DPoP and sent no proof | The Client has `requiresDpop`. |
-| 8008 | Information | Deleted … records of used DPoP proofs that expired before … | Written by the cleanup, without the retention. |
 
 ## Branding
 
@@ -311,15 +281,11 @@ See [Metrics and traces](telemetry.md).
 | 6005 | Warning | Refresh Token … was used more than once | Possible token theft; the Grant was revoked. |
 | 6006 | Warning | Client … presented a code or token that was issued to Client … | A Client used another Client's token. |
 | 6007 | Warning | Authentication of Client … failed | Wrong or expired Client Secret. |
-| 22002 | Warning | A DPoP proof of key … was used again | A captured request was replayed. |
-| 22003 | Warning | The DPoP proof of Client … was signed by key …, but the … is bound to key … | A bound code or token was used without its key; possible token theft. |
 | 7006 | Warning | No administrator who can sign in exists | Nobody can manage Authora. |
 | 7007 | Warning | … a bootstrap password is still configured | Remove `Authora:Bootstrap:Administrator:Password`. |
 | 7009 | Warning | The Client of the admin interface was not created | The Issuer gives an invalid Redirect URI; the admin interface cannot be used. |
 | 7011 | Error | The database schema is outdated: … migration(s) are pending | Authora does not work correctly until they are applied, see [Apply database migrations and upgrade](../how-to/upgrade-authora.md). |
 | 8002 | Error | The cleanup of expired data failed | Retried with the next run. |
-| 18013 | Warning | Gave up sending the Logout Token … | A Client was not told that a User signed out. Check that its Back-Channel Logout URI is reachable from Authora. |
-| 18015 | Error | Sending back-channel logout notifications failed | Retried with the next run. |
 | 20006 | Warning | A sign-in through identity provider … failed: … | Many in a row with an invalid ID Token or wrong `state` suggest an attack; with "cannot be decrypted", the Data Protection key ring is missing. |
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched | Users cannot sign in through the provider. |
 | 9006 | Warning | A new password could not be checked against known data breaches … | The password was accepted without the check, see [Breached passwords](configuration.md#breached-passwords). Check that `api.pwnedpasswords.com` is reachable from Authora. |

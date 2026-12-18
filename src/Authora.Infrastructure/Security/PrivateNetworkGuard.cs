@@ -8,8 +8,8 @@ using System.Net.Sockets;
 namespace Authora.Infrastructure.Security;
 
 /// <summary>
-///     Keeps requests to URLs that administrators configure, e.g. Back-Channel Logout URIs and the Issuers of identity
-///     providers, out of Authora's own network: loopback, private, link-local (cloud metadata), shared and other
+///     Keeps requests to URLs that administrators configure, e.g. the Issuers of identity providers, out of Authora's
+///     own network: loopback, private, link-local (cloud metadata), shared and other
 ///     non-public addresses are refused.
 /// </summary>
 /// <remarks>

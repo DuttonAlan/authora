@@ -16,7 +16,7 @@ const states = {
 };
 
 /**
- * The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, with their schedule.
+ * The keys that sign ID Tokens and JWT Access Tokens, with their schedule.
  * @param {object} context The context of the view.
  * @returns {Promise<HTMLElement>} The page.
  */

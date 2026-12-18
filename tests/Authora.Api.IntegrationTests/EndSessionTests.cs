@@ -247,7 +247,6 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
 
     [Theory]
     [InlineData("at+jwt")]
-    [InlineData("logout+jwt")]
     [InlineData(null)]
     public async Task HintOfAnotherTokenType_IsShownAsError(string? type)
     {

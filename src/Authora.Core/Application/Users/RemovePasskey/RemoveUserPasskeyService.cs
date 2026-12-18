@@ -19,7 +19,7 @@ namespace Authora.Core.Application.Users.RemovePasskey;
 /// </summary>
 /// <remarks>
 ///     Rotates the Security Stamp, so all Sessions and Grants of the User end: whoever signed in with the lost passkey is
-///     signed out, and the Clients of the Sessions are notified (back-channel logout).
+///     signed out.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to serialize changes of the User's second factors.</param>

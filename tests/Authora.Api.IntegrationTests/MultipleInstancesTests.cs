@@ -27,7 +27,7 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks that several instances against one database work as one: requests of one browser and one Client can go
 ///     to any instance, startup seeds and records once, and the background work that must run once (cleanup, sealing
-///     of the audit log, back-channel logout) does so when both instances run it at the same time.
+///     of the audit log) does so when both instances run it at the same time.
 /// </summary>
 /// <param name="instances">Two instances of the Api.</param>
 public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassFixture<AuthoraInstances>
@@ -58,11 +58,10 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
     }
 
     [Fact]
-    public async Task AuthorizationCodeFlow_AlternatingInstances_WorksAndNotifiesOnce()
+    public async Task AuthorizationCodeFlow_AlternatingInstances_Works()
     {
         var (_, email) = await instances.First.CreateUserWithPasswordAsync(Password);
         var (clientId, redirectUri) = await instances.First.CreatePublicClientAsync("openid");
-        var logoutUri = await SetBackchannelLogoutUriAsync(clientId, redirectUri);
 
         // Sign-in: the form from the first instance, posted to the second, so the antiforgery token crosses instances.
         var sessionToken = await SignInAsync(email);
@@ -127,7 +126,7 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        // Sign-out at the second instance queues one back-channel logout notification.
+        // Sign-out at the second instance revokes the Grant for both.
         using (var logout = new HttpRequestMessage(HttpMethod.Get, QueryHelpers.AddQueryString("/oauth/logout", "id_token_hint", idToken)))
         {
             logout.Headers.Add("Cookie", $"{SessionCookie.Name}={sessionToken}");
@@ -137,13 +136,14 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        // Both instances deliver at the same time, twice: the notification is claimed and sent once.
-        for (var round = 0; round < 2; round++)
+        using (var userInfo = new HttpRequestMessage(HttpMethod.Get, "/oauth/userinfo"))
         {
-            await Task.WhenAll(instances.All.Select(instance => instance.DeliverBackchannelLogoutsAsync()));
-        }
+            userInfo.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed.GetProperty("access_token").GetString());
 
-        Assert.Equal(1, instances.All.Sum(instance => instance.BackchannelLogoutHandler.ReceivedFor(logoutUri).Count));
+            using var response = await _first.SendAsync(userInfo, TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
     }
 
     [Fact]
@@ -286,19 +286,6 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
         return cookie[(SessionCookie.Name.Length + 1)..cookie.IndexOf(';', StringComparison.Ordinal)];
     }
 
-    private async Task<string> SetBackchannelLogoutUriAsync(Guid clientId, string redirectUri)
-    {
-        var logoutUri = redirectUri.Replace("/callback", "/backchannel-logout", StringComparison.Ordinal);
-
-        await using var scope = instances.First.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
-        var client = await context.Clients.SingleAsync(client => client.Id == clientId, TestContext.Current.CancellationToken);
-
-        client.SetBackchannelLogoutUri(logoutUri, allowHttp: false);
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
-
-        return logoutUri;
-    }
 
     private async Task<bool> HasSessionAsync(Guid userId)
     {

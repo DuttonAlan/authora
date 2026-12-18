@@ -123,10 +123,6 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     /// </summary>
     public DbSet<AuthorizationCode> AuthorizationCodes => Set<AuthorizationCode>();
 
-    /// <summary>
-    ///     The pushed authorization requests (RFC 9126) Table in the <c>auth</c> schema.
-    /// </summary>
-    public DbSet<PushedAuthorizationRequest> PushedAuthorizationRequests => Set<PushedAuthorizationRequest>();
 
     /// <summary>
     ///     The Grants Table in the <c>auth</c> schema.
@@ -143,20 +139,12 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     /// </summary>
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
-    /// <summary>
-    ///     The accepted DPoP proofs (RFC 9449) in the <c>auth</c> schema, which reject replays.
-    /// </summary>
-    public DbSet<UsedDpopProof> UsedDpopProofs => Set<UsedDpopProof>();
 
     /// <summary>
     ///     The Consents of Users for Clients in the <c>auth</c> schema. Their Scopes are loaded and saved with them.
     /// </summary>
     public DbSet<Consent> Consents => Set<Consent>();
 
-    /// <summary>
-    ///     The outbox of back-channel logout notifications in the <c>auth</c> schema.
-    /// </summary>
-    public DbSet<BackchannelLogoutNotification> BackchannelLogoutNotifications => Set<BackchannelLogoutNotification>();
 
     /// <summary>
     ///     The signing keys Authora manages itself, with their encrypted private keys, in the <c>auth</c> schema.

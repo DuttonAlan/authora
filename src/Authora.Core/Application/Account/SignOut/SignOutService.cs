@@ -15,8 +15,7 @@ namespace Authora.Core.Application.Account.SignOut;
 ///     The Service to end the current Session on the server.
 /// </summary>
 /// <remarks>
-///     The Grants approved in the Session are revoked with it, and Clients with a Back-Channel Logout URI that received
-///     tokens in it are notified, see <see cref="SessionRevoker"/>.
+///     The Grants approved in the Session are revoked with it, see <see cref="SessionRevoker"/>.
 /// </remarks>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to find the Session.</param>
 /// <param name="sessionRevoker">Revokes the Session and its Grants and notifies its Clients.</param>

@@ -58,8 +58,7 @@ sequenceDiagram
 - **OAuth 2.1 and OpenID Connect**: Authorization Code with PKCE required by default, Client Credentials, ID Tokens, UserInfo, discovery and JWKS
 - **Rotating Refresh Tokens** with reuse detection: a stolen token is caught on its second use
 - **Tokens for your APIs**: audience-restricted Access Tokens, opaque by default and revoked instantly, JWT per API if you want them, plus introspection and revocation
-- **Sender-constrained tokens** with DPoP, and pushed authorization requests
-- **Sign-out that reaches your apps**: RP-initiated and back-channel logout
+- **Sign-out that ends access**: RP-initiated logout, and signing out revokes the tokens issued in that session
 
 **For administrators**
 
@@ -120,11 +119,11 @@ A runnable app is in [`examples/aspnet-core`](examples/aspnet-core/README.md). M
 
 | Area | Supported |
 | --- | --- |
-| OAuth | OAuth 2.1, PKCE (RFC 7636), Revocation (RFC 7009), Introspection (RFC 7662), Server Metadata (RFC 8414), Resource Indicators (RFC 8707), JWT Access Tokens (RFC 9068), PAR (RFC 9126), `iss` in responses (RFC 9207), DPoP (RFC 9449), JWK (RFC 7517), Problem Details (RFC 9457) |
-| OpenID Connect | Core 1.0, Discovery 1.0, RP-Initiated Logout 1.0, Back-Channel Logout 1.0, and Relying Party of external providers |
+| OAuth | OAuth 2.1, PKCE (RFC 7636), Revocation (RFC 7009), Introspection (RFC 7662), Server Metadata (RFC 8414), Resource Indicators (RFC 8707), JWT Access Tokens (RFC 9068), `iss` in responses (RFC 9207), JWK (RFC 7517), Problem Details (RFC 9457) |
+| OpenID Connect | Core 1.0, Discovery 1.0, RP-Initiated Logout 1.0, and Relying Party of external providers |
 | Sign-in | TOTP (RFC 6238), WebAuthn Level 2 (passkeys), Authentication Method Reference Values (RFC 8176) |
 
-Every pull request runs the OpenID Foundation's conformance suite against the container: 48 test modules in the **Basic OP** (35), **RP-Initiated Logout OP** (11) and **Back-Channel Logout OP** (2) plans, and none of them fails. A result that changes fails the build. Authora is not certified. Details and known limitations: [Standards and limitations](docs/reference/standards.md).
+Every pull request runs the OpenID Foundation's conformance suite against the container: 46 test modules in the **Basic OP** (35) and **RP-Initiated Logout OP** (11) plans, and none of them fails. A result that changes fails the build. Authora is not certified. Details and known limitations: [Standards and limitations](docs/reference/standards.md).
 
 ## Small on purpose
 

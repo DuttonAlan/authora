@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Authora.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AuthoraContext))]
-    [Migration("20261216192133_InitialCreate")]
+    [Migration("20261217172732_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -42,10 +42,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("GrantId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("JwkThumbprint")
-                        .HasMaxLength(43)
-                        .HasColumnType("character varying(43)");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
@@ -224,10 +220,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("DpopJkt")
-                        .HasMaxLength(43)
-                        .HasColumnType("character varying(43)");
-
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -272,44 +264,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("authorization_codes", "auth");
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.BackchannelLogoutNotification", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer");
-
-                    b.Property<Guid>("ClientId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<DateTime>("NextAttemptAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Sid")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ClientId");
-
-                    b.HasIndex("NextAttemptAt");
-
-                    b.ToTable("backchannel_logout_notifications", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.Branding", b =>
@@ -382,13 +336,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("AllowedGrantTypes")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("BackchannelLogoutSessionRequired")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("BackchannelLogoutUri")
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
-
                     b.Property<string>("ClientUri")
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
@@ -422,13 +369,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("RefreshTokenTTL")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("RequiresDpop")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("RequiresMfa")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("RequiresPushedAuthorizationRequests")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("RequiresResourceIndicator")
@@ -1071,47 +1012,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("registration_requests", "auth");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("ClientId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime?>("ConsumedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("InteractionStartedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Parameters")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("RequestUriHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ClientId");
-
-                    b.HasIndex("ExpiresAt");
-
-                    b.HasIndex("RequestUriHash")
-                        .IsUnique();
-
-                    b.ToTable("pushed_authorization_requests", "auth");
-                });
-
             modelBuilder.Entity("Authora.Core.Domain.Entities.RecoveryCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1155,10 +1055,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("GrantId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("JwkThumbprint")
-                        .HasMaxLength(43)
-                        .HasColumnType("character varying(43)");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -1436,29 +1332,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("totp_authenticators", "identity");
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.UsedDpopProof", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ProofHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ExpiresAt");
-
-                    b.HasIndex("ProofHash")
-                        .IsUnique();
-
-                    b.ToTable("dpop_proofs", "auth");
-                });
-
             modelBuilder.Entity("Authora.Core.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1678,15 +1551,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Authora.Core.Domain.Entities.BackchannelLogoutNotification", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Client", null)
-                        .WithMany()
-                        .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Authora.Core.Domain.Entities.Client", b =>
                 {
                     b.OwnsMany("Authora.Core.Domain.ValueObjects.RedirectUri", "PostLogoutRedirectUris", b1 =>
@@ -1835,15 +1699,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
-                });
-
-            modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
-                {
-                    b.HasOne("Authora.Core.Domain.Entities.Client", null)
-                        .WithMany()
-                        .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.RecoveryCode", b =>

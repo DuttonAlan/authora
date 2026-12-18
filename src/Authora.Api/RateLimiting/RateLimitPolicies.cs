@@ -33,7 +33,7 @@ internal static class RateLimitPolicies
     public const string ExternalSignIn = "external-sign-in";
 
     /// <summary>
-    ///     Limits requests to the token, pushed authorization request and revocation endpoints per client IP address.
+    ///     Limits requests to the token and revocation endpoints per client IP address.
     /// </summary>
     public const string Token = "token";
 

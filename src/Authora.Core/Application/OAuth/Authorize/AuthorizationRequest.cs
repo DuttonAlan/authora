@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Domain.Entities;
-
 namespace Authora.Core.Application.OAuth.Authorize;
 
 /// <summary>
@@ -32,14 +30,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     The values of <c>resource</c> (RFC 8707), which may be sent more than once, in the order sent. Empty values are
 ///     left out.
 /// </param>
-/// <param name="RequestUri">
-///     The <c>request_uri</c>, or null. A value with <see cref="PushedAuthorizationRequest.RequestUriPrefix"/> refers
-///     to a pushed authorization request (RFC 9126), any other value is not supported.
-/// </param>
-/// <param name="DpopJkt">
-///     The <c>dpop_jkt</c> (RFC 9449, Section 10): the JWK Thumbprint of the key the Authorization Code is bound to,
-///     or null.
-/// </param>
+
 /// <param name="UiLocales">
 ///     The OpenID Connect <c>ui_locales</c>: the languages the pages should be shown in, space-delimited, in order of
 ///     preference, or null. Only chooses the language of the pages; an unsupported value is ignored.
@@ -60,20 +51,8 @@ public sealed record AuthorizationRequest(
     string? UnsupportedParameter,
     IReadOnlyCollection<string> DuplicateParameters,
     IReadOnlyList<string> Resources,
-    string? RequestUri = null,
-    string? DpopJkt = null,
     string? UiLocales = null)
 {
-    /// <summary>
-    ///     Name of the <c>dpop_jkt</c> parameter (RFC 9449, Section 10).
-    /// </summary>
-    public const string DpopJktParameter = "dpop_jkt";
-
-    /// <summary>
-    ///     Name of the <c>request_uri</c> parameter.
-    /// </summary>
-    public const string RequestUriParameter = "request_uri";
-
     /// <summary>
     ///     Name of the repeatable <c>resource</c> parameter (RFC 8707).
     /// </summary>
@@ -88,7 +67,7 @@ public sealed record AuthorizationRequest(
     ///     OpenID Connect parameters Authora does not support. They change the meaning of the request, so OpenID
     ///     Connect Core 1.0, Section 3.1.2.6, requires an error instead of ignoring them.
     /// </summary>
-    public static readonly IReadOnlyList<string> UnsupportedParameterNames = ["request", RequestUriParameter, "registration"];
+    public static readonly IReadOnlyList<string> UnsupportedParameterNames = ["request", "request_uri", "registration"];
 
     /// <summary>
     ///     Creates the request from its parameters.
@@ -130,21 +109,14 @@ public sealed record AuthorizationRequest(
             UnsupportedParameterNames.FirstOrDefault(name => getValues(name).Any(value => !string.IsNullOrEmpty(value))),
             duplicates,
             getValues(ResourceParameter).Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList(),
-            Get(RequestUriParameter),
-            Get(DpopJktParameter),
             Get(UiLocalesParameter));
     }
 
     /// <summary>
-    ///     Whether the request refers to a pushed authorization request with its <c>request_uri</c> (RFC 9126).
+    ///     The parameters Authora reads that were sent, without the unsupported ones: the single-valued ones first,
+    ///     then every <c>resource</c>.
     /// </summary>
-    public bool IsPushedReference => RequestUri?.StartsWith(PushedAuthorizationRequest.RequestUriPrefix, StringComparison.Ordinal) == true;
-
-    /// <summary>
-    ///     The parameters Authora reads that were sent, without <c>request_uri</c> and the other unsupported ones:
-    ///     the single-valued ones first, then every <c>resource</c>.
-    /// </summary>
-    /// <returns>The names and values, to send the request again or to store it.</returns>
+    /// <returns>The names and values, to send the request again.</returns>
     public List<KeyValuePair<string, string>> ToParameters()
     {
         var parameters = new List<KeyValuePair<string, string?>>
@@ -161,7 +133,7 @@ public sealed record AuthorizationRequest(
             new("prompt", Prompt),
             new("max_age", MaxAge),
             new("acr_values", AcrValues),
-            new(DpopJktParameter, DpopJkt),
+
             new(UiLocalesParameter, UiLocales)
         };
 

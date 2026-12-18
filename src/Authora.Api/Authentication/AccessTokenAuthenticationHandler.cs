@@ -8,7 +8,6 @@ using System.Text.Encodings.Web;
 using Authora.Api.Authorization;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Introspect;
 using Authora.Core.Domain;
 
@@ -20,19 +19,18 @@ namespace Authora.Api.Authentication;
 
 /// <summary>
 ///     Authenticates API requests by an Access Token issued by Authora, sent as <c>Authorization: Bearer</c>
-///     (RFC 6750), or as <c>Authorization: DPoP</c> with a proof of the key it is bound to (RFC 9449).
+///     (RFC 6750).
 /// </summary>
 /// <remarks>
 ///     The token is checked in the database on every request, like the introspection endpoint does, so a revoked
-///     token, a disabled Client or a User who can no longer sign in is rejected right away. A DPoP-bound token is only
-///     accepted with the DPoP scheme and a valid proof, see <see cref="ResourceAccessValidator"/>. Cookies are ignored
+///     token, a disabled Client or a User who can no longer sign in is rejected right away. Cookies are ignored
 ///     (the admin interface's cookie is turned into a Bearer token before, see AdminUiTokenMiddleware), so the API
 ///     cannot be called through cross-site requests of a signed-in browser.
 /// </remarks>
 /// <param name="options">The options of the scheme.</param>
 /// <param name="logger">The LoggerFactory of the handler.</param>
 /// <param name="encoder">The UrlEncoder of the handler.</param>
-/// <param name="resourceAccessValidator">The validator of the Access Token and its DPoP proof.</param>
+/// <param name="resourceAccessValidator">The validator of the Access Token.</param>
 public sealed class AccessTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
@@ -45,24 +43,20 @@ public sealed class AccessTokenAuthenticationHandler(
     /// </summary>
     public const string SchemeName = "AuthoraBearer";
 
-    // Set while authenticating, read by the challenge: the scheme the token was sent with and why it was rejected.
-    private bool _isDpop;
-
+    // Set while authenticating, read by the challenge: why the token was rejected.
     private string _error = OAuthErrors.InvalidToken;
 
     /// <inheritdoc/>
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var request = ResourceAuthorization.Read(Request);
+        var token = ResourceAuthorization.Read(Request);
 
-        if (request is null)
+        if (token is null)
         {
             return AuthenticateResult.NoResult();
         }
 
-        _isDpop = request.IsDpop;
-
-        if (request.AccessToken.Length == 0)
+        if (token.Length == 0)
         {
             return AuthenticateResult.Fail("The Access Token is missing.");
         }
@@ -71,7 +65,7 @@ public sealed class AccessTokenAuthenticationHandler(
 
         try
         {
-            accessToken = await resourceAccessValidator.ValidateAsync(request, Context.RequestAborted);
+            accessToken = await resourceAccessValidator.ValidateAsync(token, Context.RequestAborted);
         }
         catch (OAuthException exception)
         {
@@ -113,15 +107,14 @@ public sealed class AccessTokenAuthenticationHandler(
 
         Response.StatusCode = StatusCodes.Status401Unauthorized;
 
-        // RFC 6750, Section 3, and RFC 9449, Section 7.1: no error code if no token was sent, then both schemes are
-        // offered; otherwise the error under the scheme the token was sent with, or DPoP for errors of the proof.
+        // RFC 6750, Section 3: no error code if no token was sent.
         if (result.Failure is null)
         {
-            ResourceAuthorization.AppendChallenges(Response);
+            ResourceAuthorization.AppendChallenge(Response);
             return;
         }
 
-        ResourceAuthorization.AppendErrorChallenge(Context, _isDpop, _error, description: null);
+        ResourceAuthorization.AppendErrorChallenge(Context, _error, description: null);
     }
 
     /// <inheritdoc/>
@@ -131,7 +124,7 @@ public sealed class AccessTokenAuthenticationHandler(
 
         Response.StatusCode = StatusCodes.Status403Forbidden;
 
-        var scheme = _isDpop ? ResourceAuthorization.DpopScheme : ResourceAuthorization.BearerScheme;
+        const string scheme = ResourceAuthorization.BearerScheme;
 
         // A missing Scope or second factor can be fixed by the Client with a new token, a missing admin role only
         // by an administrator.

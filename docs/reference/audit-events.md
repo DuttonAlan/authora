@@ -89,7 +89,6 @@ The outcome is always `Failed`.
 |---|---|
 | `oauth.authorization-code-reused` | An Authorization Code was used a second time. |
 | `oauth.refresh-token-reused` | A Refresh Token was used a second time. |
-| `oauth.dpop-proof-replayed` | A DPoP proof that was already accepted was sent again, at the token or pushed authorization request endpoint, UserInfo or the admin API, and rejected. The target is the Client. The Details name the thumbprint of the proof's key and the request, never the proof. |
 
 ### Users
 
@@ -134,15 +133,14 @@ The target is the Client.
 | Type | Recorded when |
 |---|---|
 | `client.registered`, `client.deleted`, `client.enabled`, `client.disabled` | An administrator did this. |
-| `client.updated` | The settings changed. The Details name the Client, whether pushed authorization requests and DPoP are required, its Back-Channel Logout URI, and for an API its Resource Identifier, whether the resource parameter is required, the Access Token format and the maximum JWT Access Token lifetime. URIs longer than 300 characters are shortened. Also recorded when the links or logo on the sign-in and consent pages change, with the Details `Homepage …, privacy policy …, terms of service …`, `Logo set: <type>, <size> bytes` or `Logo removed`. |
+| `client.updated` | The settings changed. The Details name the Client, and for an API its Resource Identifier, whether the resource parameter is required, the Access Token format and the maximum JWT Access Token lifetime. URIs longer than 300 characters are shortened. Also recorded when the links or logo on the sign-in and consent pages change, with the Details `Homepage …, privacy policy …, terms of service …`, `Logo set: <type>, <size> bytes` or `Logo removed`. |
 | `client.redirect-uri-added`, `client.redirect-uri-removed`, `client.post-logout-redirect-uri-added`, `client.post-logout-redirect-uri-removed` | A Redirect URI or Post-logout Redirect URI changed. |
 | `client.scope-allowed`, `client.scope-disallowed`, `client.scope-served`, `client.scope-no-longer-served` | The allowed or served Scopes changed. |
 | `client.secret-created`, `client.secret-revoked` | A Secret was created or revoked. |
 | `client.marked-first-party`, `client.marked-third-party` | The consent screen was turned off or on. |
 | `client.pkce-made-optional`, `client.pkce-required` | PKCE was made optional or required again. |
 | `client.mfa-required`, `client.mfa-no-longer-required` | *Require MFA* was turned on or off. |
-| `client.token-issued` | The Client got an Access Token for itself (`client_credentials`). The Details name the Grant, the expiry, `Bearer` or `DPoP-bound to key …`, the Scopes and the audience as Client Ids: Authora is the nil UUID `00000000-0000-0000-0000-000000000000`, and beyond 10 only the number is given. |
-| `client.backchannel-logout-failed` | Authora gave up sending a Logout Token: after the last attempt, or without sending once older than a day or for an HTTP URI while HTTP is not allowed. Outcome `Failed`, without an actor. The Details name the User, the number of attempts and the last error. The Client may still consider the User signed in. |
+| `client.token-issued` | The Client got an Access Token for itself (`client_credentials`). The Details name the Grant, the expiry, the Scopes and the audience as Client Ids: Authora is the nil UUID `00000000-0000-0000-0000-000000000000`, and beyond 10 only the number is given. |
 
 ### Settings, keys and system
 
@@ -184,7 +182,6 @@ The Email of the acting User and the name of the acting Client are looked up whe
 
 - Changes are recorded in the same database transaction as the change itself, so an event exists if and only if the change was saved.
 - Requests that change nothing (e.g. assigning a Role that is already assigned) and rejected requests record nothing, except for the cases below.
-- Back-channel logout notifications are not recorded when they are queued or delivered, only when Authora gives up (`client.backchannel-logout-failed`); the event that ended the Session, e.g. `account.signed-out`, `session.revoked` or `user.sessions-revoked`, stands for the notification. Deliveries are in the [log](log-events.md#back-channel-logout).
 - Failed sign-ins, failed password changes, password reset requests, reset and verification links that send or change nothing, `user.invitation-sent`, `user.password-reset-sent` and `user.email-verification-sent` (after the email is sent or queued) and token reuse are recorded immediately, independent of other changes, with outcome `Failed`.
 - Sign-in events have the User as their *target*, because nobody is signed in yet when they occur. Search by `targetId` to see a User's sign-ins. `account.password-changed` also has the User as its target, and as its actor. So do `account.invitation-accepted`, `account.password-reset-requested`, `account.password-reset` and `account.email-verified`, without an actor, and `account.email-verification-requested`, `account.profile-updated`, `account.email-changed`, `user.self-deleted` and `user.data-exported`, with the signed-in User as their actor. A User's own download at `/account/data` contains the events with them as target or actor.
 - **Never recorded:** passwords, Session tokens, codes, reset and verification links and their tokens, Access and Refresh Tokens, Client Secrets, private keys. The Email of a failed sign-in or reset request for an unknown account is not recorded either, because it may be a password typed into the wrong field, or the address of someone without an account.

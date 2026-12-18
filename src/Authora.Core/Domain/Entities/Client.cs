@@ -33,10 +33,6 @@ public sealed class Client
     /// </summary>
     public const int DefaultRefreshTokenTTL = 86400;
 
-    /// <summary>
-    ///     Maximum length of the <see cref="BackchannelLogoutUri"/>.
-    /// </summary>
-    public const int BackchannelLogoutUriMaxLength = 2048;
 
     /// <summary>
     ///     Maximum length of the <see cref="ResourceIdentifier"/>.
@@ -176,34 +172,6 @@ public sealed class Client
     ///     Users without one set it up first. Set via <see cref="SetRequiresMfa(bool)"/>.
     /// </summary>
     public bool RequiresMfa { get; private set; }
-
-    /// <summary>
-    ///     Whether the Client must push its authorization requests to the pushed authorization request endpoint (RFC
-    ///     9126) and send only the reference to the /authorize endpoint. Defaults to <see langword="false"/>. Set via
-    ///     <see cref="SetRequiresPushedAuthorizationRequests(bool)"/>.
-    /// </summary>
-    public bool RequiresPushedAuthorizationRequests { get; private set; }
-
-    /// <summary>
-    ///     Whether every token request of the Client must carry a DPoP proof (RFC 9449), so all its Access Tokens are
-    ///     bound to a key it holds. Defaults to <see langword="false"/>: a Client that sends a proof gets a bound token,
-    ///     one that does not gets a Bearer token. Set via <see cref="SetRequiresDpop(bool)"/>.
-    /// </summary>
-    public bool RequiresDpop { get; private set; }
-
-    /// <summary>
-    ///     The Back-Channel Logout URI of the Client (OpenID Connect Back-Channel Logout 1.0), to which Authora sends a
-    ///     Logout Token when a Session ends in which the Client received tokens, or <see langword="null"/> if the Client
-    ///     is not notified. Set via <see cref="SetBackchannelLogoutUri(string?, bool)"/>.
-    /// </summary>
-    public string? BackchannelLogoutUri { get; private set; }
-
-    /// <summary>
-    ///     Whether the Client requires the <c>sid</c> claim in Logout Tokens (<c>backchannel_logout_session_required</c>).
-    ///     Authora always sends it, so this only records what the Client expects. Defaults to <see langword="false"/>.
-    ///     Set via <see cref="SetBackchannelLogoutSessionRequired(bool)"/>.
-    /// </summary>
-    public bool BackchannelLogoutSessionRequired { get; private set; }
 
     /// <summary>
     ///     The homepage of the application (<c>client_uri</c>, RFC 7591), shown with its name on the sign-in and consent
@@ -447,24 +415,6 @@ public sealed class Client
     }
 
     /// <summary>
-    ///     Requires pushed authorization requests (RFC 9126) for the Client, or no longer requires them.
-    /// </summary>
-    /// <param name="requiresPushedAuthorizationRequests">True to reject authorization requests that were not pushed.</param>
-    public void SetRequiresPushedAuthorizationRequests(bool requiresPushedAuthorizationRequests)
-    {
-        RequiresPushedAuthorizationRequests = requiresPushedAuthorizationRequests;
-    }
-
-    /// <summary>
-    ///     Requires DPoP proofs (RFC 9449) for every token request of the Client, or no longer requires them.
-    /// </summary>
-    /// <param name="requiresDpop">True to reject token requests without a DPoP proof.</param>
-    public void SetRequiresDpop(bool requiresDpop)
-    {
-        RequiresDpop = requiresDpop;
-    }
-
-    /// <summary>
     ///     Sets the links Users see next to the name of the application. A null or empty link removes it.
     /// </summary>
     /// <param name="clientUri">The homepage: an absolute HTTPS link.</param>
@@ -476,68 +426,6 @@ public sealed class Client
         ClientUri = WebLink.Normalize(clientUri, "Homepage", nameof(clientUri));
         PolicyUri = WebLink.Normalize(policyUri, "Privacy policy link", nameof(policyUri));
         TosUri = WebLink.Normalize(tosUri, "Terms of service link", nameof(tosUri));
-    }
-
-    /// <summary>
-    ///     Sets the Back-Channel Logout URI, or removes it.
-    /// </summary>
-    /// <param name="uri">The absolute URI, or <see langword="null"/> or empty to stop notifying the Client.</param>
-    /// <param name="allowHttp">
-    ///     Whether plain HTTP is allowed, e.g. for development. Otherwise the URI must use HTTPS, because the Logout
-    ///     Token identifies the User.
-    /// </param>
-    /// <exception cref="DomainValidationException">
-    ///     Thrown when the URI is not absolute, too long, contains a fragment, user information or whitespaces, or does
-    ///     not use HTTPS (or HTTP, if allowed).
-    /// </exception>
-    public void SetBackchannelLogoutUri(string? uri, bool allowHttp)
-    {
-        if (string.IsNullOrEmpty(uri))
-        {
-            BackchannelLogoutUri = null;
-            return;
-        }
-
-        if (uri.Length > BackchannelLogoutUriMaxLength)
-        {
-            throw new DomainValidationException(
-                $"Back-Channel Logout URI must not be longer than {BackchannelLogoutUriMaxLength} characters.",
-                nameof(uri));
-        }
-
-        if (uri != uri.Trim() || !Uri.TryCreate(uri, UriKind.Absolute, out var parsed))
-        {
-            throw new DomainValidationException("Back-Channel Logout URI must be absolute, without whitespaces.", nameof(uri));
-        }
-
-        // OpenID Connect Back-Channel Logout 1.0, Section 2.2: the URI must not include a fragment.
-        if (!string.IsNullOrEmpty(parsed.Fragment) || uri.Contains('#', StringComparison.Ordinal))
-        {
-            throw new DomainValidationException("Back-Channel Logout URI must not contain a fragment.", nameof(uri));
-        }
-
-        if (!string.IsNullOrEmpty(parsed.UserInfo))
-        {
-            throw new DomainValidationException("Back-Channel Logout URI must not contain user information.", nameof(uri));
-        }
-
-        if (parsed.Scheme != Uri.UriSchemeHttps && !(allowHttp && parsed.Scheme == Uri.UriSchemeHttp))
-        {
-            throw new DomainValidationException(
-                allowHttp ? "Back-Channel Logout URI must use HTTP or HTTPS." : "Back-Channel Logout URI must use HTTPS.",
-                nameof(uri));
-        }
-
-        BackchannelLogoutUri = uri;
-    }
-
-    /// <summary>
-    ///     Records whether the Client requires the <c>sid</c> claim in Logout Tokens.
-    /// </summary>
-    /// <param name="sessionRequired">True if the Client requires <c>sid</c>.</param>
-    public void SetBackchannelLogoutSessionRequired(bool sessionRequired)
-    {
-        BackchannelLogoutSessionRequired = sessionRequired;
     }
 
     /// <summary>

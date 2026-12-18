@@ -4,7 +4,7 @@
 
 using Authora.Api.Controllers;
 using Authora.Api.Security;
-using Authora.Core.Application.BackchannelLogout;
+
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.SigningKeys;
 using Authora.Core.Domain.Entities;
@@ -24,7 +24,7 @@ public sealed class SigningKeyScheduleTests
     [Fact]
     public void RetainFor_CoversTheLongestTokenPlusTheJwksCache()
     {
-        TimeSpan[] lifetimes = [IdTokenIssuer.Lifetime, TimeSpan.FromSeconds(Client.MaxAccessTokenTTL), LogoutTokenIssuer.Lifetime];
+        TimeSpan[] lifetimes = [IdTokenIssuer.Lifetime, TimeSpan.FromSeconds(Client.MaxAccessTokenTTL)];
 
         Assert.True(SigningKeySchedule.RetainFor >= lifetimes.Max() + JwksCacheDuration);
     }

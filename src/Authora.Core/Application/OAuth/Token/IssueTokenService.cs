@@ -9,7 +9,7 @@ using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
-using Authora.Core.Application.OAuth.Dpop;
+
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.SignInPolicies;
@@ -38,7 +38,7 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="tokenIssuer">The issuer for new tokens.</param>
 /// <param name="applicationClaimsReader">Reads the <c>roles</c> and <c>groups</c> of the User for JWT Access Tokens.</param>
 /// <param name="idTokenIssuer">The issuer for ID Tokens.</param>
-/// <param name="dpopProofValidator">Checks the DPoP proof (RFC 9449) of the request, to which the tokens are bound.</param>
+
 /// <param name="secondStepPolicy">Whether multi-factor authentication is required for everyone.</param>
 /// <param name="secretHasher">The hasher to look up codes and tokens.</param>
 /// <param name="timeProvider">The TimeProvider for expiry checks and new tokens.</param>
@@ -59,7 +59,7 @@ public sealed class IssueTokenService(
     TokenIssuer tokenIssuer,
     ApplicationClaimsReader applicationClaimsReader,
     IdTokenIssuer idTokenIssuer,
-    DpopProofValidator dpopProofValidator,
+
     SecondStepPolicy secondStepPolicy,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -129,26 +129,11 @@ public sealed class IssueTokenService(
             throw new OAuthException(OAuthErrors.UnauthorizedClient, "The Client is not allowed to use this grant_type.");
         }
 
-        // Checked before the code or Refresh Token is used, so an invalid proof does not consume it.
-        var dpopKey = await dpopProofValidator.ValidateAsync(
-            request.DpopProofs ?? [],
-            DpopProofValidator.PostMethod,
-            DpopProofValidator.TokenEndpointPath,
-            accessToken: null,
-            client.Id,
-            cancellationToken);
-
-        if (dpopKey is null && client.RequiresDpop)
-        {
-            logger.DpopRequired(client.Id);
-            throw new OAuthException(OAuthErrors.InvalidDpopProof, "The Client must send a DPoP proof with every token request.");
-        }
-
         return grantType switch
         {
-            GrantTypes.AuthorizationCode => await ExchangeAuthorizationCodeAsync(client, request, dpopKey, cancellationToken),
-            GrantTypes.RefreshToken => await ExchangeRefreshTokenAsync(client, request, dpopKey, cancellationToken),
-            _ => await IssueClientCredentialsTokenAsync(client, request, dpopKey, cancellationToken)
+            GrantTypes.AuthorizationCode => await ExchangeAuthorizationCodeAsync(client, request, cancellationToken),
+            GrantTypes.RefreshToken => await ExchangeRefreshTokenAsync(client, request, cancellationToken),
+            _ => await IssueClientCredentialsTokenAsync(client, request, cancellationToken)
         };
     }
 
@@ -160,7 +145,6 @@ public sealed class IssueTokenService(
     private async Task<TokenResponse> IssueClientCredentialsTokenAsync(
         Client client,
         TokenRequest request,
-        string? dpopKey,
         CancellationToken cancellationToken)
     {
         // The Grant Type cannot be allowed for Public Clients; checked again, because they authenticate without a Secret.
@@ -183,9 +167,9 @@ public sealed class IssueTokenService(
             requestedResources.Count > 0 ? audience.Audience : [],
             now,
             TimeSpan.FromSeconds(client.AccessTokenTTL));
-        var tokens = tokenIssuer.Issue(grant, client, audience, now, binding: new TokenBinding(dpopKey, RefreshTokenKey: null));
+        var tokens = tokenIssuer.Issue(grant, client, audience, now);
 
-        auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.TokenIssued, client.Id, GetTokenIssuedDetails(grant, audience, dpopKey)) with
+        auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.TokenIssued, client.Id, GetTokenIssuedDetails(grant, audience)) with
         {
             ClientId = client.Id
         });
@@ -219,10 +203,9 @@ public sealed class IssueTokenService(
     ///     The Details of <see cref="AuditEventTypes.Clients.TokenIssued"/>. The Scopes come last and are shortened
     ///     visibly, because a Scope list can be longer than <see cref="AuditEvent.DetailsMaxLength"/>. The audience
     ///     holds at most <see cref="ResourceResolver.MaxResources"/> Ids when resources were named, but every serving
-    ///     Client otherwise, so only their number is recorded beyond a few. A DPoP-bound token names the thumbprint of
-    ///     its key, which is public, never the key.
+    ///     Client otherwise, so only their number is recorded beyond a few.
     /// </summary>
-    private static string GetTokenIssuedDetails(Grant grant, TokenAudience audience, string? dpopKey)
+    private static string GetTokenIssuedDetails(Grant grant, TokenAudience audience)
     {
         const int MaxListedAudience = 10;
 
@@ -230,9 +213,7 @@ public sealed class IssueTokenService(
             ? $"audience '{FormatAudience(audience.Audience)}'"
             : $"audience of {audience.Audience.Count} Clients";
 
-        var binding = dpopKey is null ? "Bearer" : $"DPoP-bound to key {dpopKey}";
-
-        var details = $"Grant {grant.Id}, expires at {grant.ExpiresAt:O}, {binding}, {audienceText}, {audience.Scopes.Count} Scopes '{grant.Scope}'";
+        var details = $"Grant {grant.Id}, expires at {grant.ExpiresAt:O}, {audienceText}, {audience.Scopes.Count} Scopes '{grant.Scope}'";
 
         return TextCut.Shorten(details, AuditEvent.DetailsMaxLength, "…' (shortened)");
     }
@@ -283,7 +264,6 @@ public sealed class IssueTokenService(
     private async Task<TokenResponse> ExchangeAuthorizationCodeAsync(
         Client client,
         TokenRequest request,
-        string? dpopKey,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(request.Code))
@@ -309,14 +289,6 @@ public sealed class IssueTokenService(
             throw invalidCode;
         }
 
-        // RFC 9449, Section 10: a code bound with dpop_jkt is only exchanged with a proof of that key. Checked before
-        // the code is consumed and before reuse detection, so a stolen code, spent or not, can neither use it up nor
-        // revoke the Grant issued from it without the key.
-        if (authorizationCode.DpopJkt is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
-        {
-            logger.DpopKeyMismatch(client.Id, dpopKey, $"Authorization Code {authorizationCode.Id}", boundKey);
-            throw new OAuthException(OAuthErrors.InvalidGrant, "The Authorization Code is bound to a key (dpop_jkt), and the token request needs a DPoP proof of that key.");
-        }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
@@ -378,7 +350,7 @@ public sealed class IssueTokenService(
         }
 
         // Locked until the Grant is saved: a sign-out that runs at the same time either ends the Session before the
-        // check below, or waits and then revokes the new Grant and notifies the Client (back-channel logout).
+        // check below, or waits and then revokes the new Grant.
         await using var transaction = await sessionRepository.BeginTransactionAsync(cancellationToken);
         await sessionRepository.LockSession(authorizationCode.SessionId, cancellationToken);
 
@@ -412,7 +384,7 @@ public sealed class IssueTokenService(
 
         var grant = Grant.Create(authorizationCode, now, options.Value.GrantLifetime);
         var applicationClaims = await ReadJwtClaimsAsync(grant, client, audience, cancellationToken);
-        var tokens = tokenIssuer.Issue(grant, client, audience, now, applicationClaims, GetBinding(client, dpopKey, refreshTokenKey: null));
+        var tokens = tokenIssuer.Issue(grant, client, audience, now, applicationClaims);
 
         await tokenRepository.CreateGrant(grant, tokens.AccessToken, tokens.RefreshToken, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -473,23 +445,22 @@ public sealed class IssueTokenService(
     /// </summary>
     private void CountIssued(string grantType, IssuedTokens tokens, TokenAudience audience, bool idToken)
     {
-        metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.AccessToken, jwt: audience.JwtResource is not null, dpop: tokens.AccessToken.IsDpopBound);
+        metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.AccessToken, jwt: audience.JwtResource is not null);
 
-        if (tokens.RefreshToken is { } refreshToken)
+        if (tokens.RefreshToken is not null)
         {
-            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.RefreshToken, jwt: false, dpop: refreshToken.JwkThumbprint is not null);
+            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.RefreshToken, jwt: false);
         }
 
         if (idToken)
         {
-            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.IdToken, jwt: true, dpop: false);
+            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.IdToken, jwt: true);
         }
     }
 
     private async Task<TokenResponse> ExchangeRefreshTokenAsync(
         Client client,
         TokenRequest request,
-        string? dpopKey,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(request.RefreshToken))
@@ -511,14 +482,6 @@ public sealed class IssueTokenService(
             throw invalidToken;
         }
 
-        // RFC 9449, Section 5: a bound Refresh Token is only exchanged with a proof of its key. Checked before reuse
-        // detection and before it is consumed, so a stolen token, spent or not, cannot end the Client's Grant or
-        // invalidate the token without the key.
-        if (refreshToken.JwkThumbprint is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
-        {
-            logger.DpopKeyMismatch(client.Id, dpopKey, $"Refresh Token {refreshToken.Id}", boundKey);
-            throw new OAuthException(OAuthErrors.InvalidGrant, "The Refresh Token is bound to a key, and the token request needs a DPoP proof of that key.");
-        }
 
         if (grant.IsRevoked)
         {
@@ -603,13 +566,7 @@ public sealed class IssueTokenService(
         }
 
         var applicationClaims = await ReadJwtClaimsAsync(grant, client, audience, cancellationToken);
-        var tokens = tokenIssuer.Issue(
-            grant,
-            client,
-            audience,
-            now,
-            applicationClaims,
-            GetBinding(client, dpopKey, refreshToken.JwkThumbprint));
+        var tokens = tokenIssuer.Issue(grant, client, audience, now, applicationClaims);
 
         await tokenRepository.AddTokens(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -618,18 +575,6 @@ public sealed class IssueTokenService(
         CountIssued(GrantTypeNames.RefreshToken, tokens, audience, idToken: false);
 
         return tokens.Response;
-    }
-
-    /// <summary>
-    ///     The keys of new tokens of a User: the Access Token is bound to the key of the request's proof, if any. The
-    ///     Refresh Token of a Public Client keeps the key of the one it replaces, or is bound to the proof's key (RFC
-    ///     9449, Section 5); that of a Confidential Client is never bound, because the Client authenticates anyway.
-    /// </summary>
-    private static TokenBinding GetBinding(Client client, string? dpopKey, string? refreshTokenKey)
-    {
-        return new TokenBinding(
-            dpopKey,
-            client.Type == ClientType.Public ? refreshTokenKey ?? dpopKey : null);
     }
 
     /// <summary>

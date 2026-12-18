@@ -270,14 +270,9 @@ export async function detail(context, id) {
                     ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked the first time'],
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
-                    ...client.requiresPushedAuthorizationRequests ? [['Pushed authorization requests', 'Required']] : [],
-                    ...client.requiresDpop ? [['DPoP', 'Required']] : [],
                     ['Grant Types', h('span', { class: 'badge-row' }, client.grantTypes.map(grantType => h('code', { class: 'token', text: grantType })))],
                     ['Access Token lifetime', duration(client.accessTokenTTL)],
                     ['Refresh Token lifetime', duration(client.refreshTokenTTL)],
-                    ...client.backchannelLogoutUri ? [['Back-channel logout', h('span', { class: 'badge-row' },
-                        h('code', { text: client.backchannelLogoutUri }),
-                        client.backchannelLogoutSessionRequired ? badge('sid required') : null)]] : [],
                     ['Created', formatDate(client.createdAt)],
                     ['Modified', formatDate(client.modifiedAt)]
                 ]),
@@ -286,48 +281,8 @@ export async function detail(context, id) {
                 { name: 'name', label: 'Name', required: true, value: client.name, maxLength: 100 },
                 { name: 'grantTypes', advanced: true, label: 'Grant Types', type: 'checks', options: grantTypesFor(client), value: client.grantTypes },
                 { name: 'accessTokenTTL', advanced: true, label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, value: client.accessTokenTTL },
-                { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, value: client.refreshTokenTTL },
-                {
-                    name: 'backchannelLogoutUri',
-                    advanced: true,
-                    label: 'Back-Channel Logout URI',
-                    type: 'url',
-                    maxLength: 2048,
-                    placeholder: 'https://app.example.com/backchannel-logout',
-                    value: client.backchannelLogoutUri,
-                    help: 'Receives a Logout Token when a Session ends in which the Client got tokens. Leave empty to not notify the Client.'
-                },
-                {
-                    name: 'backchannelLogoutSessionRequired',
-                    advanced: true,
-                    label: 'The Client requires sid in Logout Tokens',
-                    type: 'checkbox',
-                    value: client.backchannelLogoutSessionRequired,
-                    help: 'Authora always sends sid; this records what the Client expects.'
-                },
-                {
-                    name: 'requiresPushedAuthorizationRequests',
-                    advanced: true,
-                    label: 'Require pushed authorization requests',
-                    type: 'checkbox',
-                    value: client.requiresPushedAuthorizationRequests,
-                    help: 'The Client must send its authorization requests to POST /oauth/par first (RFC 9126), so the browser only carries the request_uri.'
-                },
-                {
-                    name: 'requiresDpop',
-                    advanced: true,
-                    label: 'Require DPoP',
-                    type: 'checkbox',
-                    value: client.requiresDpop,
-                    // The admin interface sends no proofs: requiring them would lock every administrator out of it.
-                    disabled: client.isAdminInterface && !client.requiresDpop,
-                    help: client.isAdminInterface
-                        ? 'Not possible for the Client of the admin interface: it keeps its tokens on the server and sends no DPoP proofs.'
-                        : 'Every token request must carry a DPoP proof (RFC 9449), so all Access Tokens are bound to a key the Client holds. This protects the tokens only at APIs that check the proof: an API that introspects tokens must reject a token with cnf that comes without one.'
-                }
-            ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context), {
-                advancedOpen: Boolean(client.backchannelLogoutUri) || client.requiresPushedAuthorizationRequests || client.requiresDpop
-            })) : null),
+                { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, value: client.refreshTokenTTL }
+            ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
         redirectUrisPanel(context, client, canUpdate),
         postLogoutRedirectUrisPanel(context, client, canUpdate),
         presentationPanel(context, client, canUpdate),

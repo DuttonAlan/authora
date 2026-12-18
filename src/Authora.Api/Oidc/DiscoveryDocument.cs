@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
-using Authora.Core.Application.OAuth.Dpop;
+
 using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Enums;
@@ -86,12 +86,6 @@ internal sealed record DiscoveryDocument
     public IReadOnlyList<string> ClaimsSupported { get; } =
         ["iss", "aud", "exp", "iat", "auth_time", "nonce", "at_hash", "amr", "acr", "sid", .. IdentityClaims.All];
 
-    // OpenID Connect Back-Channel Logout 1.0, Section 2.1. Logout Tokens always contain sid.
-    [JsonPropertyName("backchannel_logout_supported")]
-    public bool BackchannelLogoutSupported { get; } = true;
-
-    [JsonPropertyName("backchannel_logout_session_supported")]
-    public bool BackchannelLogoutSessionSupported { get; } = true;
 
     // Only the levels a User can reach with the registered factors: phr needs a passkey.
     [JsonPropertyName("acr_values_supported")]
@@ -110,16 +104,6 @@ internal sealed record DiscoveryDocument
     [JsonPropertyName("authorization_response_iss_parameter_supported")]
     public bool AuthorizationResponseIssParameterSupported { get; } = true;
 
-    // RFC 9126, Section 5. Clients may also be required to push one by one, which is not published.
-    [JsonPropertyName("pushed_authorization_request_endpoint")]
-    public required string PushedAuthorizationRequestEndpoint { get; init; }
-
-    [JsonPropertyName("require_pushed_authorization_requests")]
-    public required bool RequirePushedAuthorizationRequests { get; init; }
-
-    // RFC 9449, Section 5.1. Whether a Client must use DPoP is a setting of the Client, which is not published.
-    [JsonPropertyName("dpop_signing_alg_values_supported")]
-    public IReadOnlyList<string> DpopSigningAlgValuesSupported { get; } = DpopAlgorithms.All;
 
     // The languages of the sign-in, consent and sign-out pages, which ui_locales chooses from.
     [JsonPropertyName("ui_locales_supported")]
@@ -130,13 +114,12 @@ internal sealed record DiscoveryDocument
     /// </summary>
     /// <param name="issuer">The Issuer Identifier, without a trailing slash.</param>
     /// <param name="secondFactorMethods">The methods of the registered second factors, e.g. <c>otp</c>.</param>
-    /// <param name="requirePushedAuthorizationRequests">Whether every Client must push its authorization requests.</param>
+
     /// <param name="uiLocales">The offered languages of the pages.</param>
     /// <returns>The discovery document.</returns>
     public static DiscoveryDocument Create(
         string issuer,
         IEnumerable<string> secondFactorMethods,
-        bool requirePushedAuthorizationRequests,
         IReadOnlyList<string> uiLocales)
     {
         var strongest = AuthenticationContextClasses.Rank(
@@ -153,8 +136,7 @@ internal sealed record DiscoveryDocument
             RevocationEndpoint = $"{issuer}/oauth/revoke",
             IntrospectionEndpoint = $"{issuer}/oauth/introspect",
             EndSessionEndpoint = $"{issuer}/oauth/logout",
-            PushedAuthorizationRequestEndpoint = $"{issuer}/oauth/par",
-            RequirePushedAuthorizationRequests = requirePushedAuthorizationRequests,
+
             UiLocalesSupported = uiLocales
         };
     }

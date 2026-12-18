@@ -3,13 +3,13 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.BackchannelLogout;
+
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
-using Authora.Infrastructure.BackchannelLogout;
+
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.Email;
 using Authora.Infrastructure.ExternalSignIn;
@@ -71,7 +71,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();
         serviceCollection.AddSingleton<IPasswordHasher, PasswordHasher>();
         serviceCollection.AddSingleton<IPasskeyRelyingParty, Fido2PasskeyRelyingParty>();
-        serviceCollection.AddSingleton<IDpopProofReader, JwtDpopProofReader>();
+
         serviceCollection.AddTransient<ISigningKeyRepository, SigningKeyRepository>();
 
         // The encryption of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
@@ -109,12 +109,12 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IAuthorizationCodeRepository, AuthorizationCodeRepository>();
         serviceCollection.AddTransient<IClientRepository, ClientRepository>();
         serviceCollection.AddTransient<IConsentRepository, ConsentRepository>();
-        serviceCollection.AddTransient<IDpopProofRepository, DpopProofRepository>();
+
         serviceCollection.AddTransient<IEmailTokenRepository, EmailTokenRepository>();
         serviceCollection.AddTransient<IGroupRepository, GroupRepository>();
         serviceCollection.AddTransient<IMfaRepository, MfaRepository>();
         serviceCollection.AddTransient<IPasskeyRepository, PasskeyRepository>();
-        serviceCollection.AddTransient<IPushedAuthorizationRequestRepository, PushedAuthorizationRequestRepository>();
+
         serviceCollection.AddTransient<IScopeRepository, ScopeRepository>();
         serviceCollection.AddTransient<IBrandingRepository, BrandingRepository>();
         serviceCollection.AddTransient<IClientLogoRepository, ClientLogoRepository>();
@@ -131,16 +131,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BootstrapOptions>, BootstrapOptionsValidator>());
         serviceCollection.AddTransient<IdentitySeeder>();
 
-        serviceCollection.AddTransient<IBackchannelLogoutRepository, BackchannelLogoutRepository>();
-        serviceCollection.AddTransient<BackchannelLogoutDeliverer>();
-        serviceCollection.AddHostedService<BackchannelLogoutDeliveryService>();
-        serviceCollection.AddHttpClient(BackchannelLogoutDeliverer.HttpClientName)
-            .ConfigureHttpClient(http => http.Timeout = BackchannelLogoutOptions.Timeout)
-
-            // A redirect is a failed delivery: the Logout Token must only reach the registered URI. The URI is set by
-            // whoever manages Clients, so it may not reach into Authora's network unless allowed.
-            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
-                serviceProvider.GetRequiredService<IOptions<BackchannelLogoutOptions>>().Value.AllowPrivateNetworks));
 
         // Sign-in through external OpenID Connect identity providers: Authora is their Relying Party. A singleton, so
         // the discovery documents and keys of the providers are cached across requests.

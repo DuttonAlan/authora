@@ -6,7 +6,7 @@ Authora's own instruments and spans use plain `System.Diagnostics` in Authora.Co
 
 ## What is never recorded
 
-Metric tags and span attributes never contain User Ids, Emails, names, IP addresses, Client Secrets, passwords, codes, tokens, Session Ids or DPoP keys.
+Metric tags and span attributes never contain User Ids, Emails, names, IP addresses, Client Secrets, passwords, codes, tokens or Session Ids.
 
 - **Metric tags** only take values from small fixed sets, listed below. Client Ids are not metric tags either, because every Client would add series.
 - **Span attributes** may contain Client Ids (`oauth.client_id`), which name an application, not a person. OAuth errors appear as their code (`invalid_grant`), never with their `error_description`.
@@ -24,11 +24,10 @@ Counters are monotonic; a Prometheus exporter adds `_total` to their names and r
 | `authora.sign_ins` | Counter | `{sign_in}` | `result`, `method` | Sign-ins at `/account/login`, through an external identity provider, and their completion with a second factor. |
 | `authora.second_factors` | Counter | `{verification}` | `method`, `result` | Verifications of a second factor: at sign-in, at a step-up, and when confirming the removal of the authenticator app. |
 | `authora.lockouts` | Counter | `{lockout}` | – | Users locked out after `Authora:SignIn:MaxFailedAttempts` failures. |
-| `authora.tokens.issued` | Counter | `{token}` | `grant_type`, `token_type`, `format`, `dpop` | Tokens issued by `POST /oauth/token`. One request counts each token it returns. |
+| `authora.tokens.issued` | Counter | `{token}` | `grant_type`, `token_type`, `format` | Tokens issued by `POST /oauth/token`. One request counts each token it returns. |
 | `authora.token.errors` | Counter | `{error}` | `endpoint`, `error` | OAuth error responses. |
-| `authora.token.reuse_detected` | Counter | `{event}` | `kind` | Reused Authorization Codes and Refresh Tokens (the Grant is revoked) and replayed DPoP proofs. |
+| `authora.token.reuse_detected` | Counter | `{event}` | `kind` | Reused Authorization Codes and Refresh Tokens (the Grant is revoked). |
 | `authora.rate_limit.rejections` | Counter | `{request}` | `policy` | Requests answered with `429 Too Many Requests`. |
-| `authora.backchannel_logout.deliveries` | Counter | `{notification}` | `result` | Back-channel logout notifications processed, once per run that processes them. |
 | `authora.email.sent` | Counter | `{email}` | `purpose`, `result` | Emails Authora tried to send through SMTP. |
 | `authora.password.breach_checks` | Counter | `{check}` | `result` | New passwords checked against known data breaches. Nothing is counted while `Authora:Passwords:BreachCheck:Enabled` is off. |
 | `authora.audit.unsealed_events` | Gauge | `{event}` | – | Audit events not yet sealed into the hash chain: the backlog of the sealing. Read from the database at most once a minute. |
@@ -47,13 +46,11 @@ Tag values:
 | `grant_type` | `authora.tokens.issued` | `authorization_code`, `refresh_token`, `client_credentials` |
 | `token_type` | `authora.tokens.issued` | `access_token`, `refresh_token`, `id_token` |
 | `format` | `authora.tokens.issued` | `opaque`, `jwt` (Access Tokens for an API with JWT Access Tokens, and ID Tokens) |
-| `dpop` | `authora.tokens.issued` | `true` (bound to a key with DPoP), `false` |
 | `result` | `authora.password.breach_checks` | `breached` (refused), `not_breached`, `failed` (the service did not answer correctly; the password was accepted without the check) |
-| `endpoint` | `authora.token.errors` | `token`, `authorize`, `par`, `introspect`, `revoke` |
+| `endpoint` | `authora.token.errors` | `token`, `authorize`, `introspect`, `revoke` |
 | `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
-| `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
+| `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token` |
 | `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `introspection`, `password-reset`, `email-verification`, `registration`, `audit-export`, `data-export`, see [Rate limits](configuration.md#rate-limits) |
-| `result` | `authora.backchannel_logout.deliveries` | `delivered`, `failed` (retried later), `given_up` (the last attempt failed, or the notification was too old or its URI no longer allowed; recorded as `client.backchannel-logout-failed`), `dropped` (the Client no longer has a Back-Channel Logout URI) |
 | `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed`, `sign_in_code`, `registration`, `already_registered`, `account_deleted` |
 
 ### Built-in meters
@@ -65,7 +62,7 @@ Exported next to `Authora`, with the instruments their libraries define:
 | `Microsoft.AspNetCore.Hosting` | `http.server.request.duration` by `http.route` and `http.response.status_code`, `http.server.active_requests` |
 | `Microsoft.AspNetCore.Server.Kestrel` | `kestrel.active_connections`, `kestrel.tls_handshake.duration` |
 | `Microsoft.AspNetCore.RateLimiting` | `aspnetcore.rate_limiting.requests` by policy and result |
-| `System.Net.Http` | `http.client.request.duration` of the requests to identity providers, Back-Channel Logout URIs and the service that knows breached passwords |
+| `System.Net.Http` | `http.client.request.duration` of the requests to identity providers and the service that knows breached passwords |
 | `Npgsql` | Command durations and the usage of the connection pool |
 | `System.Runtime` | Garbage collection, heap size, thread pool, exceptions |
 
@@ -82,7 +79,6 @@ ActivitySource `Authora`. The spans of the database and HTTP requests a span mak
 | `SignIn` | `POST /account/login` | `authora.sign_in.method` (`password`), `authora.result` (as `result` of `authora.sign_ins`) |
 | `CompleteSignIn` | `POST /account/second-factor`, step-up | `authora.result` (`signed_in`, `stepped_up`, `wrong_response`, `locked_out`, `expired`) |
 | `ExternalSignInCallback` | Return from an external identity provider | `authora.result` (`signed_in`, `pending_second_factor`, `not_linked`, `link_required`, `linked`, `already_linked`, `link_conflict`, `failed`) |
-| `BackchannelLogoutDelivery` | One Logout Token to one Client | `oauth.client_id`, `authora.result` (as `result` of `authora.backchannel_logout.deliveries`) |
 | `AuditChainSeal` | A batch of audit events sealed into the hash chain | `authora.audit.sealed_events` |
 | `ExpiredDataCleanup` | A run of the cleanup | `authora.result` (`cleaned`, `skipped` because another instance is running it) |
 
@@ -93,7 +89,7 @@ A span with `oauth.error` has the status `Error` with the error code as its desc
 | Source | Spans |
 |---|---|
 | ASP.NET Core | One span per incoming request, named after the method and route. Not for `/health`. |
-| HttpClient | Requests to identity providers (discovery, keys, tokens) and Back-Channel Logout URIs. |
+| HttpClient | Requests to identity providers (discovery, keys, tokens). |
 | Npgsql | One span per database command, with the SQL text. |
 
 Spans of database queries and HTTP requests that belong to no request and no span of Authora, such as the polls of the background services, are not recorded.

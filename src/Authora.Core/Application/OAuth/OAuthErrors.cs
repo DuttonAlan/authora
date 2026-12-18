@@ -85,11 +85,6 @@ public static class OAuthErrors
     /// </summary>
     public const string RequestUriNotSupported = "request_uri_not_supported";
 
-    /// <summary>
-    ///     The <c>request_uri</c> of a pushed authorization request is unknown, expired, already used or belongs to
-    ///     another Client (OpenID Connect, RFC 9126).
-    /// </summary>
-    public const string InvalidRequestUri = "invalid_request_uri";
 
     /// <summary>
     ///     The <c>registration</c> parameter is not supported (OpenID Connect).
@@ -105,10 +100,4 @@ public static class OAuthErrors
     ///     The Access Token sent to a protected resource lacks a required Scope (RFC 6750).
     /// </summary>
     public const string InsufficientScope = "insufficient_scope";
-
-    /// <summary>
-    ///     The DPoP proof is missing although required, malformed, wrongly signed, does not fit the request, is too
-    ///     old or was used before (RFC 9449, Sections 5 and 7.1).
-    /// </summary>
-    public const string InvalidDpopProof = "invalid_dpop_proof";
 }

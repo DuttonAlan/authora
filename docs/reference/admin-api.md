@@ -16,13 +16,11 @@ Send an Access Token of Authora that has the Scope `authora.admin` and `{Issuer}
 | Token | Sent as |
 |---|---|
 | Bearer | `Authorization: Bearer …` |
-| DPoP-bound | `Authorization: DPoP …` and a proof in the `DPoP` header with `ath` and the method and URL of the request, see [DPoP](oauth-endpoints.md#dpop). |
 | Cookie of the admin interface | Only together with the header `X-Authora-Admin: 1` from the same origin. |
 
 | Rejected with | Reason |
 |---|---|
-| `401`, `WWW-Authenticate: Bearer error="invalid_token"` | The token is not valid for the admin API, or a DPoP-bound token was sent as `Bearer`. |
-| `401`, `WWW-Authenticate: DPoP error="invalid_dpop_proof"` | The DPoP proof is invalid. |
+| `401`, `WWW-Authenticate: Bearer error="invalid_token"` | The token is not valid for the admin API. |
 | `403`, `WWW-Authenticate: Bearer error="insufficient_user_authentication", acr_values="urn:authora:acr:mfa"` ([RFC 9470](https://www.rfc-editor.org/rfc/rfc9470)) | `Authora:Mfa:RequireForAdministrators` is on, the User has an admin role, and the token does not come from a sign-in with two factors, whichever Client it was issued to. The Client sends the User to `/oauth/authorize` again. |
 
 ## Admin roles
@@ -62,7 +60,7 @@ For roles in your own applications, use [API Roles](#api-roles).
 | `POST /api/users/{id}/unlock` | End a lockout after failed sign-ins, also in browsers that count on their own. `lockoutEndAt` of the User is the latest of these lockouts. |
 | `POST /api/users/{id}/revoke-sessions` | Sign out everywhere: end all Sessions and tokens. |
 | `GET /api/users/{id}/sessions` | The active Sessions of the User, the most recently used first: browser and operating system (parsed from the `User-Agent` at sign-in, `null` if unknown), IP address of the sign-in, sign-in, last authentication and last activity time, expiry, authentication methods, and the Clients that received tokens in each. Ended Sessions are not listed. |
-| `DELETE /api/users/{id}/sessions/{sessionId}` | End a single Session, like signing out on that device: its Grants are revoked and its Clients get a back-channel logout. The other Sessions stay. Idempotent; `404` if the User has no such Session. |
+| `DELETE /api/users/{id}/sessions/{sessionId}` | End a single Session, like signing out on that device: its Grants are revoked. The other Sessions stay. Idempotent; `404` if the User has no such Session. |
 | `PUT /api/users/{id}/password` | Set a new password, following the same rules as at `POST /api/users` (`400` otherwise); ends all Sessions and tokens. |
 | `POST /api/users/{id}/password-reset` | Email the User a link to choose a new password themselves (see [Password reset](configuration.md#password-reset)). The current password keeps working until the link is used, and earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured or the User is deactivated or deleted; `502` if the mail server could not be reached or rejected the email (the server log has the reason). |
 | `PUT /api/users/{id}/role` | Set the [admin role](#admin-roles), body `{"role": "Viewer"}` or `{"role": "Administrator"}`. `409` if the User is the last administrator who can sign in and would become a Viewer, or is deleted. |
@@ -79,7 +77,7 @@ For roles in your own applications, use [API Roles](#api-roles).
 | `GET /api/users/{id}/external-identities` | Accounts at identity providers linked to the User, in the order they were linked: `id`, `providerId`, `providerName`, `providerSlug`, `isProviderEnabled`, `email` (as the provider reported it when the account was linked; only for display), `createdAt`, `lastUsedAt`. Never the `sub` at the provider. |
 | `DELETE /api/users/{id}/external-identities/{identityId}` | Remove a linked account: the User can no longer sign in through it. Existing Sessions stay; end them with `revoke-sessions` if needed. `404` if the User has no such link; `409` if the User is deleted, or has no other way to sign in under the sign-in policy (set a password or send a reset link first). |
 
-Every endpoint above that ends Sessions revokes them explicitly, with the Grants approved in them, and notifies their Clients that have a Back-Channel Logout URI (see [Back-channel logout](openid-connect.md#back-channel-logout)).
+Every endpoint above that ends Sessions revokes them explicitly, with the Grants approved in them (see [Ending a Session](../explanation/tokens-and-sessions.md#ending-a-session)).
 
 ### New Users
 
@@ -144,7 +142,7 @@ The members of `GET /api/users/{id}/mfa`. The secret, the codes, and the credent
 | Endpoint | Description |
 |---|---|
 | `GET /api/clients` | List, with `resourceIdentifier` for APIs. |
-| `GET /api/clients/{id}` | Details, including Redirect URIs, Post-logout Redirect URIs, Scopes, Secrets (without values), `isFirstParty`, `isPkceOptional`, `requiresMfa`, `requiresPushedAuthorizationRequests`, `requiresDpop`, `isAdminInterface` (the Client of the admin interface), `backchannelLogoutUri`, `backchannelLogoutSessionRequired`, `resourceIdentifier`, `requiresResourceIndicator`, `accessTokenFormat`, `maxAccessTokenLifetime`, and how Users see the application: `clientUri`, `policyUri`, `tosUri` and `logoUrl` (`null` without a logo). |
+| `GET /api/clients/{id}` | Details, including Redirect URIs, Post-logout Redirect URIs, Scopes, Secrets (without values), `isFirstParty`, `isPkceOptional`, `requiresMfa`, `isAdminInterface` (the Client of the admin interface), `resourceIdentifier`, `requiresResourceIndicator`, `accessTokenFormat`, `maxAccessTokenLifetime`, and how Users see the application: `clientUri`, `policyUri`, `tosUri` and `logoUrl` (`null` without a logo). |
 | `POST /api/clients` | Register, with `name`, `type` (`Public` or `Confidential`), and optionally `grantTypes` (`authorization_code`, `refresh_token`, `client_credentials`; default the first two, see below), `accessTokenTTL`, `refreshTokenTTL` (seconds), `redirectUris`, `postLogoutRedirectUris`, `scopeIds`. For a Confidential Client, the response contains its first Secret, once. |
 | `PUT /api/clients/{id}` | Change the [Client settings](#client-settings). Omitted or `null` members stay unchanged. |
 | `DELETE /api/clients/{id}` | Delete, with all its codes, Grants and API Roles. |
@@ -159,7 +157,7 @@ The members of `GET /api/users/{id}/mfa`. The secret, the codes, and the credent
 | `DELETE /api/clients/{id}/logo` | Remove the logo. Succeeds also without one. Deleting the Client deletes its logo. |
 | `PUT /api/clients/{id}/mfa-required` | Require multi-factor authentication: Users step up or set up an authenticator app before the Client gets a code; `interaction_required` with `prompt=none`. Codes issued before without it can no longer be exchanged, and Grants issued before without it are revoked at their next refresh (`invalid_grant`), so the User signs in again with a second factor. See [Step-up and required MFA](openid-connect.md#step-up-and-required-mfa). |
 | `DELETE /api/clients/{id}/mfa-required` | No longer require multi-factor authentication. |
-| `POST /api/clients/{id}/redirect-uris` | Add a Redirect URI (not while first-party, and not the admin interface's `{Issuer}/admin/callback` for a Client that requires DPoP: `409`). |
+| `POST /api/clients/{id}/redirect-uris` | Add a Redirect URI (not while first-party: `409`). |
 | `DELETE /api/clients/{id}/redirect-uris` | Remove a Redirect URI. |
 | `POST /api/clients/{id}/post-logout-redirect-uris` | Add a Post-logout Redirect URI, body `{"uri": "…"}`; same rules as Redirect URIs, also not while first-party. See [Logout](openid-connect.md#logout). |
 | `DELETE /api/clients/{id}/post-logout-redirect-uris?uri=…` | Remove a Post-logout Redirect URI. |
@@ -185,10 +183,6 @@ The members of `PUT /api/clients/{id}`:
 | `name` | The name Users see. |
 | `grantTypes` | See above. `client_credentials` cannot be newly allowed while first-party (`409`); keeping or removing it can. |
 | `accessTokenTTL`, `refreshTokenTTL` | Token lifetimes in seconds. |
-| `backchannelLogoutUri` | Absolute, HTTPS, without fragment or user information (`400` otherwise), or `""` to remove it. See [Back-channel logout](openid-connect.md#back-channel-logout). |
-| `backchannelLogoutSessionRequired` | Only records whether the Client needs `sid`, which Authora always sends. |
-| `requiresPushedAuthorizationRequests` | The Client must push its authorization requests to `POST /oauth/par`; `/oauth/authorize` without `request_uri` is rejected with `invalid_request`. See [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests). |
-| `requiresDpop` | Every token request must carry a DPoP proof (`invalid_dpop_proof` otherwise), so all Access Tokens of the Client are bound to its key. This only protects them at APIs that check the proofs. `409` for the Client of the admin interface, which sends no proofs. See [DPoP](oauth-endpoints.md#dpop). |
 | `resourceIdentifier` | Makes a Confidential Client an API ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)), which other Clients name with `resource`. Absolute, HTTPS (HTTP only with `Authora:OAuth:AllowHttpResourceIdentifiers`), without query, fragment or user information, and not `{Issuer}/api` (`400` otherwise, also for a Public Client); unique (`409`). `""` removes it and resets the three settings below. Like serving a Scope, it decides which tokens the Client sees at introspection. |
 
 These need a Resource Identifier (`400` otherwise):
@@ -274,7 +268,7 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 ## Signing keys
 
-The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
+The keys that sign ID Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
 
 | Endpoint | Description |
 |---|---|

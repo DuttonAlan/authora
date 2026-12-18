@@ -75,10 +75,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     IsFirstParty = table.Column<bool>(type: "boolean", nullable: false),
                     IsPkceOptional = table.Column<bool>(type: "boolean", nullable: false),
                     RequiresMfa = table.Column<bool>(type: "boolean", nullable: false),
-                    RequiresPushedAuthorizationRequests = table.Column<bool>(type: "boolean", nullable: false),
-                    RequiresDpop = table.Column<bool>(type: "boolean", nullable: false),
-                    BackchannelLogoutUri = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
-                    BackchannelLogoutSessionRequired = table.Column<bool>(type: "boolean", nullable: false),
                     ClientUri = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
                     PolicyUri = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
                     TosUri = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
@@ -92,20 +88,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_clients", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "dpop_proofs",
-                schema: "auth",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ProofHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_dpop_proofs", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -337,32 +319,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "backchannel_logout_notifications",
-                schema: "auth",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ClientId = table.Column<Guid>(type: "uuid", nullable: false),
-                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Sid = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    Attempts = table.Column<int>(type: "integer", nullable: false),
-                    NextAttemptAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    LastError = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_backchannel_logout_notifications", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_backchannel_logout_notifications_clients_ClientId",
-                        column: x => x.ClientId,
-                        principalSchema: "identity",
-                        principalTable: "clients",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "client_logos",
                 schema: "identity",
                 columns: table => new
@@ -443,32 +399,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     table.PrimaryKey("PK_client_secrets", x => x.Id);
                     table.ForeignKey(
                         name: "FK_client_secrets_clients_ClientId",
-                        column: x => x.ClientId,
-                        principalSchema: "identity",
-                        principalTable: "clients",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "pushed_authorization_requests",
-                schema: "auth",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    RequestUriHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    ClientId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Parameters = table.Column<string>(type: "text", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    InteractionStartedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    ConsumedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_pushed_authorization_requests", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_pushed_authorization_requests_clients_ClientId",
                         column: x => x.ClientId,
                         principalSchema: "identity",
                         principalTable: "clients",
@@ -579,8 +509,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     ConsumedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ReusedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     ConsentId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Resources = table.Column<Guid[]>(type: "uuid[]", nullable: false),
-                    DpopJkt = table.Column<string>(type: "character varying(43)", maxLength: 43, nullable: true)
+                    Resources = table.Column<Guid[]>(type: "uuid[]", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -1064,8 +993,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     Audience = table.Column<Guid[]>(type: "uuid[]", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    RevokedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    JwkThumbprint = table.Column<string>(type: "character varying(43)", maxLength: 43, nullable: true)
+                    RevokedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1089,8 +1017,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     TokenHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ConsumedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    JwkThumbprint = table.Column<string>(type: "character varying(43)", maxLength: 43, nullable: true)
+                    ConsumedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -1156,18 +1083,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_backchannel_logout_notifications_ClientId",
-                schema: "auth",
-                table: "backchannel_logout_notifications",
-                column: "ClientId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_backchannel_logout_notifications_NextAttemptAt",
-                schema: "auth",
-                table: "backchannel_logout_notifications",
-                column: "NextAttemptAt");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_chain_EventId",
                 schema: "audit",
                 table: "chain",
@@ -1216,19 +1131,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 schema: "auth",
                 table: "consents",
                 columns: new[] { "UserId", "ClientId" },
-                unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_dpop_proofs_ExpiresAt",
-                schema: "auth",
-                table: "dpop_proofs",
-                column: "ExpiresAt");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_dpop_proofs_ProofHash",
-                schema: "auth",
-                table: "dpop_proofs",
-                column: "ProofHash",
                 unique: true);
 
             migrationBuilder.CreateIndex(
@@ -1415,25 +1317,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 column: "UserId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_pushed_authorization_requests_ClientId",
-                schema: "auth",
-                table: "pushed_authorization_requests",
-                column: "ClientId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_pushed_authorization_requests_ExpiresAt",
-                schema: "auth",
-                table: "pushed_authorization_requests",
-                column: "ExpiresAt");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_pushed_authorization_requests_RequestUriHash",
-                schema: "auth",
-                table: "pushed_authorization_requests",
-                column: "RequestUriHash",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_recovery_codes_UserId_CodeHash",
                 schema: "identity",
                 table: "recovery_codes",
@@ -1575,10 +1458,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 schema: "auth");
 
             migrationBuilder.DropTable(
-                name: "backchannel_logout_notifications",
-                schema: "auth");
-
-            migrationBuilder.DropTable(
                 name: "branding",
                 schema: "identity");
 
@@ -1612,10 +1491,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "consent_scopes",
-                schema: "auth");
-
-            migrationBuilder.DropTable(
-                name: "dpop_proofs",
                 schema: "auth");
 
             migrationBuilder.DropTable(
@@ -1657,10 +1532,6 @@ namespace Authora.Infrastructure.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "passkeys",
                 schema: "identity");
-
-            migrationBuilder.DropTable(
-                name: "pushed_authorization_requests",
-                schema: "auth");
 
             migrationBuilder.DropTable(
                 name: "recovery_codes",

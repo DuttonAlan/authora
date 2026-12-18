@@ -116,7 +116,7 @@ What deleting does not remove:
 
 - **Audit events** stay until `Authora:Cleanup:AuditRetention` (365 days by default) has passed: the audit log is insert-only and hash-chained, so its events cannot be changed. They keep the User Id, but the User's Email and name are replaced by placeholders, so an event no longer says who the person was without other records. Events that recorded an IP address keep it until then.
 - **Sessions, tokens and one-time links** are revoked at once and removed by the cleanup after `Authora:Cleanup:Retention` (7 days by default), with the IP addresses stored with the Sessions.
-- **Data in your applications**: Authora sends back-channel logout to Clients that support it, but each application keeps its own data about the User. Handle the request there too.
+- **Data in your applications**: each application keeps its own data about the User. Handle the request there too.
 - **Backups** of the database still contain the User until they expire, see [Back up and restore](back-up-and-restore.md).
 
 Mention these retention periods in your privacy notice.

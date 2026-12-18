@@ -20,7 +20,7 @@ namespace Authora.Core.Application.Users.ResetMfa;
 /// </summary>
 /// <remarks>
 ///     Rotates the Security Stamp, so all Sessions and Grants of the User end: whoever signed in with the lost factor
-///     is signed out. The Sessions are revoked explicitly, so their Clients are notified (back-channel logout).
+///     is signed out. The Sessions are revoked explicitly, see <see cref="SessionRevoker"/>.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to remove the authenticator and the codes.</param>

@@ -2,13 +2,10 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Api.Authentication;
 using Authora.Api.OAuth;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.OAuth;
-using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.Introspect;
-using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.Token;
 using Authora.Core.Telemetry;
@@ -21,18 +18,17 @@ namespace Authora.Api.Controllers;
 
 /// <summary>
 ///     Provides the OAuth 2.1 endpoints that Clients and resource servers call directly:
-///     token (RFC 6749), pushed authorization requests (RFC 9126), revocation (RFC 7009) and introspection (RFC 7662).
+///     token (RFC 6749), revocation (RFC 7009) and introspection (RFC 7662).
 /// </summary>
 /// <remarks>
 ///     The endpoints take <c>application/x-www-form-urlencoded</c> bodies and answer errors in the OAuth format
 ///     (<c>{"error": "...", "error_description": "..."}</c>) instead of problem details, as the RFCs require.
-///     Responses are never cached, because they contain tokens. The token and pushed authorization request endpoints
-///     take a DPoP proof (RFC 9449) in the <c>DPoP</c> header.
+///     Responses are never cached, because they contain tokens.
 /// </remarks>
 /// <param name="issueTokenService">The Service to issue tokens.</param>
 /// <param name="revokeTokenService">The Service to revoke tokens.</param>
 /// <param name="introspectTokenService">The Service to introspect tokens.</param>
-/// <param name="pushAuthorizationRequestService">The Service to store pushed authorization requests.</param>
+
 /// <param name="metrics">Counts the error responses.</param>
 [Route("oauth")]
 [ApiExplorerSettings(IgnoreApi = true)]
@@ -41,11 +37,11 @@ public sealed class OAuthController(
     IssueTokenService issueTokenService,
     RevokeTokenService revokeTokenService,
     IntrospectTokenService introspectTokenService,
-    PushAuthorizationRequestService pushAuthorizationRequestService,
+
     AuthoraMetrics metrics) : ControllerBase
 {
     /// <summary>
-    ///     The token endpoint. Exchanges an Authorization Code (with PKCE) or a Refresh Token for new tokens, or issues a Confidential Client an Access Token for itself (client_credentials). With a DPoP proof, the Access Token is bound to its key.
+    ///     The token endpoint. Exchanges an Authorization Code (with PKCE) or a Refresh Token for new tokens, or issues a Confidential Client an Access Token for itself (client_credentials).
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>200 OK with the tokens, or an OAuth error.</returns>
@@ -67,8 +63,7 @@ public sealed class OAuthController(
                     form.Get("refresh_token"),
                     form.Get("scope"),
                     form.GetClientCredentials(),
-                    form.GetAll("resource"),
-                    ResourceAuthorization.ReadDpopProofs(Request)),
+                    form.GetAll("resource")),
                 cancellationToken);
 
             return Ok(response);
@@ -76,37 +71,6 @@ public sealed class OAuthController(
         catch (OAuthException exception)
         {
             return OAuthError(AuthoraMetrics.Endpoints.Token, exception);
-        }
-    }
-
-    /// <summary>
-    ///     The pushed authorization request endpoint (RFC 9126). Takes the parameters of an authorization request from
-    ///     an authenticated Client, validates them like the authorization endpoint does, and returns a short-lived
-    ///     <c>request_uri</c> the Client sends to the authorization endpoint with its <c>client_id</c> instead. With a
-    ///     DPoP proof, the Authorization Code is bound to its key (RFC 9449, Section 10.1).
-    /// </summary>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>201 Created with the <c>request_uri</c> and <c>expires_in</c>, or an OAuth error.</returns>
-    [HttpPost("par")]
-    [EnableCors(OAuthCorsPolicyProvider.PolicyName)]
-    [EnableRateLimiting(RateLimitPolicies.Token)]
-    public async Task<IActionResult> PushAuthorizationRequest(CancellationToken cancellationToken)
-    {
-        try
-        {
-            var form = await OAuthForm.ReadAsync(Request, cancellationToken);
-
-            var response = await pushAuthorizationRequestService.ExecuteAsync(
-                form.GetClientCredentials(),
-                AuthorizationRequest.FromParameters(form.GetValues),
-                ResourceAuthorization.ReadDpopProofs(Request),
-                cancellationToken);
-
-            return new ObjectResult(response) { StatusCode = StatusCodes.Status201Created };
-        }
-        catch (OAuthException exception)
-        {
-            return OAuthError(AuthoraMetrics.Endpoints.PushedAuthorization, exception);
         }
     }
 

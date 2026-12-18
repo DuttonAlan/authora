@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Application.BackchannelLogout;
+
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.OAuth;
@@ -77,13 +77,6 @@ internal static class ProductionSettingsCheck
                 + $"{nameof(SmtpTlsMode.Implicit)} outside Development, not {nameof(SmtpTlsMode.None)}.");
         }
 
-        // A Logout Token identifies the User and the Session, so it must not travel in plain text.
-        var allowHttp = configuration[$"{BackchannelLogoutOptions.SectionName}:{nameof(BackchannelLogoutOptions.AllowHttp)}"];
-
-        if (bool.TryParse(allowHttp, out var parsedAllowHttp) && parsedAllowHttp)
-        {
-            failures.Add($"'{BackchannelLogoutOptions.SectionName}:{nameof(BackchannelLogoutOptions.AllowHttp)}' must be false outside Development.");
-        }
 
         // The token request carries the Client Secret, and the responses of providers the identity of the User.
         var externalAllowHttp = configuration[$"{ExternalSignInOptions.SectionName}:{nameof(ExternalSignInOptions.AllowHttp)}"];

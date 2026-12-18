@@ -76,8 +76,7 @@ public sealed class AccessTokenValidator(
             accessToken.ExpiresAt,
             grant.AuthenticationMethods,
             accessToken.Audience,
-            ApplicationClaims.AreGroupsGranted(grant.Scopes, client),
-            accessToken.JwkThumbprint);
+            ApplicationClaims.AreGroupsGranted(grant.Scopes, client));
     }
 }
 
@@ -104,10 +103,7 @@ public sealed class AccessTokenValidator(
 /// <param name="GroupsGranted">
 ///     Whether the Grant releases the User's Groups (<c>groups</c>), see <see cref="ApplicationClaims.AreGroupsGranted"/>.
 /// </param>
-/// <param name="JwkThumbprint">
-///     The JWK Thumbprint of the key the token is bound to with DPoP (RFC 9449, <c>cnf.jkt</c>), or null for a
-///     Bearer token.
-/// </param>
+
 public sealed record ValidatedAccessToken(
     Guid Id,
     Guid GrantId,
@@ -118,8 +114,7 @@ public sealed record ValidatedAccessToken(
     DateTime ExpiresAt,
     IReadOnlyList<string> AuthenticationMethods,
     IReadOnlyList<Guid> Audience,
-    bool GroupsGranted = false,
-    string? JwkThumbprint = null)
+    bool GroupsGranted = false)
 {
     /// <summary>
     ///     The <c>sub</c> of the token: the User, or the Client if the token has no User.

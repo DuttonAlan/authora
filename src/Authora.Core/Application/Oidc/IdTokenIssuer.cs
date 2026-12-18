@@ -70,7 +70,7 @@ public sealed class IdTokenIssuer(
         claims["auth_time"] = ToUnixTime(authorizationCode.AuthenticatedAt);
         claims["at_hash"] = ComputeAccessTokenHash(accessToken);
 
-        // OpenID Connect Back-Channel Logout 1.0, Section 2.1: the Session, so the Client can match a Logout Token.
+        // The Session the User signed in with, as an opaque value, never its Id.
         claims["sid"] = sid;
 
         // How the User signed in (RFC 8176) and the level it reached, so the Client can decide whether that is enough.

@@ -41,7 +41,7 @@ curl https://auth.example.com/oauth/token \
   -d resource=https://orders.example.com
 ```
 
-Tokens for the admin API, UserInfo and the admin interface (`{Issuer}/api`) are always opaque, so revocation stays immediate where Authora itself is the resource. The token response looks the same for both formats (`token_type` is `Bearer`, or `DPoP` for a token bound with [DPoP](bind-tokens-with-dpop.md)); applications need not know the format.
+Tokens for the admin API, UserInfo and the admin interface (`{Issuer}/api`) are always opaque, so revocation stays immediate where Authora itself is the resource. The token response looks the same for both formats (`token_type` is `Bearer`); applications need not know the format.
 
 ## 3. Check each token in the API
 
@@ -73,11 +73,10 @@ Its claims:
 For each request, reject the token with `401` unless **all** of these hold:
 
 1. **Signature:** `alg` is `RS256`, and the signature verifies with the key of the JWKS (`https://auth.example.com/.well-known/jwks.json`, also named as `jwks_uri` in the discovery document) whose `kid` matches the header. Never accept another `alg`, in particular `none` or `HS256`.
-2. **Type:** `typ` is exactly `at+jwt`. ID Tokens are signed with the same keys but have `typ: JWT`, and Logout Tokens `logout+jwt`; checking the type keeps either from being accepted as an Access Token.
+2. **Type:** `typ` is exactly `at+jwt`. ID Tokens are signed with the same keys but have `typ: JWT`; checking the type keeps them from being accepted as an Access Token.
 3. **Issuer:** `iss` is exactly the Issuer of Authora.
 4. **Audience:** `aud` is exactly the API's Resource Identifier. A token for another API is signed by the same keys.
 5. **Expiry:** `exp` is in the future. Allow at most a minute of clock skew.
-6. **Binding:** if the token has `cnf`, it is bound to a key with DPoP: accept it only as `Authorization: DPoP` with a proof whose key has the thumbprint `cnf.jkt`, see [Accept DPoP-bound tokens in an API](bind-tokens-with-dpop.md#accept-dpop-bound-tokens-in-an-api). Never accept it as a Bearer token.
 
 Then authorize as with introspection: reject with `403` if `scope` lacks the Scope the endpoint needs, and use `sub` for the User. If `sub` equals `client_id`, no User is involved: the Client obtained the token for itself with `client_credentials`, and `auth_time`, `acr` and `amr` are missing. Check this before you look `sub` up as a User: Client Ids and User Ids are both UUIDs, so an API that skips the check treats a service's token as that of a User who does not exist, or, if it creates Users on first sight, gives the service an account of its own ([RFC 9068, Section 5](https://www.rfc-editor.org/rfc/rfc9068#section-5)). `acr` and `amr` tell how the User signed in, e.g. to require `urn:authora:acr:mfa` for sensitive endpoints. `scope` contains only the Scopes the API serves.
 

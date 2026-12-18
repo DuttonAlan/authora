@@ -35,7 +35,7 @@ public sealed class RateLimitOptions
     public int SignInPermitsPerMinute { get; set; } = 10;
 
     /// <summary>
-    ///     Requests to <c>/oauth/token</c>, <c>/oauth/par</c> and <c>/oauth/revoke</c> together per minute and IP
+    ///     Requests to <c>/oauth/token</c> and <c>/oauth/revoke</c> together per minute and IP
     ///     address, against guessing Client Secrets and flooding. Defaults to 300, so a server-side Client that
     ///     refreshes tokens for many Users is not throttled.
     /// </summary>

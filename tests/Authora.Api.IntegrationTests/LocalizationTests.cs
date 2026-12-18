@@ -139,30 +139,6 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
     }
 
     [Fact]
-    public async Task UiLocales_OfAPushedRequest_ChooseTheLanguage()
-    {
-        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
-        var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
-        parameters["ui_locales"] = "de";
-
-        using var form = new FormUrlEncodedContent(parameters.Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!)));
-        using var push = await _client.PostAsync("/oauth/par", form, Cancellation);
-
-        Assert.Equal(HttpStatusCode.Created, push.StatusCode);
-
-        var requestUri = (await push.Content.ReadFromJsonAsync<JsonElement>(Cancellation)).GetProperty("request_uri").GetString()!;
-        var returnUrl = QueryHelpers.AddQueryString("/oauth/authorize", new Dictionary<string, string?>
-        {
-            ["client_id"] = clientId.ToString(),
-            ["request_uri"] = requestUri
-        });
-
-        using var page = await GetAsync($"{SessionAuthenticationHandler.SignInPath}?returnUrl={Uri.EscapeDataString(returnUrl)}", acceptLanguage: "en");
-
-        Assert.Contains("<html lang=\"de\"", await ReadAsync(page), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task RateLimitedRequest_IsRejectedBeforeTheLanguageIsChosen()
     {
         await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:SignInPermitsPerMinute", "1"));
@@ -178,7 +154,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         using var secondForm = new FormUrlEncodedContent([new("returnUrl", "/oauth/authorize?ui_locales=de")]);
         using var second = await client.PostAsync(SessionAuthenticationHandler.SignInPath, secondForm, Cancellation);
 
-        // Choosing the language sets the header, and reads the form and a pushed request before.
+        // Choosing the language sets the header, and reads the form before.
         Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
         Assert.Empty(second.Content.Headers.ContentLanguage);
     }

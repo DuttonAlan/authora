@@ -3,32 +3,29 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
-using Authora.Core.Application.BackchannelLogout;
 
 using Microsoft.Extensions.Logging;
 
 namespace Authora.Core.Application.Account.Sessions;
 
 /// <summary>
-///     Ends Sessions explicitly: revokes them, revokes the Grants approved in them (with their Access and Refresh
-///     Tokens) and writes a back-channel logout notification for every Client that received tokens in them and has a
-///     Back-Channel Logout URI (OpenID Connect Back-Channel Logout 1.0).
+///     Ends Sessions explicitly: revokes them and the Grants approved in them, with their Access and Refresh Tokens.
 /// </summary>
 /// <remarks>
 ///     Used by every path that ends Sessions: signing out, ending a single Session or all other Sessions on the account
 ///     page or through the admin API, signing a User out everywhere, password changes and resets,
 ///     removing a second factor, deactivating and deleting a User. Call <see cref="BeginAsync"/> before the change and
-///     commit the transaction after saving it, so the revocation, the notifications, the change and its audit event
-///     are stored together or not at all. Sessions that expire or stay unused end without a notification.
+///     commit the transaction after saving it, so the revocation, the change and its audit event are stored together
+///     or not at all.
 /// </remarks>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to revoke the Sessions.</param>
 /// <param name="tokenRepository">An Instance of a ITokenRepository to revoke the Grants.</param>
-/// <param name="backchannelLogoutRepository">An Instance of a IBackchannelLogoutRepository to write the notifications.</param>
+
 /// <param name="logger">The Logger to record the revocation.</param>
 public sealed class SessionRevoker(
     ISessionRepository sessionRepository,
     ITokenRepository tokenRepository,
-    IBackchannelLogoutRepository backchannelLogoutRepository,
+
     ILogger<SessionRevoker> logger)
 {
     /// <summary>
@@ -86,8 +83,7 @@ public sealed class SessionRevoker(
     private async Task EndAsync(Guid userId, IReadOnlyCollection<Guid> sessionIds, DateTime now, CancellationToken cancellationToken)
     {
         var grants = await tokenRepository.RevokeGrantsOfSessions(sessionIds, now, cancellationToken);
-        var notifications = await backchannelLogoutRepository.EnqueueForSessions(sessionIds, now, cancellationToken);
 
-        logger.SessionsEnded(userId, sessionIds.Count, grants, notifications);
+        logger.SessionsEnded(userId, sessionIds.Count, grants);
     }
 }

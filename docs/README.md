@@ -44,10 +44,7 @@ Using Authora:
 
 Advanced, for special requirements. A typical installation needs none of these:
 
-- [Receive back-channel logout](how-to/receive-back-channel-logout.md)
 - [Validate JWT Access Tokens](how-to/validate-jwt-access-tokens.md)
-- [Use pushed authorization requests](how-to/use-pushed-authorization-requests.md)
-- [Bind tokens with DPoP](how-to/bind-tokens-with-dpop.md)
 - [Run several instances](how-to/run-several-instances.md)
 - [Check the integrity of the audit log](how-to/verify-the-audit-log.md)
 - [Run the conformance tests](how-to/run-the-conformance-tests.md)

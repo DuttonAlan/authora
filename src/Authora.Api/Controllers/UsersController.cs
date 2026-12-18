@@ -390,7 +390,7 @@ public sealed class UsersController(
     ///     Sessions and those unused for longer than <c>Authora:SignIn:SessionIdleTimeout</c> are not. The browser and
     ///     operating system are parsed from the <c>User-Agent</c> at sign-in and only describe the device; they are
     ///     <c>null</c> if unknown, e.g. for Sessions from before they were recorded. <c>clients</c> lists the Clients that
-    ///     received tokens in the Session; they are notified by back-channel logout when it ends.
+    ///     received tokens in the Session.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -416,7 +416,7 @@ public sealed class UsersController(
     /// </summary>
     /// <remarks>
     ///     Like signing out on that device: the Grants approved in the Session are revoked, so the Access and Refresh
-    ///     Tokens issued in it stop working, and its Clients with a Back-Channel Logout URI are notified. The other
+    ///     Tokens issued in it stop working. The other
     ///     Sessions of the User stay; <c>POST /api/users/{id}/revoke-sessions</c> ends all of them.
     ///     This operation is idempotent: ending a Session that already ended also succeeds.
     /// </remarks>

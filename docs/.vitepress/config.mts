@@ -118,10 +118,7 @@ export default defineConfig({
         text: 'How-to: advanced',
         collapsed: true,
         items: [
-          { text: 'Receive back-channel logout', link: '/how-to/receive-back-channel-logout' },
           { text: 'Validate JWT Access Tokens', link: '/how-to/validate-jwt-access-tokens' },
-          { text: 'Use pushed authorization requests', link: '/how-to/use-pushed-authorization-requests' },
-          { text: 'Bind tokens with DPoP', link: '/how-to/bind-tokens-with-dpop' },
           { text: 'Run several instances', link: '/how-to/run-several-instances' },
           { text: 'Check the integrity of the audit log', link: '/how-to/verify-the-audit-log' },
           { text: 'Run the conformance tests', link: '/how-to/run-the-conformance-tests' },

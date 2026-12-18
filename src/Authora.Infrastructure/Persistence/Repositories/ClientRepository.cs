@@ -74,8 +74,7 @@ public sealed class ClientRepository(AuthoraContext context) : IClientRepository
     public async Task<ITransaction> BeginSettingsChangeAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
         // Without the lock, clearing the Resource Identifier and requiring the resource parameter at the same time
-        // could both pass their checks and save a Client that requires a parameter nobody can name it with; likewise
-        // requiring DPoP and adding the Redirect URI of the admin interface.
+        // could both pass their checks and save a Client that requires a parameter nobody can name it with.
         return await context.BeginLockedTransactionAsync(
             AdvisoryLockKeys.ClientSettings,
             TransactionExtensions.LockKey([clientId]),

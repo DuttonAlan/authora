@@ -54,11 +54,9 @@ public sealed class AuthoraMetrics
             OAuthErrors.InteractionRequired,
             OAuthErrors.RequestNotSupported,
             OAuthErrors.RequestUriNotSupported,
-            OAuthErrors.InvalidRequestUri,
             OAuthErrors.RegistrationNotSupported,
             OAuthErrors.InvalidToken,
-            OAuthErrors.InsufficientScope,
-            OAuthErrors.InvalidDpopProof
+            OAuthErrors.InsufficientScope
         ],
         StringComparer.Ordinal);
 
@@ -76,7 +74,6 @@ public sealed class AuthoraMetrics
 
     private readonly Counter<long> _rateLimitRejections;
 
-    private readonly Counter<long> _backchannelLogoutDeliveries;
 
     private readonly Counter<long> _emailsSent;
 
@@ -126,15 +123,12 @@ public sealed class AuthoraMetrics
         _tokenReuse = meter.CreateCounter<long>(
             Instruments.TokenReuseDetected,
             "{event}",
-            "Reused Authorization Codes, Refresh Tokens and DPoP proofs.");
+            "Reused Authorization Codes and Refresh Tokens.");
         _rateLimitRejections = meter.CreateCounter<long>(
             Instruments.RateLimitRejections,
             "{request}",
             "Requests rejected by a rate limit.");
-        _backchannelLogoutDeliveries = meter.CreateCounter<long>(
-            Instruments.BackchannelLogoutDeliveries,
-            "{notification}",
-            "Back-channel logout notifications processed by result.");
+
         _emailsSent = meter.CreateCounter<long>(
             Instruments.EmailsSent,
             "{email}",
@@ -206,15 +200,13 @@ public sealed class AuthoraMetrics
     /// <param name="grantType">The grant type of the request, one Authora supports.</param>
     /// <param name="tokenType">One of <see cref="TokenTypes"/>.</param>
     /// <param name="jwt">Whether the token is a JWT, otherwise opaque.</param>
-    /// <param name="dpop">Whether the token is bound to a key with DPoP.</param>
-    public void TokenIssued(string grantType, string tokenType, bool jwt, bool dpop)
+    public void TokenIssued(string grantType, string tokenType, bool jwt)
     {
         _tokensIssued.Add(
             1,
             new(Tags.GrantType, grantType),
             new(Tags.TokenType, tokenType),
-            new(Tags.Format, jwt ? TokenFormats.Jwt : TokenFormats.Opaque),
-            new(Tags.Dpop, dpop ? "true" : "false"));
+            new(Tags.Format, jwt ? TokenFormats.Jwt : TokenFormats.Opaque));
     }
 
     /// <summary>
@@ -247,14 +239,6 @@ public sealed class AuthoraMetrics
         _rateLimitRejections.Add(1, new KeyValuePair<string, object?>(Tags.Policy, policy));
     }
 
-    /// <summary>
-    ///     Counts a processed back-channel logout notification.
-    /// </summary>
-    /// <param name="result">One of <see cref="BackchannelLogoutResults"/>.</param>
-    public void BackchannelLogoutDelivery(string result)
-    {
-        _backchannelLogoutDeliveries.Add(1, new KeyValuePair<string, object?>(Tags.Result, result));
-    }
 
     /// <summary>
     ///     Counts an email Authora tried to send.
@@ -301,8 +285,6 @@ public sealed class AuthoraMetrics
         /// <summary>Counter of requests rejected by a rate limit.</summary>
         public const string RateLimitRejections = "authora.rate_limit.rejections";
 
-        /// <summary>Counter of processed back-channel logout notifications.</summary>
-        public const string BackchannelLogoutDeliveries = "authora.backchannel_logout.deliveries";
 
         /// <summary>Counter of emails.</summary>
         public const string EmailsSent = "authora.email.sent";
@@ -352,8 +334,6 @@ public sealed class AuthoraMetrics
         /// <summary>The format of an issued token.</summary>
         public const string Format = "format";
 
-        /// <summary>Whether an issued token is bound with DPoP.</summary>
-        public const string Dpop = "dpop";
 
         /// <summary>The endpoint of an OAuth error.</summary>
         public const string Endpoint = "endpoint";
@@ -472,8 +452,6 @@ public sealed class AuthoraMetrics
         /// <summary><c>/oauth/authorize</c>.</summary>
         public const string Authorize = "authorize";
 
-        /// <summary><c>POST /oauth/par</c>.</summary>
-        public const string PushedAuthorization = "par";
 
         /// <summary><c>POST /oauth/introspect</c>.</summary>
         public const string Introspect = "introspect";
@@ -492,28 +470,6 @@ public sealed class AuthoraMetrics
 
         /// <summary>A rotated Refresh Token used again.</summary>
         public const string RefreshToken = "refresh_token";
-
-        /// <summary>A DPoP proof sent again.</summary>
-        public const string DpopProof = "dpop_proof";
-    }
-
-    /// <summary>
-    ///     Values of <c>result</c> of <c>authora.backchannel_logout.deliveries</c>; each notification counts once per
-    ///     run that processes it.
-    /// </summary>
-    public static class BackchannelLogoutResults
-    {
-        /// <summary>The Client accepted the Logout Token.</summary>
-        public const string Delivered = "delivered";
-
-        /// <summary>The attempt failed and will be retried.</summary>
-        public const string Failed = "failed";
-
-        /// <summary>Given up: too many attempts, too old, or the URI is no longer allowed.</summary>
-        public const string GivenUp = "given_up";
-
-        /// <summary>Dropped without sending, because the Client no longer has a Back-Channel Logout URI.</summary>
-        public const string Dropped = "dropped";
     }
 
     /// <summary>
