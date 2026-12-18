@@ -20,7 +20,7 @@ services:
   # Creates the self-signed certificates in ./secrets if they are missing, then exits. To renew one, delete its files.
   # Uses the base image of Authora, which contains openssl.
   certificates:
-    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    image: mcr.microsoft.com/dotnet/aspnet:11.0
     # Root, because Docker creates ./secrets as root on Linux. Needs no network.
     user: "0"
     network_mode: none
