@@ -23,7 +23,7 @@ This guide shows how to run Authora for real users: with its own database users,
 
 Authora ships as one image, `ghcr.io/duttonalan/authora`. It runs the server, which listens on plain HTTP port 8080 by default. With the command `migrate`, it applies the database migrations instead and exits.
 
-Use a version tag, e.g. `:0.8.0`, so you decide when to upgrade. To build the image yourself from the [`Dockerfile`](../../Dockerfile):
+Use a version tag, e.g. `:0.9.0`, so you decide when to upgrade. To build the image yourself from the [`Dockerfile`](../../Dockerfile):
 
 ```sh
 docker build -t authora .
@@ -48,7 +48,7 @@ Apply the migrations with the owner's connection string. Repeat this for [every 
 ```sh
 docker run --rm \
   -e ConnectionStrings__Database="Host=db.internal;Database=authora;Username=authora_migrator;Password=…;SSL Mode=VerifyFull" \
-  ghcr.io/duttonalan/authora:0.8.0 migrate
+  ghcr.io/duttonalan/authora:0.9.0 migrate
 ```
 
 It ends with `Done.` and has created the schemas `identity`, `auth` and `audit`. Then, connected to the database `authora` as `authora_migrator`, give the server user what it needs:

@@ -9,7 +9,7 @@
 # Then start it:
 #   docker compose up
 #
-# Optional in .env: AUTHORA_ADMIN_EMAIL (default admin@example.com) and AUTHORA_VERSION (e.g. 0.8.0, default latest).
+# Optional in .env: AUTHORA_ADMIN_EMAIL (default admin@example.com) and AUTHORA_VERSION (e.g. 0.9.0, default latest).
 #
 # For maintainers: people download this file from main, also as https://getauthora.dev/compose.yaml, so it must work
 # with the latest release. The docker-compose.yml in the repository root is the same, but builds Authora from the source.
